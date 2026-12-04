@@ -221,6 +221,17 @@ export const BlinkitHomeScreen: React.FC = () => {
         } else if (!ProductService.hasCachedProducts()) {
           setIsError(true);
         }
+        setDbProducts(allProds);
+      } else {
+        // Fallback: If unified homeData returned empty sections, fetch catalog directly
+        const fallbackProds = await ProductService.fetchProducts({
+          areaId: currentAreaId || undefined,
+          storeId: currentStoreId || undefined,
+          limit: 120,
+        }).catch(() => []);
+        if (epoch !== requestEpochRef.current) return;
+        setBackendSections({});
+        setDbProducts(fallbackProds);
       }
     } catch (e: any) {
       if (epoch !== requestEpochRef.current) return;

@@ -25,6 +25,16 @@ let cachedHomeSections: Record<string, any[]> = {};
   } catch {}
 })();
 
+// Initialize memory cache from persistent disk storage on app startup
+(async () => {
+  try {
+    const saved = await StorageService.getItem<Product[]>(CACHE_KEYS.CACHED_PRODUCTS, []);
+    if (Array.isArray(saved) && saved.length > 0 && cachedProducts.length === 0) {
+      cachedProducts = saved;
+    }
+  } catch {}
+})();
+
 let _categoryCacheEntry: { data: Category[]; ts: number } | null = null;
 const CATEGORY_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -408,6 +418,10 @@ export const ProductService = {
 
   getCachedBanners(): any[] {
     return cachedBanners;
+  },
+
+  hasCachedProducts(): boolean {
+    return cachedProducts.length > 0;
   },
 
   hasCachedProducts(): boolean {
