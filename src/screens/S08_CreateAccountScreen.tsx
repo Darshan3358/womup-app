@@ -117,9 +117,10 @@ export const S08_CreateAccountScreen: React.FC = () => {
     setPincodeChecking(true);
     setPincodeStatusText('Auto-detecting real location GPS...');
     try {
+      // 1. Get device GPS coordinates and reverse-geocoded pincode
       const loc = await LocationService.getCurrentLocation();
       if (loc) {
-        const detectedPin = loc.pincode ? String(loc.pincode).trim() : '';
+        let detectedPin = loc.pincode ? String(loc.pincode).trim() : '';
         const detectedCity = loc.city || 'Ahmedabad';
 
         if (detectedPin && /^\d{6}$/.test(detectedPin)) {
@@ -129,13 +130,38 @@ export const S08_CreateAccountScreen: React.FC = () => {
           setSelectedCityName(detectedCity);
         }
 
-        // Live check serviceability for current coordinates & pin
+        // 2. Live check serviceability for current coordinates & pin
         const area = await LocationService.resolveArea(loc.latitude, loc.longitude, true);
         if (area && area.success && area.serviceable) {
           if (area.cityId) setSelectedCityId(area.cityId);
           if (!detectedPin && (area.pincode || area.pincodes?.[0])) {
-            setPincode(area.pincode || area.pincodes![0]);
+            detectedPin = String(area.pincode || area.pincodes![0]).trim();
+            if (/^\d{6}$/.test(detectedPin)) {
+              setPincode(detectedPin);
+            }
           }
+
+          // 3. Emergency OpenStreetMap fallback if neither GPS geocoder nor backend returned a 6-digit pincode
+          if (!detectedPin || !/^\d{6}$/.test(detectedPin)) {
+            try {
+              const nominatimRes = await fetch(
+                `https://nominatim.openstreetmap.org/reverse?lat=${loc.latitude}&lon=${loc.longitude}&format=json`,
+                { headers: { 'User-Agent': 'WOMART-App/1.0 (contact@womup.in)' } }
+              );
+              if (nominatimRes.ok) {
+                const nomData = await nominatimRes.json();
+                const rawPost = String(nomData?.address?.postcode || '');
+                const pinMatch = rawPost.match(/\b\d{6}\b/);
+                if (pinMatch) {
+                  detectedPin = pinMatch[0];
+                  setPincode(detectedPin);
+                }
+              }
+            } catch (e) {
+              console.warn('OSM fallback failed:', e);
+            }
+          }
+
           setPincodeServiceable(true);
           setPincodeStatusText(`✓ Eligible Zone: ${area.areaName || ''} (${detectedCity})`);
         } else if (detectedPin && /^\d{6}$/.test(detectedPin)) {
@@ -149,14 +175,14 @@ export const S08_CreateAccountScreen: React.FC = () => {
           }
         } else {
           setPincodeServiceable(false);
-          setPincodeStatusText('Open for registration! Deliveries & team earnings in eligible zones.');
+          setPincodeStatusText('Could not detect pincode. Please check your GPS signal and retry.');
         }
       } else {
-        setPincodeStatusText('Please enter your 6-digit delivery pincode');
+        setPincodeStatusText('GPS location required. Please turn on location and tap "Auto-detected" to retry.');
       }
     } catch (err) {
       console.warn('GPS location auto-detect failed:', err);
-      setPincodeStatusText('Please enter your 6-digit delivery pincode');
+      setPincodeStatusText('GPS Error. Please turn on location and retry.');
     } finally {
       setPincodeChecking(false);
     }

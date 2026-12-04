@@ -48,6 +48,8 @@ export const AreaPricingScreen: React.FC = () => {
     selectedZone,
     setSelectedZone,
     darkStores,
+    selectedDarkStore,
+    setSelectedDarkStore,
     categories,
     products,
     areaPricing,
@@ -85,8 +87,9 @@ export const AreaPricingScreen: React.FC = () => {
     activeCities.find((c) => c.code === 'AHM' || c.name.toLowerCase() === 'ahmedabad') ||
     activeCities[0];
 
-  // 2. Resolve Available Areas for Selected City
+  // 2. Resolve Available Areas for Selected City (Database-Driven, Only Active Areas)
   const availableAreas = zones.filter((z) => {
+    if (z.isActive === false) return false;
     if (!currentCity) return true;
     const currentCityIdStr = currentCity.id || currentCity._id;
     if (z.cityId && currentCityIdStr && String(z.cityId) === String(currentCityIdStr)) return true;
@@ -123,17 +126,28 @@ export const AreaPricingScreen: React.FC = () => {
     });
   }, [currentArea, darkStores]);
 
-  // Default to first store in area when area changes
+  // Default to first store in area when area changes and keep AdminStateContext.selectedDarkStore in sync
   useEffect(() => {
     if (areaStores.length > 0) {
-      const exists = areaStores.some((s: any) => String(s.id || s._id) === String(selectedStoreId));
-      if (!exists) {
+      const matched = areaStores.find((s: any) => String(s.id || s._id) === String(selectedStoreId));
+      if (!matched) {
         setSelectedStoreId(String(areaStores[0].id || (areaStores[0] as any)._id));
+        if (setSelectedDarkStore) setSelectedDarkStore(areaStores[0].name);
+      } else if (setSelectedDarkStore && selectedDarkStore !== matched.name) {
+        setSelectedDarkStore(matched.name);
       }
     } else {
       setSelectedStoreId('');
+      if (setSelectedDarkStore && selectedDarkStore !== '') {
+        setSelectedDarkStore('');
+      }
     }
-  }, [areaStores, selectedStoreId]);
+  }, [areaStores, selectedStoreId, selectedDarkStore, setSelectedDarkStore]);
+
+  const activeAreaStore =
+    areaStores.find((s: any) => String(s.id || s._id) === String(selectedStoreId)) ||
+    areaStores[0] ||
+    null;
 
   const resolvedStore = darkStores.find((s: any) => {
     if (currentArea) {
@@ -220,6 +234,8 @@ export const AreaPricingScreen: React.FC = () => {
   const handleEditProduct = (product: ProductItem) => {
     const areaAwareProduct = {
       ...product,
+      selectedStoreId: activeAreaStore ? String(activeAreaStore.id || (activeAreaStore as any)._id || '') : '',
+      selectedStoreName: activeAreaStore?.name || '',
       selectedAreaId: currentAreaId || (currentArea ? String(currentArea.id || (currentArea as any)._id) : ''),
       selectedAreaName: currentAreaName || currentArea?.name || '',
       variants: (product.variants || []).map((v) => {
@@ -415,7 +431,15 @@ export const AreaPricingScreen: React.FC = () => {
 
         <TouchableOpacity
           style={styles.addCatalogItemBtn}
-          onPress={() => setActiveModal('AddProduct')}
+          onPress={() => {
+            if (setSelectedDarkStore) {
+              setSelectedDarkStore(activeAreaStore ? activeAreaStore.name : '');
+            }
+            if (setSelectedZone) {
+              setSelectedZone(currentAreaName || '');
+            }
+            setActiveModal('AddProduct');
+          }}
           activeOpacity={0.85}
         >
           <Plus size={15} color="#FFFFFF" strokeWidth={2.5} style={{ marginRight: 4 }} />
@@ -773,46 +797,54 @@ export const AreaPricingScreen: React.FC = () => {
               </View>
 
               <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={true}>
-                {availableAreas
-                  .filter(
-                    (a) =>
-                      a.name.toLowerCase().includes(areaSearch.toLowerCase()) ||
-                      (a.code && a.code.toLowerCase().includes(areaSearch.toLowerCase()))
-                  )
-                  .map((area) => {
-                    const isSelected =
-                      currentArea?.id === area.id || currentArea?.name === area.name;
-                    return (
-                      <TouchableOpacity
-                        key={area.id || area._id}
-                        style={[styles.modalItem, isSelected && styles.modalItemActive]}
-                        onPress={() => {
-                          setSelectedAreaId(area.id || area._id || '');
-                          setSelectedZone(area.name);
-                          setShowAreaPicker(false);
-                          setAreaSearch('');
-                        }}
-                      >
-                        <View style={styles.modalItemLeft}>
-                          <View style={styles.areaMiniDot} />
-                          <View>
-                            <Text
-                              style={[
-                                styles.modalItemText,
-                                isSelected && styles.modalItemTextActive,
-                              ]}
-                            >
-                              {area.name}
-                            </Text>
-                            <Text style={styles.modalItemSub}>
-                              {area.darkStore || `Wom Up ${area.name} Dark Store`}
-                            </Text>
+                {availableAreas.length === 0 ? (
+                  <View style={{ padding: 24, alignItems: 'center' }}>
+                    <Text style={{ fontSize: 13, color: COLORS.textMuted, textAlign: 'center' }}>
+                      No active areas found. Please add areas from Location Management.
+                    </Text>
+                  </View>
+                ) : (
+                  availableAreas
+                    .filter(
+                      (a) =>
+                        a.name.toLowerCase().includes(areaSearch.toLowerCase()) ||
+                        (a.code && a.code.toLowerCase().includes(areaSearch.toLowerCase()))
+                    )
+                    .map((area) => {
+                      const isSelected =
+                        currentArea?.id === area.id || currentArea?.name === area.name;
+                      return (
+                        <TouchableOpacity
+                          key={area.id || area._id}
+                          style={[styles.modalItem, isSelected && styles.modalItemActive]}
+                          onPress={() => {
+                            setSelectedAreaId(area.id || area._id || '');
+                            setSelectedZone(area.name);
+                            setShowAreaPicker(false);
+                            setAreaSearch('');
+                          }}
+                        >
+                          <View style={styles.modalItemLeft}>
+                            <View style={styles.areaMiniDot} />
+                            <View>
+                              <Text
+                                style={[
+                                  styles.modalItemText,
+                                  isSelected && styles.modalItemTextActive,
+                                ]}
+                              >
+                                {area.name}
+                              </Text>
+                              <Text style={styles.modalItemSub}>
+                                {area.darkStore || `Wom Up ${area.name} Dark Store`}
+                              </Text>
+                            </View>
                           </View>
-                        </View>
-                        {isSelected && <Check size={18} color={COLORS.purple} />}
-                      </TouchableOpacity>
-                    );
-                  })}
+                          {isSelected && <Check size={18} color={COLORS.purple} />}
+                        </TouchableOpacity>
+                      );
+                    })
+                )}
               </ScrollView>
             </View>
           </View>

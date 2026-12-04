@@ -23,6 +23,7 @@ import { DynamicLiveMap } from '../components/tracking/DynamicLiveMap';
 import { S27_ChatModal } from '../components/tracking/S27_ChatModal';
 import { RiderReviewModal } from '../components/tracking/RiderReviewModal';
 import { api } from '../services/api';
+import { resolveProductImageSource } from '../utils/imageUrl';
 
 export const S24_OrderTrackingScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -820,7 +821,7 @@ export const S24_OrderTrackingScreen: React.FC = () => {
               <View style={{ height: 260, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F8FAFC', borderRadius: 16, marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderColor: '#E2E8F0' }}>
                 <ActivityIndicator size="small" color={COLORS.purple} />
                 <Text style={{ marginTop: 8, fontSize: 13, fontWeight: '700', color: '#64748B' }}>
-                  Locating Accepting Store...
+                  Preparing delivery route...
                 </Text>
               </View>
             );
@@ -829,12 +830,7 @@ export const S24_OrderTrackingScreen: React.FC = () => {
           return (
             <DynamicLiveMap
               storeCoords={storeCoords}
-              storeName={
-                (activeOrder as any)?.store?.name ||
-                (activeOrder as any)?.storeId?.name ||
-                (activeOrder as any)?.storeName ||
-                'Dark Store'
-              }
+              storeName="Dispatch Hub"
               customerCoords={customerCoords}
               customerAddress={customerAddressText}
               riderCoords={riderCoords}
@@ -936,7 +932,7 @@ export const S24_OrderTrackingScreen: React.FC = () => {
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.assigningTitle}>Assigning delivery partner...</Text>
-                <Text style={styles.assigningSub}>Locating nearest available rider at dark store</Text>
+                <Text style={styles.assigningSub}>Finding nearest available rider for your order</Text>
               </View>
             </View>
           )
@@ -1056,18 +1052,25 @@ export const S24_OrderTrackingScreen: React.FC = () => {
               </View>
 
               {items && items.length > 0 ? (
-                items.map((item: any, idx: number) => (
-                  <View key={idx} style={styles.itemRow}>
-                    <View style={styles.itemBullet} />
-                    <View style={styles.itemInfoCol}>
-                      <Text style={styles.itemNameText}>{item.name}</Text>
-                      <Text style={styles.itemQtyText}>Quantity: {item.quantity}</Text>
+                items.map((item: any, idx: number) => {
+                  const imgSource = resolveProductImageSource(item.imageUrl || item.image, item.name);
+                  return (
+                    <View key={idx} style={styles.itemRow}>
+                      <Image
+                        source={imgSource}
+                        style={{ width: 38, height: 38, borderRadius: 8, marginRight: 10, backgroundColor: '#F8FAFC' }}
+                        resizeMode="cover"
+                      />
+                      <View style={styles.itemInfoCol}>
+                        <Text style={styles.itemNameText}>{item.name}</Text>
+                        <Text style={styles.itemQtyText}>Quantity: {item.quantity}</Text>
+                      </View>
+                      <Text style={styles.itemPriceText}>
+                        ₹{item.subtotal || ((item.price || item.unitPrice || 0) * (item.quantity || 1))}
+                      </Text>
                     </View>
-                    <Text style={styles.itemPriceText}>
-                      ₹{item.subtotal || ((item.price || item.unitPrice || 0) * (item.quantity || 1))}
-                    </Text>
-                  </View>
-                ))
+                  );
+                })
               ) : (
                 <Text style={styles.noItemsText}>Order items details not available</Text>
               )}

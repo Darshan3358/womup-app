@@ -290,6 +290,8 @@ export const LocationService = {
     }
 
     const task = (async (): Promise<DetectedLocation> => {
+      let latlngFallback: DetectedLocation | null = null;
+
       // 1. LatLng.work High-Precision Reverse Geocoder (Primary for WOMART)
       try {
         const latlngUrl = `https://api.latlng.work/reverse?lat=${lat}&lon=${lng}`;
@@ -323,19 +325,23 @@ export const LocationService = {
             const readableAddress = dedupedParts.join(', ');
             const shortAddress = primaryPlace || locality || city || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
 
-            if (postcode || readableAddress) {
-              const result: DetectedLocation = {
-                latitude: lat,
-                longitude: lng,
-                readableAddress: readableAddress || `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
-                shortAddress,
-                street: primaryPlace || shortAddress,
-                areaLandmark,
-                city: city,
-                pincode: postcode,
-              };
-              _reverseGeocodeCache.set(cacheKey, { data: result, ts: Date.now() });
-              return result;
+            const candidate: DetectedLocation = {
+              latitude: lat,
+              longitude: lng,
+              readableAddress: readableAddress || `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+              shortAddress,
+              street: primaryPlace || shortAddress,
+              areaLandmark,
+              city: city,
+              pincode: postcode,
+            };
+
+            if (postcode) {
+              _reverseGeocodeCache.set(cacheKey, { data: candidate, ts: Date.now() });
+              return candidate;
+            }
+            if (readableAddress) {
+              latlngFallback = candidate;
             }
           }
         }
@@ -453,8 +459,8 @@ export const LocationService = {
         _inFlightReverseGeocode.delete(cacheKey);
       }
 
-      // 5. Fallback with coordinates
-      return {
+      // 5. Fallback with LatLng address (if any) or coordinates
+      return latlngFallback || {
         latitude: lat,
         longitude: lng,
         readableAddress: `GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`,

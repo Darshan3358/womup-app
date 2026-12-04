@@ -343,20 +343,32 @@ export const BlinkitMoneyScreen: React.FC = () => {
           setIsEditingKyc(true);  // Form view for NOT_SUBMITTED or REJECTED
         }
 
-        // Keep local app user state synchronized with server status
-        setUser((prev: any) => ({
-          ...prev,
-          customerKycStatus: normalized === 'VERIFIED' ? 2 : normalized === 'PENDING' ? 1 : normalized === 'REJECTED' ? 3 : 0,
-          verificationStatus: normalized,
-          aadhaarVerified: normalized === 'VERIFIED',
-          fullNameAsPerAadhaar: d.fullNameAsPerAadhaar || prev.fullNameAsPerAadhaar,
-          aadharNumber: d.rawAadhaarNumber || d.aadharNumber || prev.aadharNumber,
-          bankName: d.bankDetails?.bankName || d.bankName || prev.bankName,
-          accountNumber: d.bankDetails?.rawAccountNumber || d.accountNumber || prev.accountNumber,
-          ifscCode: d.bankDetails?.ifscCode || d.ifscCode || prev.ifscCode,
-          accountHolderName: d.bankDetails?.accountHolderName || prev.accountHolderName,
-          upiId: d.bankDetails?.upiId || d.upiId || prev.upiId,
-        }));
+        // Keep local app user state synchronized with server status & uploaded KYC document URLs
+        const serverFront = d.aadhaarFrontUrl || d.aadharFront || '';
+        const serverBack = d.aadhaarBackUrl || d.aadharBack || '';
+        setUser((prev: any) => {
+          const next = {
+            ...prev,
+            customerKycStatus: normalized === 'VERIFIED' ? 2 : normalized === 'PENDING' ? 1 : normalized === 'REJECTED' ? 3 : 0,
+            verificationStatus: normalized,
+            aadhaarVerified: normalized === 'VERIFIED',
+            fullNameAsPerAadhaar: d.fullNameAsPerAadhaar || prev.fullNameAsPerAadhaar,
+            aadharNumber: d.rawAadhaarNumber || d.aadharNumber || prev.aadharNumber,
+            aadharFrontImage: serverFront || prev.aadharFrontImage,
+            aadharBackImage: serverBack || prev.aadharBackImage,
+            aadhaarFrontImage: serverFront || prev.aadhaarFrontImage,
+            aadhaarBackImage: serverBack || prev.aadhaarBackImage,
+            customer_image_aadhar_front: serverFront || prev.customer_image_aadhar_front,
+            customer_image_aadhar_back: serverBack || prev.customer_image_aadhar_back,
+            bankName: d.bankDetails?.bankName || d.bankName || prev.bankName,
+            accountNumber: d.bankDetails?.rawAccountNumber || d.accountNumber || prev.accountNumber,
+            ifscCode: d.bankDetails?.ifscCode || d.ifscCode || prev.ifscCode,
+            accountHolderName: d.bankDetails?.accountHolderName || prev.accountHolderName,
+            upiId: d.bankDetails?.upiId || d.upiId || prev.upiId,
+          };
+          StorageService.saveItem(StorageService.KEYS.USER, next);
+          return next;
+        });
       }
     } catch (_) {}
   };
@@ -441,7 +453,25 @@ export const BlinkitMoneyScreen: React.FC = () => {
           availableIncome: res.user?.availableIncome ?? user.availableIncome,
         };
         setUser(updated);
-        StorageService.saveItem(StorageService.KEYS.USER, updated);
+        await StorageService.saveItem(StorageService.KEYS.USER, updated);
+        AuthService.getProfile()
+          .then((fresh) => {
+            if (fresh) {
+              setUser((prev) => {
+                const merged = {
+                  ...prev,
+                  ...fresh,
+                  savedAddresses:
+                    prev.savedAddresses && prev.savedAddresses.length > 0
+                      ? prev.savedAddresses
+                      : fresh.savedAddresses,
+                };
+                StorageService.saveItem(StorageService.KEYS.USER, merged);
+                return merged;
+              });
+            }
+          })
+          .catch(() => {});
         setAadhaarSuccessMsg('KYC & Bank details submitted successfully for admin review!');
         setIsEditingKyc(false);
       } else {
@@ -1192,7 +1222,22 @@ export const BlinkitMoneyScreen: React.FC = () => {
                     required={false}
                     value={aadhaarFrontUrl}
                     folder="womup/kyc/customer"
-                    onUploadComplete={(url) => setAadhaarFrontUrl(url)}
+                    entityType="customer"
+                    entityId={user.id || (user as any)._id}
+                    resourceType="AADHAAR_FRONT"
+                    onUploadComplete={(url) => {
+                      setAadhaarFrontUrl(url);
+                      setUser((prev: any) => {
+                        const next = {
+                          ...prev,
+                          aadharFrontImage: url,
+                          aadhaarFrontImage: url,
+                          customer_image_aadhar_front: url,
+                        };
+                        StorageService.saveItem(StorageService.KEYS.USER, next);
+                        return next;
+                      });
+                    }}
                     helperText="Upload front side showing photo & name"
                   />
 
@@ -1201,7 +1246,22 @@ export const BlinkitMoneyScreen: React.FC = () => {
                     required={false}
                     value={aadhaarBackUrl}
                     folder="womup/kyc/customer"
-                    onUploadComplete={(url) => setAadhaarBackUrl(url)}
+                    entityType="customer"
+                    entityId={user.id || (user as any)._id}
+                    resourceType="AADHAAR_BACK"
+                    onUploadComplete={(url) => {
+                      setAadhaarBackUrl(url);
+                      setUser((prev: any) => {
+                        const next = {
+                          ...prev,
+                          aadharBackImage: url,
+                          aadhaarBackImage: url,
+                          customer_image_aadhar_back: url,
+                        };
+                        StorageService.saveItem(StorageService.KEYS.USER, next);
+                        return next;
+                      });
+                    }}
                     helperText="Upload back side showing permanent address"
                   />
                 </>
@@ -1231,7 +1291,7 @@ export const BlinkitMoneyScreen: React.FC = () => {
                   {/* Aadhaar Front Document Card */}
                   <View style={styles.viewDocCard}>
                     {aadhaarFrontUrl ? (
-                      <Image source={{ uri: resolveImageUrl(aadhaarFrontUrl) }} style={styles.viewDocThumb} resizeMode="cover" />
+                      <Image key={aadhaarFrontUrl} source={{ uri: resolveImageUrl(aadhaarFrontUrl) }} style={styles.viewDocThumb} resizeMode="cover" />
                     ) : (
                       <View style={styles.viewDocEmptyThumb}>
                         <Ionicons name="image-outline" size={22} color="#94A3B8" />
@@ -1258,7 +1318,7 @@ export const BlinkitMoneyScreen: React.FC = () => {
                   {/* Aadhaar Back Document Card */}
                   <View style={styles.viewDocCard}>
                     {aadhaarBackUrl ? (
-                      <Image source={{ uri: resolveImageUrl(aadhaarBackUrl) }} style={styles.viewDocThumb} resizeMode="cover" />
+                      <Image key={aadhaarBackUrl} source={{ uri: resolveImageUrl(aadhaarBackUrl) }} style={styles.viewDocThumb} resizeMode="cover" />
                     ) : (
                       <View style={styles.viewDocEmptyThumb}>
                         <Ionicons name="image-outline" size={22} color="#94A3B8" />
@@ -2174,7 +2234,35 @@ export const BlinkitMoneyScreen: React.FC = () => {
                 nestedScrollEnabled={true}
                 bounces={true}
               >
-                
+                {/* 🆔 Sponsor ID & Referral ID Card */}
+                <View style={styles.modalSponsorInfoBar}>
+                  <View style={styles.modalSponsorItem}>
+                    <Text style={styles.modalSponsorItemLabel}>MY SPONSOR / REFERRAL ID</Text>
+                    <View style={styles.modalSponsorItemValueRow}>
+                      <Text style={styles.modalSponsorItemCode}>
+                        {personalStatus?.referralCode || user.referralCode || (user as any).sponsorCode || 'WORMUP001'}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={handleCopyReferralCode}
+                        style={styles.modalCopyBadge}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons name={isReferralCopied ? 'checkmark' : 'copy-outline'} size={12} color="#7C3AED" />
+                        <Text style={styles.modalCopyBadgeText}>{isReferralCopied ? 'COPIED' : 'COPY'}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  <View style={styles.modalSponsorDividerVertical} />
+
+                  <View style={styles.modalSponsorItem}>
+                    <Text style={styles.modalSponsorItemLabel}>SPONSORED BY (UPLINE)</Text>
+                    <Text style={styles.modalSponsorItemCodeSecondary}>
+                      {user.sponsorCode || personalStatus?.sponsorCode || 'WORMUP001'}
+                    </Text>
+                  </View>
+                </View>
+
                 {/* 🚨 Eligibility Status Banner */}
                 {!isEligible ? (
                   <View style={styles.ineligibleWarningCard}>
@@ -2468,7 +2556,15 @@ export const BlinkitMoneyScreen: React.FC = () => {
                                               </Text>
                                             </View>
                                           </View>
-                                          <Text style={styles.memberCode}>ID: {member.memberCode || 'WORMUP'}</Text>
+                                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+                                            <Text style={styles.memberCode}>ID: {member.memberCode || member.referralCode || 'WORMUP'}</Text>
+                                            <View style={styles.memberSponsorTag}>
+                                              <Ionicons name="link-outline" size={10} color="#7C3AED" />
+                                              <Text style={styles.memberSponsorTagText}>
+                                                Sponsor: <Text style={{ fontWeight: '800', color: '#6D28D9' }}>{member.sponsorCode || (row.level === 1 ? (personalStatus?.referralCode || user.referralCode || 'WORMUP001') : 'WORMUP001')}</Text>
+                                              </Text>
+                                            </View>
+                                          </View>
                                         </View>
                                         
                                         <View style={{ alignItems: 'flex-end' }}>
@@ -4240,6 +4336,81 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     lineHeight: 15,
+  },
+  modalSponsorInfoBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FAF5FF',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E9D5FF',
+  },
+  modalSponsorItem: {
+    flex: 1,
+  },
+  modalSponsorItemLabel: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#7C3AED',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  modalSponsorItemValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  modalSponsorItemCode: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#581C87',
+    letterSpacing: 0.8,
+  },
+  modalSponsorItemCodeSecondary: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#6B21A8',
+    letterSpacing: 0.5,
+  },
+  modalCopyBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: '#EDE9FE',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  modalCopyBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#7C3AED',
+  },
+  modalSponsorDividerVertical: {
+    width: 1,
+    height: 32,
+    backgroundColor: '#DDD6FE',
+    marginHorizontal: 10,
+  },
+  memberSponsorTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#F5F3FF',
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+  },
+  memberSponsorTagText: {
+    fontSize: 9.5,
+    color: '#5B21B6',
+    fontWeight: '600',
   },
 });
 

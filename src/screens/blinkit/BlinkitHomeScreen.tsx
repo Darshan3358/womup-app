@@ -7,6 +7,7 @@ import {
   StyleSheet,
   useWindowDimensions,
   Image,
+  RefreshControl,
 } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
@@ -23,12 +24,10 @@ import { KYCBanner } from '../../components/KYCBanner';
 
 import { useApp, mapProductToBlinkit } from '../../context/AppContext';
 import { ProductService } from '../../services/productService';
-import { PRODUCTS } from '../../data/products';
 import {
   resolveCategoryGroup,
 } from '../../data/blinkitData';
 import { Product, Category, BlinkitProduct } from '../../types';
-import { api } from '../../services/api';
 
 const vegNames = ['potato', 'onion', 'tomato', 'lady fingers', 'cabbage', 'ginger', 'guwar', 'lemon', 'bottle gourd', 'parwal', 'beetroot'];
 const fruitNames = ['apple', 'banana', 'orange', 'pineapple', 'muskmelon', 'papaya', 'kiwi', 'watermelon'];
@@ -76,34 +75,6 @@ const isBeautyPersonalCare = (p: BlinkitProduct) => {
   return personalCareNames.some((pc) => name.includes(pc)) || cat.includes('beauty') || cat.includes('personal') || name.includes('shampoo') || name.includes('perfume') || name.includes('spray') || name.includes('colour') || name.includes('conditioner') || name.includes('hair');
 };
 
-const getInitialHomeSectionsMap = (): Record<string, BlinkitProduct[]> => {
-  const fallbackList = PRODUCTS.map(mapProductToBlinkit);
-  const map: Record<string, BlinkitProduct[]> = {};
-
-  const deals = fallbackList.filter((p) => p.mrp > p.sellingPrice);
-  map['deals'] = deals.length > 0 ? deals.slice(0, 10) : fallbackList.slice(0, 8);
-
-  const fast = fallbackList.filter((p) => p.stock > 0 && p.deliveryMinutes <= 15);
-  map['fast_delivery'] = fast.length > 0 ? fast.slice(0, 10) : fallbackList.slice(0, 8);
-
-  map['fresh_vegetables'] = fallbackList.filter(isVegetable);
-  map['fresh_fruits'] = fallbackList.filter(isFruit);
-  map['fresh_veggies'] = fallbackList.filter((p) => isVegetable(p) || isFruit(p));
-  map['atta_rice_dal'] = fallbackList.filter(isAttaRiceDal);
-  map['dairy_bread'] = fallbackList.filter(isDairyBreadEggs);
-  map['beauty_personal_care'] = fallbackList.filter(isBeautyPersonalCare);
-
-  const bs = fallbackList.filter((p) => p.rating >= 4.5);
-  map['bestsellers'] = bs.length > 0 ? bs.slice(0, 10) : fallbackList.slice(0, 8);
-
-  map['new_arrivals'] = fallbackList.slice(0, 8);
-
-  const u50 = fallbackList.filter((p) => p.sellingPrice <= 50);
-  map['under_50'] = u50.length > 0 ? u50.slice(0, 10) : fallbackList.slice(0, 8);
-
-  return map;
-};
-
 export const BlinkitHomeScreen: React.FC = () => {
   const { width } = useWindowDimensions();
   const bannerWidth = Math.min(width - 24, 1400);
@@ -127,19 +98,7 @@ export const BlinkitHomeScreen: React.FC = () => {
     blinkitCartCount,
   } = useApp();
 
-  const [activeBanners, setActiveBanners] = useState<any[]>([]);
-
-  useEffect(() => {
-    let mounted = true;
-    api.get<any>('/banners').then((res: any) => {
-      if (!mounted) return;
-      const list = res?.data || (Array.isArray(res) ? res : []);
-      if (Array.isArray(list)) {
-        setActiveBanners(list);
-      }
-    }).catch(() => {});
-    return () => { mounted = false; };
-  }, [catalogVersion]);
+  const [activeBanners, setActiveBanners] = useState<any[]>(() => ProductService.getCachedBanners());
 
   const heroBanners = useMemo(() => {
     return activeBanners.filter((b) => b.placement === 'HOME_HERO' && b.isActive !== false);
@@ -173,71 +132,116 @@ export const BlinkitHomeScreen: React.FC = () => {
   }, []);
 
   const [activeTab, setActiveTab] = useState('Home');
-  const [isLoading, setIsLoading] = useState(false);
-  const [dbProducts, setDbProducts] = useState<Product[]>(() => {
-    const list = ProductService.getAllProducts();
-    return list && list.length > 0 ? list : PRODUCTS;
-  });
-  const [backendSections, setBackendSections] = useState<Record<string, BlinkitProduct[]>>(() => getInitialHomeSectionsMap());
+  const [isLoading, setIsLoading] = useState(!ProductService.hasCachedProducts());
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isError, setIsError] = useState(false);
+  const [dbProducts, setDbProducts] = useState<Product[]>(() => ProductService.getAllProducts());
+  const [backendSections, setBackendSections] = useState<Record<string, BlinkitProduct[]>>(
+    () => ProductService.getCachedHomeSections() as Record<string, BlinkitProduct[]>
+  );
   const requestEpochRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const lastScopeKeyRef = useRef(`${currentStoreId || ''}_${currentAreaId || ''}`);
 
-  // Fetch unified home data in background — initial sections are already pre-seeded so zero reload delay
-  useEffect(() => {
-    let isMounted = true;
+  const loadHomeData = useCallback(async (forceRefresh: boolean = false, showPullSpinner: boolean = false) => {
     const epoch = ++requestEpochRef.current;
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
-    (async () => {
-      try {
-        const homeData = await ProductService.fetchHomeSections({
-          areaId: currentAreaId || undefined,
-          storeId: currentStoreId || undefined,
-        }).catch(() => null);
+    const scopeKey = `${currentStoreId || ''}_${currentAreaId || ''}`;
+    const isScopeChanged = scopeKey !== lastScopeKeyRef.current;
 
-        if (!isMounted) return;
+    if (isScopeChanged) {
+      lastScopeKeyRef.current = scopeKey;
+      ProductService.clearHomeCache(true);
+      setBackendSections({});
+      setDbProducts([]);
+      setIsLoading(true);
+    } else if (!ProductService.hasCachedProducts()) {
+      setIsLoading(true);
+    }
+    if (showPullSpinner) {
+      setIsRefreshing(true);
+    }
+    setIsError(false);
 
-        if (homeData && homeData.sections && homeData.sections.length > 0) {
-          // Populate section map from the unified home response
-          const map: Record<string, BlinkitProduct[]> = {};
-          for (const sec of homeData.sections || []) {
-            map[sec.id] = (sec.products || []).map(mapProductToBlinkit);
-          }
-          setBackendSections(map);
+    try {
+      const [homeData, freshBanners] = await Promise.all([
+        ProductService.fetchHomeSections(
+          {
+            areaId: currentAreaId || undefined,
+            storeId: currentStoreId || undefined,
+            forceRefresh,
+          },
+          controller.signal
+        ).catch(() => null),
+        ProductService.fetchBanners(forceRefresh).catch(() => null),
+      ]);
 
-          // Build a deduplicated flat product list from the sections for fallback logic
-          const seen = new Set<string>();
-          const allProds: Product[] = [];
-          for (const sec of homeData.sections || []) {
-            for (const p of sec.products || []) {
-              if (!seen.has(p.id)) {
-                seen.add(p.id);
-                allProds.push(p);
-              }
+      if (epoch !== requestEpochRef.current) return;
+
+      if (Array.isArray(freshBanners)) {
+        setActiveBanners(freshBanners);
+      }
+
+      if (homeData && homeData.sections && homeData.sections.length > 0) {
+        // Populate section map from the unified home response
+        const map: Record<string, BlinkitProduct[]> = {};
+        for (const sec of homeData.sections || []) {
+          map[sec.id] = (sec.products || []).map(mapProductToBlinkit);
+        }
+        ProductService.setCachedHomeSections(map);
+        setBackendSections(map);
+
+        // Build a deduplicated flat product list from the sections for fallback logic
+        const seen = new Set<string>();
+        const allProds: Product[] = [];
+        for (const sec of homeData.sections || []) {
+          for (const p of sec.products || []) {
+            if (!seen.has(p.id)) {
+              seen.add(p.id);
+              allProds.push(p);
             }
           }
-          if (allProds.length > 0) {
-            setDbProducts(allProds);
-          }
-        } else {
-          // Fallback: If unified homeData returned empty sections, fetch catalog directly
-          const fallbackProds = await ProductService.fetchProducts({ limit: 120 }).catch(() => []);
-          if (isMounted && fallbackProds.length > 0) {
-            setDbProducts(fallbackProds);
-          }
         }
-      } catch (e: any) {
-        console.warn('Error loading home data:', e);
-      } finally {
-        if (isMounted && epoch === requestEpochRef.current) {
-          setIsLoading(false);
+        setDbProducts(allProds);
+      } else {
+        // Fallback: If unified homeData returned empty sections, fetch catalog directly
+        const fallbackProds = await ProductService.fetchProducts({
+          areaId: currentAreaId || undefined,
+          storeId: currentStoreId || undefined,
+          limit: 120,
+        }).catch(() => null);
+        if (epoch !== requestEpochRef.current) return;
+        if (Array.isArray(fallbackProds) && fallbackProds.length > 0) {
+          ProductService.setCachedHomeSections({});
+          setBackendSections({});
+          setDbProducts(fallbackProds);
+        } else if (!ProductService.hasCachedProducts()) {
+          setIsError(true);
         }
       }
-    })();
+    } catch (e: any) {
+      if (epoch !== requestEpochRef.current) return;
+      console.warn('Error loading home data:', e);
+      if (!ProductService.hasCachedProducts()) {
+        setIsError(true);
+      }
+    } finally {
+      if (epoch === requestEpochRef.current) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    }
+  }, [currentAreaId, currentStoreId]);
 
+  useEffect(() => {
+    loadHomeData(true);
     return () => {
-      isMounted = false;
+      abortControllerRef.current?.abort();
     };
-  // Auto-refreshes when area changes OR when admin pushes real-time price/catalog update (catalogVersion)
-  }, [currentAreaId, currentStoreId, catalogVersion]);
+  }, [loadHomeData, catalogVersion]);
 
   const handleOpenProductDetail = (prod: BlinkitProduct) => {
     setSelectedBlinkitProduct(prod);
@@ -285,7 +289,7 @@ export const BlinkitHomeScreen: React.FC = () => {
 
   // Convert live DB products to BlinkitProduct format
   const liveBlinkitProducts = useMemo(() => {
-    const list = dbProducts && dbProducts.length > 0 ? dbProducts : PRODUCTS;
+    const list = dbProducts && dbProducts.length > 0 ? dbProducts : [];
     return list.map(mapProductToBlinkit);
   }, [dbProducts]);
 
@@ -295,7 +299,7 @@ export const BlinkitHomeScreen: React.FC = () => {
     if (fromApi && fromApi.length > 0) return fromApi;
     const liveDeals = liveBlinkitProducts.filter((p) => p.mrp > p.sellingPrice);
     if (liveDeals.length > 0) return liveDeals.slice(0, 10);
-    return liveBlinkitProducts.slice(0, 8);
+    return [];
   }, [backendSections, liveBlinkitProducts]);
 
   // 2. 9-Minute Delivery (Fast-Moving Items)
@@ -304,7 +308,7 @@ export const BlinkitHomeScreen: React.FC = () => {
     if (fromApi && fromApi.length > 0) return fromApi;
     const liveFast = liveBlinkitProducts.filter((p) => p.stock > 0 && p.deliveryMinutes <= 15);
     if (liveFast.length > 0) return liveFast.slice(0, 10);
-    return liveBlinkitProducts.slice(0, 8);
+    return [];
   }, [backendSections, liveBlinkitProducts]);
 
   // 3. Fresh Vegetables (all 11 items)
@@ -348,7 +352,7 @@ export const BlinkitHomeScreen: React.FC = () => {
     if (fromApi && fromApi.length > 0) return fromApi;
     const liveBs = liveBlinkitProducts.filter((p) => p.rating >= 4.5);
     if (liveBs.length > 0) return liveBs.slice(0, 10);
-    return liveBlinkitProducts.slice(0, 8);
+    return [];
   }, [backendSections, liveBlinkitProducts]);
 
   // 9. New Arrivals
@@ -356,7 +360,7 @@ export const BlinkitHomeScreen: React.FC = () => {
     const fromApi = backendSections['new_arrivals'];
     if (fromApi && fromApi.length > 0) return fromApi;
     if (liveBlinkitProducts.length > 0) return liveBlinkitProducts.slice(0, 8);
-    return PRODUCTS.slice(0, 8).map(mapProductToBlinkit);
+    return [];
   }, [backendSections, liveBlinkitProducts]);
 
   // 10. Under ₹50 (Everyday Savings)
@@ -365,7 +369,7 @@ export const BlinkitHomeScreen: React.FC = () => {
     if (fromApi && fromApi.length > 0) return fromApi;
     const liveU50 = liveBlinkitProducts.filter((p) => p.sellingPrice <= 50);
     if (liveU50.length > 0) return liveU50.slice(0, 10);
-    return liveBlinkitProducts.slice(0, 8);
+    return [];
   }, [backendSections, liveBlinkitProducts]);
 
   // ── FlatList section data ─────────────────────────────────────────────────
@@ -434,7 +438,7 @@ export const BlinkitHomeScreen: React.FC = () => {
           <ProductSection
             id="fast_delivery"
             title="Fresh Grocery & Essentials"
-            subtitle="In stock at your nearest dark store"
+            subtitle="Fresh picks ready for fast doorstep delivery"
             products={item.products}
             onOpenProduct={handleOpenProductDetail}
             onViewAll={() => setActiveScreen('C15_ProductListing')}
@@ -739,8 +743,34 @@ export const BlinkitHomeScreen: React.FC = () => {
         ])}
         keyExtractor={(item) => item.type}
         renderItem={renderSection}
-        ListHeaderComponent={ListHeader}
+        ListHeaderComponent={
+          <>
+            {ListHeader}
+            {isError && !isLoading && dbProducts.length === 0 && (
+              <View style={styles.errorCard}>
+                <Ionicons name="cloud-offline-outline" size={36} color="#EF4444" style={{ marginBottom: 6 }} />
+                <Text style={styles.errorTitle}>Unable to load products</Text>
+                <Text style={styles.errorSubtitle}>Please check your internet connection and try again</Text>
+                <TouchableOpacity
+                  style={styles.retryBtn}
+                  onPress={() => loadHomeData(true)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.retryBtnText}>Retry</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </>
+        }
         ListFooterComponent={ListFooter}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => loadHomeData(true, true)}
+            colors={[COLORS.primary]}
+            tintColor={COLORS.primary}
+          />
+        }
         showsVerticalScrollIndicator={false}
         style={styles.flatListStyle}
         contentContainerStyle={styles.listContent}
@@ -878,5 +908,43 @@ const styles = StyleSheet.create({
   bannerImage: {
     width: '100%',
     height: '100%',
+  },
+  errorCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 24,
+    marginHorizontal: 16,
+    marginVertical: 20,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#FEE2E2',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  errorTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 4,
+  },
+  errorSubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  retryBtn: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  retryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

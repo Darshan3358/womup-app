@@ -5,6 +5,7 @@
     "version": "1.0.0",
     "runtimeVersion": "1.0.0",
     "updates": {
+      "enabled": true,
       "url": "https://u.expo.dev/d05b7fce-0f74-4d20-8b8b-59b06b5cda95",
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
@@ -38,19 +39,26 @@
         {
           "cameraPermission": "Allow WOMART to access your camera to scan vendor counter QR codes."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enablePngCrunchInReleaseBuilds": false
+          }
+        }
       ]
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.wormup.customerapp",
+      "bundleIdentifier": "com.womup.customerapp",
       "infoPlist": {
         "CFBundleDisplayName": "WOMART",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.wormup.customerapp",
-      "versionCode": 2,
+      "package": "com.womup.customerapp",
       "adaptiveIcon": {
         "backgroundColor": "#05062A",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -60,12 +68,12 @@
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
         "RECORD_AUDIO",
-        "CAMERA",
-        "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE",
-        "READ_MEDIA_IMAGES",
-        "READ_MEDIA_VIDEO",
-        "READ_MEDIA_AUDIO"
+        "CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO"
       ],
       "predictiveBackGestureEnabled": false
     },

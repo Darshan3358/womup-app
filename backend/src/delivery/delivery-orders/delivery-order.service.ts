@@ -238,7 +238,7 @@ export class DeliveryOrderService implements OnModuleInit {
     return parseFloat((R * c).toFixed(2));
   }
 
-  async getAvailableOrdersList(userId: string): Promise<any[]> {
+  async getAvailableOrdersList(userId: string, liveLat?: number, liveLng?: number): Promise<any[]> {
     const partner = await this.getPartner(userId);
     if (!partner.isOnline || partner.status !== 'APPROVED') {
       return [];
@@ -290,9 +290,16 @@ export class DeliveryOrderService implements OnModuleInit {
     const results: any[] = [];
     const handledOrderIds = new Set<string>();
 
-    // 3. Resolve rider's coordinates and build allowedHubMap (Home Hub + nearby stores within 6 km)
-    const riderLat = partner.currentLocation?.coordinates?.[1] ?? 23.0245;
-    const riderLng = partner.currentLocation?.coordinates?.[0] ?? 72.5298;
+    // 3. Resolve rider's coordinates and build allowedHubMap (Home Hub + nearby stores within 6.5 km)
+    const hasLiveGps =
+      typeof liveLat === 'number' &&
+      typeof liveLng === 'number' &&
+      Number.isFinite(liveLat) &&
+      Number.isFinite(liveLng) &&
+      liveLat !== 0 &&
+      liveLng !== 0;
+    const riderLat = hasLiveGps ? liveLat : (partner.currentLocation?.coordinates?.[1] ?? 23.0245);
+    const riderLng = hasLiveGps ? liveLng : (partner.currentLocation?.coordinates?.[0] ?? 72.5298);
     const allowedHubMap = new Map<string, { store: StoreDocument; distanceKm: number; isOwnHub: boolean }>();
 
     // Add rider's assigned home hub
@@ -426,17 +433,15 @@ export class DeliveryOrderService implements OnModuleInit {
       }
     }
 
-    // 6. Sort results: Own hub orders first, then nearest pickup stores first
+    // Strictly Location-Based Sorting: Nearest pickup store first!
     results.sort((a, b) => {
-      if (a.isFromOwnHub && !b.isFromOwnHub) return -1;
-      if (!a.isFromOwnHub && b.isFromOwnHub) return 1;
       return (a.distanceToStoreKm || 0) - (b.distanceToStoreKm || 0);
     });
 
     return results;
   }
 
-  async getAvailableOrder(userId: string) {
+  async getAvailableOrder(userId: string, liveLat?: number, liveLng?: number) {
     const partner = await this.getPartner(userId);
 
     // 1. If partner already has an active assignment, return it
@@ -445,7 +450,7 @@ export class DeliveryOrderService implements OnModuleInit {
       return active;
     }
 
-    const list = await this.getAvailableOrdersList(userId);
+    const list = await this.getAvailableOrdersList(userId, liveLat, liveLng);
     return list.length > 0 ? list[0] : null;
   }
 
@@ -486,21 +491,39 @@ export class DeliveryOrderService implements OnModuleInit {
 
     const assignment = await this.findAssignment(partner._id, assignmentOrOrderId);
 
+    const order = await this.orderModel.findById(assignment.orderId);
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    // Location-Based Dispatch Check: allow accepting orders from any dark store within 6.5 km of rider's location
+    if (order.storeId) {
+      const store = await this.storeModel.findById(order.storeId);
+      const riderLat = partner.currentLocation?.coordinates?.[1];
+      const riderLng = partner.currentLocation?.coordinates?.[0];
+
+      if (store?.location?.coordinates && store.location.coordinates.length === 2 && riderLat && riderLng) {
+        const distanceKm = this.calculateHaversineDistanceKm(
+          riderLat,
+          riderLng,
+          store.location.coordinates[1],
+          store.location.coordinates[0],
+        );
+        const maxRadius = Math.max(6.5, store.serviceRadiusKm || 6.5);
+        if (distanceKm > maxRadius) {
+          throw new BadRequestException(
+            `You are too far (${distanceKm} km) from this dark store to accept this order.`,
+          );
+        }
+      }
+    }
+
     assignment.status = RiderAssignmentStatus.GOING_TO_STORE;
     assignment.acceptedAt = new Date();
     await assignment.save();
 
     partner.currentOrderId = assignment.orderId;
     await partner.save();
-
-    const order = await this.orderModel.findById(assignment.orderId);
-    if (!order) {
-      throw new NotFoundException('Order not found');
-    }
-
-    if (partner.hubId && order.storeId && order.storeId.toString() !== partner.hubId.toString()) {
-      throw new BadRequestException('You are not authorized to accept orders from another dark store hub.');
-    }
 
     if (order) {
       order.deliveryPartnerId = partner._id;

@@ -439,6 +439,10 @@ export const ApiService = {
               const matchedCat = dynamicCategories.find((c) => c.id === cId);
               const resolvedCat = matchedCat ? matchedCat.name : (p.category || 'General');
 
+              const rawAssignedIds = Array.isArray(p.assignedStoreIds)
+                ? p.assignedStoreIds.map((id: any) => (id?.toString ? id.toString() : String(id)))
+                : [];
+
               return {
                 id: prodId,
                 name: p.name,
@@ -449,7 +453,10 @@ export const ApiService = {
                 basePrice: Number(p.basePrice) || Number(p.sellingPrice) || 40,
                 sellingPrice: Number(p.sellingPrice) || 45,
                 mrp: Number(p.mrp) || Number(p.sellingPrice) || 50,
-                stockKg: Number(p.stockKg) || 100,
+                stockKg: p.stock !== undefined ? Number(p.stock) : (p.stockKg !== undefined ? Number(p.stockKg) : 100),
+                shelfLocation: p.shelfLocation || 'A1-R2',
+                storeScope: p.storeScope === 'SPECIFIC' ? 'SPECIFIC' : 'ALL',
+                assignedStoreIds: rawAssignedIds,
                 isActive: p.isActive !== false,
                 image: p.imageUrl || p.image || '',
                 imageUrl: p.imageUrl || p.image || '',
@@ -483,7 +490,9 @@ export const ApiService = {
 
         // 6. DYNAMICALLY MAP OPERATIONAL ZONES (AREAS) FROM LIVE MONGODB
         const dynamicZones: Zone[] = (data.areas && data.areas.length > 0)
-          ? data.areas.map((a: any, idx: number) => {
+          ? data.areas
+              .filter((a: any) => a && a.isActive !== false)
+              .map((a: any, idx: number) => {
               const maxStores = Math.max(1, Number(a.maxStores) || 1);
               const currentStoreCount = Number(a.currentStoreCount) || (a.assignedStores ? a.assignedStores.length : (a.assignedStore || a.hasActiveStore ? 1 : 0));
               const availableSlots = a.availableSlots !== undefined ? Number(a.availableSlots) : Math.max(0, maxStores - currentStoreCount);
@@ -614,8 +623,8 @@ export const ApiService = {
           );
           const matchedStore = dynamicStores.find((s) => s.id === sId || s.name === inv.storeName);
 
-          const avail = Number(inv.availableQty ?? inv.availableKg ?? 0);
-          const reserved = Number(inv.reservedQty ?? inv.reservedKg ?? 0);
+          const avail = Math.max(0, Number(inv.availableQty ?? inv.availableKg ?? 0));
+          const reserved = Math.max(0, Number(inv.reservedQty ?? inv.reservedKg ?? 0));
           const threshold = Number(inv.lowStockThreshold ?? 15);
 
           const isExpired =
@@ -643,6 +652,7 @@ export const ApiService = {
             expiryDate: inv.expiryDate ? new Date(inv.expiryDate).toISOString() : undefined,
             status,
             shelfLocation: inv.shelfLocation || (matchedProd as any)?.shelfLocation || undefined,
+            isHiddenInStore: Boolean(inv.isHiddenInStore),
           };
         });
 
@@ -755,6 +765,48 @@ export const ApiService = {
   }
   return cachedLiveSnapshot;
 },
+
+  // 0. FETCH AUTHORITATIVE ACTIVE AREAS FROM LIVE MONGODB
+  async getAllAreas(): Promise<Zone[]> {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/admin/areas`);
+      const json = await res.json();
+      const raw = Array.isArray(json) ? json : (json?.data || []);
+      return raw
+        .filter((a: any) => a && a.isActive !== false)
+        .map((a: any, idx: number) => ({
+          id: a.id || a._id?.toString() || a._id || `z${idx + 1}`,
+          _id: a._id,
+          name: a.name,
+          code: a.code || a.name?.toUpperCase().replace(/\s+/g, '_'),
+          darkStore: a.darkStore || a.assignedStore?.name || `Wom Up ${a.name} Dark Store`,
+          address: a.address || `${a.name}, ${a.cityName || a.city || 'Ahmedabad'}`,
+          city: a.cityName || a.city || 'Ahmedabad',
+          cityName: a.cityName || a.city || 'Ahmedabad',
+          cityId: a.cityId?.toString ? a.cityId.toString() : (a.cityId || null),
+          isActive: a.isActive !== false,
+          activeOrders: 0,
+          gmvSharePercent: 0,
+          hasActiveStore: a.hasActiveStore || Boolean(a.assignedStore),
+          assignedStore: a.assignedStore || null,
+          assignedStores: a.assignedStores || (a.assignedStore ? [a.assignedStore] : []),
+          centerLat: a.centerLat,
+          centerLng: a.centerLng,
+          radiusKm: a.radiusKm,
+          defaultDeliveryMinutes: a.defaultDeliveryMinutes || 9,
+          pincodes: a.pincodes,
+          sortOrder: a.sortOrder,
+          maxStores: a.maxStores || 1,
+          currentStoreCount: a.currentStoreCount || (a.assignedStore ? 1 : 0),
+          availableSlots: a.availableSlots || 0,
+          isFull: a.isFull || false,
+          storeRoutingStrategy: a.storeRoutingStrategy || 'NEAREST',
+        }));
+    } catch (err) {
+      console.error('[API] Error fetching admin areas:', err);
+      return [];
+    }
+  },
 
   // 1. PERSIST CUSTOMER EDIT TO LIVE MONGODB
   async updateCustomer(id: string, data: Partial<Customer>): Promise<boolean> {
@@ -1234,13 +1286,23 @@ export const ApiService = {
     productId?: string,
     deltaQty: number = 0,
     reason: string = 'Stock update',
-    inventoryId?: string
+    inventoryId?: string,
+    variantId?: string,
+    isHiddenInStore?: boolean
   ): Promise<boolean> {
     try {
       const res = await fetch(`${API_BASE_URL}/api/admin/stores/inventory/adjust`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ storeId, productId, deltaQty, reason, inventoryId }),
+        body: JSON.stringify({
+          storeId,
+          productId,
+          variantId,
+          deltaQty,
+          reason,
+          inventoryId,
+          ...(isHiddenInStore !== undefined ? { isHiddenInStore } : {}),
+        }),
       });
       return res.ok;
     } catch {
@@ -1344,7 +1406,7 @@ export const ApiService = {
     }
   },
 
-  // 13. DELETE PRODUCT FROM LIVE MONGODB
+  // 13. DELETE PRODUCT GLOBALLY FROM LIVE MONGODB
   async deleteProduct(id: string): Promise<boolean> {
     try {
       const res = await fetch(`${API_BASE_URL}/api/admin/catalog/products/${id}`, {
@@ -1354,6 +1416,24 @@ export const ApiService = {
     } catch (err) {
       console.error('[API] Error deleting product:', err);
       return false;
+    }
+  },
+
+  // 13b. SAFE STORE-LEVEL REMOVAL: REMOVE PRODUCT ONLY FROM ONE DARK STORE
+  async removeProductFromStore(
+    productId: string,
+    storeId: string
+  ): Promise<{ success: boolean; assignedStoreIds?: string[]; error?: string }> {
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/api/admin/catalog/products/${productId}/store/${storeId}`,
+        { method: 'DELETE' }
+      );
+      const json = await res.json().catch(() => ({}));
+      return res.ok ? { success: true, ...json } : { success: false, ...json };
+    } catch (err: any) {
+      console.error('[API] Error removing product from store:', err);
+      return { success: false, error: err?.message || 'Network error' };
     }
   },
 

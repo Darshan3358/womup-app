@@ -288,10 +288,24 @@ export class StoresService {
       const matchedArea = areaKey ? areas.get(areaKey) : null;
       const dynamicEta = Math.max(8, Math.min(15, Math.round(5.5 + shortestDistance * 2.2)));
 
+      const areaPincodes: string[] = Array.isArray(matchedArea?.pincodes)
+        ? matchedArea.pincodes.map((p: any) => String(p).trim()).filter(Boolean)
+        : [];
+      const primaryPincode =
+        (matchedArea?.pincode ? String(matchedArea.pincode).trim() : '') ||
+        areaPincodes[0] ||
+        (matchedStore?.pincode ? String(matchedStore.pincode).trim() : '') ||
+        '';
+      if (primaryPincode && !areaPincodes.includes(primaryPincode)) {
+        areaPincodes.unshift(primaryPincode);
+      }
+
       return {
         serviceable: true,
         areaId: matchedArea?._id?.toString() || matchedStore.areaId?.toString() || null,
         areaName: matchedArea?.name || matchedStore.areaName || matchedStore.name,
+        pincode: primaryPincode,
+        pincodes: areaPincodes,
         storeId: matchedStore._id.toString(),
         storeName: matchedStore.name,
         storeCode: matchedStore.code,

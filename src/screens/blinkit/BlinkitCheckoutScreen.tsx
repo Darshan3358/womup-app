@@ -625,27 +625,34 @@ export const BlinkitCheckoutScreen: React.FC = () => {
     ? (selectedAddress?.areaLandmark || areaLandmark || (selectedAddress as any)?.area || selectedAddress?.street || '')
     : (areaLandmark || selectedAddress?.areaLandmark || currentAreaName || '');
 
-  // Active coordinates: always take explicit selectedAddress coordinates first
-  const activeLat = Number(selectedAddress?.latitude) || 0;
-  const activeLng = Number(selectedAddress?.longitude) || 0;
+  const matchedArea = matchAreaByName(
+    effectiveAreaText || currentAreaName || selectedAddress?.areaLandmark || ''
+  );
+
+  const feeParams = React.useMemo(
+    () =>
+      CartService.buildDeliveryFeeParams({
+        items: blinkitCartList,
+        selectedAddress,
+        matchedArea,
+        currentAreaName,
+        currentCityName,
+        currentStoreId,
+        explicitAreaText: !isSavedAddress ? (areaLandmark || undefined) : undefined,
+      }),
+    [blinkitCartList, selectedAddress, matchedArea, currentAreaName, currentCityName, currentStoreId, isSavedAddress, areaLandmark]
+  );
+
+  const activeLat = feeParams.deliveryAddress.latitude;
+  const activeLng = feeParams.deliveryAddress.longitude;
   const currentDistanceKm = 1.2;
 
   const cartItemCount = blinkitCartList.length;
-  const cityKey = selectedAddress?.city || currentCityName || 'Ahmedabad';
-  const areaKey = currentAreaName || effectiveAreaText || selectedAddress?.areaLandmark || '';
+  const cityKey = feeParams.cityName;
+  const areaKey = feeParams.areaName;
   const addressIdKey = selectedAddress?.id || selectedAddressType;
 
-  const cachedFeeData = CartService.getCachedDeliveryFee({
-    cityName: cityKey,
-    areaName: areaKey,
-    distanceKm: currentDistanceKm,
-    items: blinkitCartList.map((item: any) => ({
-      name: item.product.name,
-      price: item.product.sellingPrice,
-      mrp: item.product.mrp,
-      quantity: item.quantity,
-    })),
-  });
+  const cachedFeeData = CartService.getCachedDeliveryFee(feeParams);
 
   const [dynamicDeliveryFee, setDynamicDeliveryFee] = useState<number | null>(
     cachedFeeData ? cachedFeeData.deliveryFee : null
@@ -657,37 +664,34 @@ export const BlinkitCheckoutScreen: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    const abortController = new AbortController();
     let timer: any = null;
 
     const fetchFee = async () => {
-      setIsCalculatingFee(true);
+      const cached = CartService.getCachedDeliveryFee(feeParams);
+      if (cached) {
+        if (isMounted) {
+          setDynamicDeliveryFee(cached.deliveryFee);
+          if (cached.breakdown) {
+            setFeeBreakdown({
+              ...cached.breakdown,
+              distanceKm: cached.distanceKm || (cached as any).routeDistanceKm || currentDistanceKm,
+              rateUsed: cached.rateUsed || 5,
+              areaName: cached.areaName || areaKey,
+            });
+          }
+          setIsCalculatingFee(false);
+        }
+        return;
+      }
+
+      if (dynamicDeliveryFee === null) {
+        setIsCalculatingFee(true);
+      }
       try {
-        const res = await CartService.calculateDynamicDeliveryFee(
-          {
-            items: blinkitCartList.map((item: any) => ({
-              id: item.product.id,
-              productId: item.product.id,
-              name: item.product.name,
-              price: item.product.sellingPrice,
-              sellingPrice: item.product.sellingPrice,
-              mrp: item.product.mrp,
-              quantity: item.quantity,
-              variantId: (item.product as any).selectedVariantId,
-            })),
-            cityName: cityKey,
-            areaName: areaKey,
-            storeId: currentStoreId || undefined,
-            deliveryAddress: {
-              latitude: activeLat,
-              longitude: activeLng,
-              area: areaKey,
-              city: cityKey,
-            },
-            forceRefresh: true,
-          },
-          abortController.signal
-        );
+        const res = await CartService.calculateDynamicDeliveryFee({
+          ...feeParams,
+          forceRefresh: false,
+        });
 
         if (isMounted && res) {
           setDynamicDeliveryFee(res.deliveryFee);
@@ -695,8 +699,8 @@ export const BlinkitCheckoutScreen: React.FC = () => {
             setFeeBreakdown({
               ...res.breakdown,
               distanceKm: res.distanceKm || (res as any).routeDistanceKm || currentDistanceKm,
-              rateUsed: res.rateUsed || 12,
-              areaName: areaKey,
+              rateUsed: res.rateUsed || 5,
+              areaName: res.areaName || areaKey,
             });
           }
           if (res.storeName) {
@@ -706,10 +710,9 @@ export const BlinkitCheckoutScreen: React.FC = () => {
               storeName: res.storeName,
             });
           }
-          // Do not call syncCartFromSummary inside fetchFee to avoid triggering infinite re-renders
         }
       } catch (err: any) {
-        if (err?.name !== 'AbortError') {
+        if (err?.name !== 'AbortError' && err?.name !== 'CanceledError') {
           console.warn('[BlinkitCheckout] Live calculate fee error:', err);
         }
       } finally {
@@ -721,7 +724,6 @@ export const BlinkitCheckoutScreen: React.FC = () => {
 
     return () => {
       isMounted = false;
-      abortController.abort();
       if (timer) clearTimeout(timer);
     };
   }, [cartItemCount, cityKey, areaKey, addressIdKey, selectedAddressType, activeLat, activeLng, currentStoreId]);
@@ -1285,7 +1287,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                   <View style={styles.detectedBadge}>
                     <CheckCircle2 size={12} color="#16A34A" />
                     <Text style={styles.detectedBadgeText}>
-                      ✓ {areaDetectionStatus.areaName} detected (Serving from {areaDetectionStatus.storeName})
+                      ✓ {areaDetectionStatus.areaName} detected (Delivery in {deliveryEtaMinutes || 9} mins)
                     </Text>
                   </View>
                 ) : areaDetectionStatus && areaDetectionStatus.isServiceable === false ? (
@@ -1735,15 +1737,15 @@ export const BlinkitCheckoutScreen: React.FC = () => {
             )}
           </View>
 
-          {/* Serving Dark Store Info Banner matching website */}
+          {/* Instant Delivery Area Info Banner */}
           <View style={styles.servingStoreBanner}>
             <MapPin size={16} color="#16A34A" />
             <View style={{ flex: 1 }}>
               <Text style={styles.servingStoreBannerTitle}>
-                Dispatching from: {currentStoreName || 'Wom Up Dark Store'}
+                Delivering to {areaLandmark || currentAreaName || 'your location'}
               </Text>
               <Text style={styles.servingStoreBannerSub}>
-                ⚡ {deliveryEtaMinutes || 9} min delivery to {areaLandmark || currentAreaName || 'your area'}
+                ⚡ Guaranteed {deliveryEtaMinutes || 9} min doorstep delivery
               </Text>
             </View>
           </View>
@@ -1912,7 +1914,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
               Order Confirmed & Preparing 📦
             </Text>
             <Text style={styles.successDesc}>
-              Your items are being packed at the nearest Womup dark store.
+              Your items are being freshly packed for {deliveryEtaMinutes || 9}-minute delivery.
             </Text>
 
             <TouchableOpacity
@@ -2185,7 +2187,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                 <View style={styles.confirmStoreRow}>
                   <CheckCircle2 size={13} color="#16A34A" />
                   <Text style={styles.confirmStoreText}>
-                    Serving from <Text style={{ fontWeight: '700', color: '#166534' }}>{areaDetectionStatus.storeName || currentStoreName || 'Dark Store'}</Text>
+                    Delivering to <Text style={{ fontWeight: '700', color: '#166534' }}>{areaLandmark || areaDetectionStatus.areaName || currentAreaName || 'your area'}</Text> ({deliveryEtaMinutes || 9} mins)
                   </Text>
                 </View>
               ) : areaDetectionStatus && areaDetectionStatus.isServiceable === false ? (

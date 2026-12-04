@@ -132,6 +132,7 @@ interface AdminStateContextType {
   addProductItem: (data: Partial<ProductItem>) => Promise<boolean>;
   updateProductItem: (id: string, data: Partial<ProductItem>) => Promise<boolean>;
   deleteProductItem: (id: string) => Promise<boolean>;
+  removeProductFromStore: (id: string, storeId: string) => Promise<boolean>;
   toggleProductStatus: (id: string) => Promise<boolean>;
 
   zonePrices: Record<string, Record<string, number>>;
@@ -1053,6 +1054,11 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const sPrice = Number(data.sellingPrice) || 0;
     const mPrice = Number(data.mrp) || sPrice || 0;
 
+    const scope: 'ALL' | 'SPECIFIC' = data.storeScope === 'SPECIFIC' ? 'SPECIFIC' : 'ALL';
+    const assignedIds = scope === 'SPECIFIC'
+      ? (data.assignedStoreIds || []).filter(Boolean)
+      : [];
+
     const newItem: ProductItem = {
       id: 'prod_' + Date.now(),
       name: data.name || 'New Item',
@@ -1067,6 +1073,9 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       sellingPrice: sPrice,
       mrp: mPrice,
       stockKg: Number(data.stockKg) || 100,
+      shelfLocation: data.shelfLocation || 'A1-R2',
+      storeScope: scope,
+      assignedStoreIds: assignedIds,
       isActive: data.isActive !== false,
       image: data.image || data.imageUrl || 'https://images.unsplash.com/photo-1546094096-0df4bcaaa337?w=400&q=80',
       variants: data.variants || [],
@@ -1090,7 +1099,11 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     setProducts((prev) => [newItem, ...prev]);
 
-    logAudit('Product Added', newItem.name, `Added under ${newItem.category} with ${(data.variants || []).length} variants`);
+    logAudit(
+      'Product Added',
+      newItem.name,
+      `Added under ${newItem.category} (${scope === 'SPECIFIC' ? 'Particular Store' : 'All Stores'}) with ${(data.variants || []).length} variants`
+    );
     const res = await ApiService.addProduct({
       ...newItem,
       variants: data.variants,
@@ -1099,13 +1112,27 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       imageUrl: data.imageUrl,
       images: data.images,
       cloudinaryPublicId: data.cloudinaryPublicId,
+      shelfLocation: data.shelfLocation,
+      storeScope: scope,
+      assignedStoreIds: assignedIds,
     });
+
+    if (!res || !(res as any).id) {
+      setProducts((prev) => prev.filter((p) => p.id !== newItem.id));
+      return false;
+    }
 
     if (res && res.id) {
       setProducts((prev) =>
         prev.map((p) =>
           p.id === newItem.id
-            ? { ...p, id: res.id, variants: res.variants || data.variants || [] }
+            ? {
+                ...p,
+                id: res.id,
+                variants: res.variants || data.variants || [],
+                storeScope: scope,
+                assignedStoreIds: assignedIds,
+              }
             : p
         )
       );
@@ -1145,9 +1172,12 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             });
           }
 
+          const updatedImg = data.imageUrl || data.image || p.imageUrl || p.image;
           return {
             ...p,
             ...data,
+            imageUrl: updatedImg,
+            image: updatedImg,
             basePrice: data.basePrice !== undefined ? Number(data.basePrice) : p.basePrice,
             sellingPrice: data.sellingPrice !== undefined ? Number(data.sellingPrice) : p.sellingPrice,
             mrp: data.mrp !== undefined ? Number(data.mrp) : p.mrp,
@@ -1174,6 +1204,42 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     logAudit('Product Deleted', prod?.name || id, 'Removed from catalog and area pricing');
     await ApiService.deleteProduct(id);
     return true;
+  };
+
+  const removeProductFromStore = async (id: string, storeId: string) => {
+    const prod = products.find((p) => p.id === id);
+    const activeIds = (darkStores || [])
+      .filter((s: any) => s && s.isActive !== false)
+      .map((s: any) => String(s.id || s._id || ''))
+      .filter(Boolean);
+
+    const res = await ApiService.removeProductFromStore(id, storeId);
+    const nextIds: string[] = Array.isArray(res?.assignedStoreIds)
+      ? res.assignedStoreIds
+      : (prod?.storeScope === 'SPECIFIC' && Array.isArray(prod.assignedStoreIds)
+          ? prod.assignedStoreIds
+          : activeIds
+        ).filter((sid) => String(sid) !== String(storeId));
+
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              storeScope: 'SPECIFIC',
+              assignedStoreIds: nextIds,
+            }
+          : p
+      )
+    );
+    setInventory((prev) =>
+      prev.filter((inv) => !(inv.productId === id && String(inv.darkStoreId) === String(storeId)))
+    );
+    logAudit('Store Product Removed', prod?.name || id, `Removed only from store ${storeId}`);
+    setTimeout(() => {
+      refreshFromDb();
+    }, 400);
+    return Boolean(res?.success);
   };
 
   const toggleProductStatus = async (id: string) => {
@@ -1765,8 +1831,10 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     try {
       const res = await ApiService.addCity(payload);
       if (res.success && res.data) {
-        await refreshFromDb();
+        const newCity = res.data;
+        setCities((prev) => [...prev, newCity]);
         logAudit('ADD_CITY', res.data.name, `Created city ${res.data.name} (${res.data.code})`);
+        refreshFromDb().catch(() => {});
         return { success: true };
       }
       return { success: false, error: res.error || 'Failed to add city' };
@@ -1777,42 +1845,56 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const updateCity = async (id: string, payload: Partial<CityItem>) => {
     try {
+      // Optimistic update in 0ms
+      setCities((prev) =>
+        prev.map((c) => (c.id === id || (c as any)._id === id ? { ...c, ...payload } : c))
+      );
       const res = await ApiService.updateCity(id, payload);
       if (res.success) {
-        await refreshFromDb();
         logAudit('UPDATE_CITY', payload.name || id, `Updated city details`);
+        refreshFromDb().catch(() => {});
         return { success: true };
       }
+      refreshFromDb().catch(() => {});
       return { success: false, error: res.error || 'Failed to update city' };
     } catch (err: any) {
+      refreshFromDb().catch(() => {});
       return { success: false, error: err.message };
     }
   };
 
   const deleteCity = async (id: string) => {
     try {
+      // Optimistic delete in 0ms
+      setCities((prev) => prev.filter((c) => c.id !== id && (c as any)._id !== id));
       const res = await ApiService.deleteCity(id);
       if (res.success) {
-        await refreshFromDb();
         logAudit('DELETE_CITY', id, `Deleted city`);
+        refreshFromDb().catch(() => {});
         return { success: true };
       }
+      refreshFromDb().catch(() => {});
       return { success: false, error: res.error || 'Failed to delete city' };
     } catch (err: any) {
+      refreshFromDb().catch(() => {});
       return { success: false, error: err.message };
     }
   };
 
   const deleteAreaSafe = async (id: string) => {
     try {
+      // Optimistic delete in 0ms
+      setZones((prev) => prev.filter((z) => z.id !== id && (z as any)._id !== id));
       const res = await ApiService.deleteArea(id);
       if (res.success) {
-        await refreshFromDb();
         logAudit('DELETE_AREA', id, `Deleted area`);
+        refreshFromDb().catch(() => {});
         return { success: true };
       }
+      refreshFromDb().catch(() => {});
       return { success: false, error: res.error || 'Failed to delete area' };
     } catch (err: any) {
+      refreshFromDb().catch(() => {});
       return { success: false, error: err.message };
     }
   };
@@ -1859,6 +1941,7 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         addProductItem,
         updateProductItem,
         deleteProductItem,
+        removeProductFromStore,
         toggleProductStatus,
         zonePrices,
         areaPricing,

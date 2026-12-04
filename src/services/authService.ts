@@ -318,6 +318,7 @@ export const AuthService = {
     aadhaarOrPayload: string | {
       aadhaarNumber: string;
       fullNameAsPerAadhaar?: string;
+      birthDate?: string;
       frontImage?: string;
       backImage?: string;
       bankName?: string;
@@ -350,6 +351,7 @@ export const AuthService = {
       payload = {
         aadhaarNumber: aadhaarOrPayload.aadhaarNumber,
         fullNameAsPerAadhaar: aadhaarOrPayload.fullNameAsPerAadhaar,
+        birthDate: aadhaarOrPayload.birthDate,
         customer_image_aadhar_front: aadhaarOrPayload.frontImage,
         customer_image_aadhar_back: aadhaarOrPayload.backImage,
         aadhaarFrontImage: aadhaarOrPayload.frontImage,
@@ -484,8 +486,15 @@ export const AuthService = {
             fullNameAsPerAadhaar: res.data.fullNameAsPerAadhaar || res.data.name || '',
             aadhaarNumber: res.data.aadhaarNumber || res.data.customer_aadhar_no || '',
             aadharNumber: res.data.aadhaarNumber || res.data.customer_aadhar_no || '',
-            aadharFrontImage: res.data.customer_image_aadhar_front || res.data.aadharFrontImage || '',
-            aadharBackImage: res.data.customer_image_aadhar_back || res.data.aadharBackImage || '',
+            aadharFrontImage: res.data.customer_image_aadhar_front || res.data.aadharFrontImage || res.data.aadhaarFrontImage || '',
+            aadharBackImage: res.data.customer_image_aadhar_back || res.data.aadharBackImage || res.data.aadhaarBackImage || '',
+            aadhaarFrontImage: res.data.customer_image_aadhar_front || res.data.aadhaarFrontImage || res.data.aadharFrontImage || '',
+            aadhaarBackImage: res.data.customer_image_aadhar_back || res.data.aadhaarBackImage || res.data.aadharBackImage || '',
+            customer_image_aadhar_front: res.data.customer_image_aadhar_front || res.data.aadharFrontImage || '',
+            customer_image_aadhar_back: res.data.customer_image_aadhar_back || res.data.aadharBackImage || '',
+            avatar: res.data.avatar || '',
+            kycStatus: res.data.kycStatus || '',
+            kycRejectReason: res.data.kycRejectReason || '',
             bankName: res.data.bankName || '',
             branchName: res.data.branchName || '',
             accountHolderName: res.data.accountHolderName || res.data.fullNameAsPerAadhaar || res.data.name || '',
@@ -521,6 +530,13 @@ export const AuthService = {
     await StorageService.removeItem(StorageService.KEYS.AUTH_TOKEN);
     await StorageService.removeItem(StorageService.KEYS.REFRESH_TOKEN);
     await StorageService.removeItem(StorageService.KEYS.USER);
+  },
+
+  async deleteAccount(reason?: string): Promise<{ success: boolean; message?: string }> {
+    return api.request<any>('/users/account', {
+      method: 'DELETE',
+      body: JSON.stringify({ reason: reason || 'User requested deletion from mobile app' }),
+    });
   },
 };
 

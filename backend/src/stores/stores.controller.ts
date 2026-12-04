@@ -56,6 +56,8 @@ export class StoresController {
       serviceable: Boolean(res.serviceable),
       areaId: res.serviceable ? res.areaId : null,
       areaName: res.serviceable ? res.areaName : null,
+      pincode: res.serviceable ? ((res as any).pincode || '') : '',
+      pincodes: res.serviceable ? ((res as any).pincodes || []) : [],
       storeId: res.serviceable ? res.storeId : null,
       storeName: res.serviceable ? res.storeName : null,
       storeCode: res.serviceable ? res.storeCode : null,

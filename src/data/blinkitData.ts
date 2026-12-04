@@ -116,14 +116,121 @@ export interface BestSellerCategoryGroup {
   categoryIds: string[];
 }
 
-// Grouped Best Seller cards mapped to real MongoDB categories
+// Grouped Best Seller and Category Grid items mapped to real MongoDB categories
 export const BEST_SELLER_GROUPS: BestSellerCategoryGroup[] = [
   {
-    id: 'bs_veg',
+    id: 'c1',
     title: 'Vegetables & Fruits',
     categoryIds: [
       '6aa2712acb3d55073acc2101', // Vegetables
       '6aa2712acb3d55073acc2102', // Fruits
+      'vegetables',
+      'fruits',
+      'vegetable',
+      'fruit',
+    ],
+  },
+  {
+    id: 'c2',
+    title: 'Chips & Namkeen',
+    categoryIds: [
+      '6aa2712bcb3d55073acc2106', // Snacks
+      'snacks',
+      'chips',
+      'namkeen',
+    ],
+  },
+  {
+    id: 'c3',
+    title: 'Dairy, Bread & ...',
+    categoryIds: [
+      '6b046011e457907227bc34cc', // Real Mongo DB Dairy, Bread & Eggs
+      '6aa2712acb3d55073acc2103', // Dairy
+      '6aa2712bcb3d55073acc2104', // Bakery
+      'dairy-bread-eggs',
+      'dairy',
+      'bread',
+      'bakery',
+      'milk',
+      'eggs',
+    ],
+  },
+  {
+    id: 'c4',
+    title: 'Oil, Ghee & Masala',
+    categoryIds: [
+      '6b046011e457907227bc34cb', // Real Mongo DB Atta, Rice & Dal (Sunflower Oil, Atta, Rice, Salt)
+      '6aa11866c6c3e5984e2ef5ea', // Cooking Essentials
+      'atta-rice-dal',
+      'cooking-essentials',
+      'oil',
+      'ghee',
+      'masala',
+      'atta',
+      'rice',
+      'cooking',
+    ],
+  },
+  {
+    id: 'c5',
+    title: 'Bakery & Biscuits',
+    categoryIds: [
+      '6b046011e457907227bc34cc', // Bread in Dairy, Bread & Eggs
+      '6aa2712bcb3d55073acc2104', // Bakery
+      '6aa2712bcb3d55073acc2106', // Snacks
+      'bakery',
+      'biscuits',
+      'bread',
+      'biscuit',
+      'dairy-bread-eggs',
+    ],
+  },
+  {
+    id: 'c6',
+    title: 'Drinks & Juices',
+    categoryIds: [
+      '6aa2712bcb3d55073acc2105', // Beverages
+      '6b046011e457907227bc34cc', // Butter milk / drinks
+      'beverages',
+      'drinks',
+      'juices',
+      'juice',
+    ],
+  },
+  {
+    id: 'c7',
+    title: 'Household Essentials',
+    categoryIds: [
+      'household-essentials',
+      'household',
+      'cleaning',
+    ],
+  },
+  {
+    id: 'c8',
+    title: 'Personal Care',
+    categoryIds: [
+      '6b046012e457907227bc34cd', // Real Mongo DB Beauty & Personal Care
+      'beauty-personal-care',
+      'personal-care',
+      'personal care',
+      'beauty',
+    ],
+  },
+  {
+    id: 'c9',
+    title: 'Baby Care',
+    categoryIds: [
+      'baby-care',
+      'baby',
+    ],
+  },
+  {
+    id: 'bs_veg',
+    title: 'Vegetables & Fruits',
+    categoryIds: [
+      '6aa2712acb3d55073acc2101',
+      '6aa2712acb3d55073acc2102',
       'vegetables',
       'fruits',
     ],
@@ -132,17 +239,22 @@ export const BEST_SELLER_GROUPS: BestSellerCategoryGroup[] = [
     id: 'bs_chips',
     title: 'Chips & Namkeen',
     categoryIds: [
-      '6aa2712bcb3d55073acc2106', // Snacks
+      '6aa2712bcb3d55073acc2106',
       'snacks',
+      'chips',
+      'namkeen',
     ],
   },
   {
     id: 'bs_dairy',
     title: 'Dairy, Bread & Eggs',
     categoryIds: [
-      '6aa2712acb3d55073acc2103', // Dairy
-      '6aa2712bcb3d55073acc2104', // Bakery
+      '6b046011e457907227bc34cc',
+      '6aa2712acb3d55073acc2103',
+      '6aa2712bcb3d55073acc2104',
+      'dairy-bread-eggs',
       'dairy',
+      'bread',
       'bakery',
     ],
   },
@@ -150,27 +262,36 @@ export const BEST_SELLER_GROUPS: BestSellerCategoryGroup[] = [
     id: 'bs_oil',
     title: 'Oil, Ghee & Masala',
     categoryIds: [
-      '6aa11866c6c3e5984e2ef5ea', // Cooking Essentials
+      '6b046011e457907227bc34cb',
+      '6aa11866c6c3e5984e2ef5ea',
+      'atta-rice-dal',
       'cooking-essentials',
-      'cooking',
+      'oil',
+      'ghee',
+      'masala',
     ],
   },
   {
     id: 'bs_bakery',
     title: 'Bakery & Biscuits',
     categoryIds: [
-      '6aa2712bcb3d55073acc2104', // Bakery
-      '6aa2712bcb3d55073acc2106', // Snacks
+      '6b046011e457907227bc34cc',
+      '6aa2712bcb3d55073acc2104',
+      '6aa2712bcb3d55073acc2106',
       'bakery',
       'snacks',
+      'bread',
     ],
   },
   {
     id: 'bs_drinks',
     title: 'Drinks & Juices',
     categoryIds: [
-      '6aa2712bcb3d55073acc2105', // Beverages
+      '6aa2712bcb3d55073acc2105',
+      '6b046011e457907227bc34cc',
       'beverages',
+      'drinks',
+      'juices',
     ],
   },
 ];
@@ -184,22 +305,85 @@ export const resolveCategoryGroup = (groupOrTileId: string, title?: string): str
 
   // Title-based matching for category tiles
   if (normTitle.includes('vegetable') || normTitle.includes('fruit')) {
-    return ['6aa2712acb3d55073acc2101', '6aa2712acb3d55073acc2102', 'vegetables', 'fruits'];
+    return [
+      '6aa2712acb3d55073acc2101',
+      '6aa2712acb3d55073acc2102',
+      'vegetables',
+      'fruits',
+      'vegetable',
+      'fruit',
+    ];
   }
-  if (normTitle.includes('dairy') || normTitle.includes('milk') || normTitle.includes('egg') || normTitle.includes('bread')) {
-    return ['6aa2712acb3d55073acc2103', '6aa2712bcb3d55073acc2104', 'dairy', 'bakery'];
+  if (
+    normTitle.includes('dairy') ||
+    normTitle.includes('milk') ||
+    normTitle.includes('egg') ||
+    normTitle.includes('bread') ||
+    normTitle.includes('paneer') ||
+    normTitle.includes('curd') ||
+    normTitle.includes('dahi')
+  ) {
+    return [
+      '6b046011e457907227bc34cc',
+      '6aa2712acb3d55073acc2103',
+      '6aa2712bcb3d55073acc2104',
+      'dairy-bread-eggs',
+      'dairy',
+      'bread',
+      'bakery',
+      'milk',
+      'eggs',
+    ];
   }
-  if (normTitle.includes('atta') || normTitle.includes('rice') || normTitle.includes('dal') || normTitle.includes('oil') || normTitle.includes('ghee') || normTitle.includes('masala')) {
-    return ['6aa11866c6c3e5984e2ef5ea', 'cooking-essentials'];
+  if (
+    normTitle.includes('oil') ||
+    normTitle.includes('ghee') ||
+    normTitle.includes('masala') ||
+    normTitle.includes('atta') ||
+    normTitle.includes('rice') ||
+    normTitle.includes('dal') ||
+    normTitle.includes('cooking')
+  ) {
+    return [
+      '6b046011e457907227bc34cb',
+      '6aa11866c6c3e5984e2ef5ea',
+      'atta-rice-dal',
+      'cooking-essentials',
+      'oil',
+      'ghee',
+      'masala',
+      'atta',
+      'rice',
+      'cooking',
+    ];
+  }
+  if (
+    normTitle.includes('personal') ||
+    normTitle.includes('beauty') ||
+    normTitle.includes('care')
+  ) {
+    return [
+      '6b046012e457907227bc34cd',
+      'beauty-personal-care',
+      'personal-care',
+      'personal care',
+      'beauty',
+    ];
   }
   if (normTitle.includes('chip') || normTitle.includes('snack') || normTitle.includes('namkeen') || normTitle.includes('crisp')) {
-    return ['6aa2712bcb3d55073acc2106', 'snacks'];
+    return ['6aa2712bcb3d55073acc2106', 'snacks', 'chips', 'namkeen'];
   }
   if (normTitle.includes('drink') || normTitle.includes('juice') || normTitle.includes('beverage')) {
-    return ['6aa2712bcb3d55073acc2105', 'beverages'];
+    return ['6aa2712bcb3d55073acc2105', '6b046011e457907227bc34cc', 'beverages', 'drinks', 'juices'];
   }
   if (normTitle.includes('bakery') || normTitle.includes('biscuit')) {
-    return ['6aa2712bcb3d55073acc2104', '6aa2712bcb3d55073acc2106', 'bakery', 'snacks'];
+    return ['6b046011e457907227bc34cc', '6aa2712bcb3d55073acc2104', '6aa2712bcb3d55073acc2106', 'bakery', 'snacks', 'bread', 'biscuits'];
+  }
+  if (normTitle.includes('household') || normTitle.includes('clean') || normTitle.includes('home')) {
+    return ['household-essentials', 'household', 'cleaning'];
+  }
+  if (normTitle.includes('baby')) {
+    return ['baby-care', 'baby'];
   }
 
   return [groupOrTileId];
@@ -278,38 +462,38 @@ export const BESTSELLER_CATEGORY_CARDS_ROW2: BlinkitCategoryCard[] = [
   },
 ];
 
-// 4-Column Main Category Grid (Grocery) with Authentic Transparent 3D Assets
+// 4-Column Main Category Grid (Grocery) with Authentic Transparent 3D Assets matching Shop by Category
 export const MAIN_CATEGORY_GRID: BlinkitIconTile[] = [
-  { id: 'cat_veg', title: 'Vegetables & Fruits', imageUrl: '', localImage: require('../../assets/cat_1_trans.png'), bgColor: '#ECF5F7' },
-  { id: 'cat_atta', title: 'Atta, Rice & Dal', imageUrl: '', localImage: require('../../assets/cat_4_trans.png'), bgColor: '#FDF7EE' },
-  { id: 'cat_oil', title: 'Oil, Ghee & Masala', imageUrl: '', localImage: require('../../assets/cat_4_trans.png'), bgColor: '#FCF6F0' },
-  { id: 'cat_dairy', title: 'Dairy, Bread & Eggs', imageUrl: '', localImage: require('../../assets/cat_3_trans.png'), bgColor: '#F3F4FC' },
-  { id: 'cat_bakery', title: 'Bakery & Biscuits', imageUrl: '', localImage: require('../../assets/cat_5_trans.png'), bgColor: '#F7F1FC' },
-  { id: 'cat_dryfruits', title: 'Dry Fruits & Cereals', imageUrl: '', localImage: require('../../assets/cat_2_trans.png'), bgColor: '#FCF6F0' },
+  { id: 'cat_veg', title: 'Vegetables & Fruits', imageUrl: '', localImage: require('../../assets/categories/vegetables_fruits.png'), bgColor: '#ECF6F8' },
+  { id: 'cat_atta', title: 'Atta, Rice & Dal', imageUrl: '', localImage: require('../../assets/categories/oil_ghee_masala.png'), bgColor: '#FEF7ED' },
+  { id: 'cat_oil', title: 'Oil, Ghee & Masala', imageUrl: '', localImage: require('../../assets/categories/oil_ghee_masala.png'), bgColor: '#FEF7ED' },
+  { id: 'cat_dairy', title: 'Dairy, Bread & Eggs', imageUrl: '', localImage: require('../../assets/categories/dairy_bread.png'), bgColor: '#F4F4FC' },
+  { id: 'cat_bakery', title: 'Bakery & Biscuits', imageUrl: '', localImage: require('../../assets/categories/bakery_biscuits.png'), bgColor: '#F7F1FB' },
+  { id: 'cat_dryfruits', title: 'Dry Fruits & Cereals', imageUrl: '', localImage: require('../../assets/categories/chips_namkeen.png'), bgColor: '#FBF6F0' },
   { id: 'cat_meat', title: 'Chicken, Meat & Fish', imageUrl: '', localImage: require('../../assets/cat_11_trans.png'), bgColor: '#EAF1FD' },
-  { id: 'cat_kitchen', title: 'Kitchenware & Appliances', imageUrl: '', localImage: require('../../assets/cat_7_trans.png'), bgColor: '#EAF1FD' },
+  { id: 'cat_kitchen', title: 'Kitchenware & Appliances', imageUrl: '', localImage: require('../../assets/categories/household_essentials.png'), bgColor: '#E8F2FB' },
 ];
 
-// Snacks & Drinks Section with Authentic Transparent 3D Assets
+// Snacks & Drinks Section with Authentic Transparent 3D Assets matching Shop by Category
 export const SNACKS_DRINKS_GRID: BlinkitIconTile[] = [
-  { id: 'snk_chips', title: 'Chips & Crisps', imageUrl: '', localImage: require('../../assets/cat_2_trans.png'), bgColor: '#FCF6F0' },
-  { id: 'snk_drinks', title: 'Cold Drinks & Juices', imageUrl: '', localImage: require('../../assets/cat_6_trans.png'), bgColor: '#FCF2F2' },
-  { id: 'snk_chocolates', title: 'Chocolates & Candies', imageUrl: '', localImage: require('../../assets/cat_5_trans.png'), bgColor: '#F7F1FC' },
+  { id: 'snk_chips', title: 'Chips & Crisps', imageUrl: '', localImage: require('../../assets/categories/chips_namkeen.png'), bgColor: '#FBF6F0' },
+  { id: 'snk_drinks', title: 'Cold Drinks & Juices', imageUrl: '', localImage: require('../../assets/categories/drinks_juices.png'), bgColor: '#FBF0F4' },
+  { id: 'snk_chocolates', title: 'Chocolates & Candies', imageUrl: '', localImage: require('../../assets/categories/bakery_biscuits.png'), bgColor: '#F7F1FB' },
   { id: 'snk_noodles', title: 'Noodles & Pasta', imageUrl: '', localImage: require('../../assets/cat_11_trans.png'), bgColor: '#EAF1FD' },
 ];
 
-// Beauty & Personal Care Section with Authentic Transparent 3D Assets
+// Beauty & Personal Care Section with Authentic Transparent 3D Assets matching Shop by Category
 export const BEAUTY_GRID: BlinkitIconTile[] = [
-  { id: 'bt_bath', title: 'Bath & Body', imageUrl: '', localImage: require('../../assets/cat_8_trans.png'), bgColor: '#FAF2FB' },
-  { id: 'bt_hair', title: 'Hair Care', imageUrl: '', localImage: require('../../assets/cat_8_trans.png'), bgColor: '#FAF2FB' },
-  { id: 'bt_skin', title: 'Skin Care', imageUrl: '', localImage: require('../../assets/cat_8_trans.png'), bgColor: '#FAF2FB' },
-  { id: 'bt_baby', title: 'Baby Care', imageUrl: '', localImage: require('../../assets/cat_9_trans.png'), bgColor: '#F5F0FC' },
+  { id: 'bt_bath', title: 'Bath & Body', imageUrl: '', localImage: require('../../assets/categories/personal_care.png'), bgColor: '#F4EFFB' },
+  { id: 'bt_hair', title: 'Hair Care', imageUrl: '', localImage: require('../../assets/categories/personal_care.png'), bgColor: '#F4EFFB' },
+  { id: 'bt_skin', title: 'Skin Care', imageUrl: '', localImage: require('../../assets/categories/personal_care.png'), bgColor: '#F4EFFB' },
+  { id: 'bt_baby', title: 'Baby Care', imageUrl: '', localImage: require('../../assets/categories/baby_care.png'), bgColor: '#F4F0FE' },
 ];
 
-// Household Essentials Section with Authentic Transparent 3D Assets
+// Household Essentials Section with Authentic Transparent 3D Assets matching Shop by Category
 export const HOUSEHOLD_GRID: BlinkitIconTile[] = [
-  { id: 'hh_home', title: 'Household Essentials', imageUrl: '', localImage: require('../../assets/cat_7_trans.png'), bgColor: '#EAF1FD' },
-  { id: 'hh_clean', title: 'Personal Care', imageUrl: '', localImage: require('../../assets/cat_8_trans.png'), bgColor: '#FAF2FB' },
+  { id: 'hh_home', title: 'Household Essentials', imageUrl: '', localImage: require('../../assets/categories/household_essentials.png'), bgColor: '#E8F2FB' },
+  { id: 'hh_clean', title: 'Personal Care', imageUrl: '', localImage: require('../../assets/categories/personal_care.png'), bgColor: '#F4EFFB' },
   { id: 'hh_pet', title: 'Pet Care', imageUrl: '', localImage: require('../../assets/cat_10_trans.png'), bgColor: '#EFF9F6' },
   { id: 'hh_frozen', title: 'Frozen Foods', imageUrl: '', localImage: require('../../assets/cat_11_trans.png'), bgColor: '#EAF1FD' },
 ];

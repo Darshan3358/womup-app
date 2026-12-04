@@ -1,19 +1,36 @@
 import { Product, FilterSortState, Category, SubCategory, ProductVariantPriced } from '../types';
 import { api } from './api';
-import { PRODUCTS } from '../data/products';
+import { StorageService } from './storageService';
 
 // ---------------------------------------------------------------------------
-// Simple TTL caches (in-memory, process-lifetime)
+// Simple TTL caches (in-memory + offline persistence)
 // ---------------------------------------------------------------------------
-// Flat in-memory cache pre-seeded with authoritative 34 catalog products
-let cachedProducts: Product[] = Array.isArray(PRODUCTS) && PRODUCTS.length > 0 ? [...PRODUCTS] : [];
+const CACHE_KEYS = {
+  CACHED_PRODUCTS: '@wormup_cached_products',
+};
+
+// In-memory cache holding real products loaded from API or local disk persistence
+let cachedProducts: Product[] = [];
 let cachedCategories: Category[] = [];
+let cachedBanners: any[] = [];
+let cachedHomeSections: Record<string, any[]> = {};
+
+// Initialize memory cache from persistent disk storage on app startup
+(async () => {
+  try {
+    const saved = await StorageService.getItem<Product[]>(CACHE_KEYS.CACHED_PRODUCTS, []);
+    if (Array.isArray(saved) && saved.length > 0 && cachedProducts.length === 0) {
+      cachedProducts = saved;
+    }
+  } catch {}
+})();
 
 let _categoryCacheEntry: { data: Category[]; ts: number } | null = null;
 const CATEGORY_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 const _homeSectionCache = new Map<string, { data: any; ts: number }>();
 const HOME_SECTION_TTL_MS = 30 * 1000; // 30 seconds per store+area combo
+let _activeStoreScopeKey = '';
 
 export function mapRawItemToProduct(item: any): Product {
   const variants: ProductVariantPriced[] = Array.isArray(item.variants)
@@ -23,7 +40,7 @@ export function mapRawItemToProduct(item: any): Product {
         price: Number(v.price ?? v.sellingPrice ?? item.sellingPrice ?? 0),
         mrp: Number(v.mrp ?? item.mrp ?? 0),
         discountPercent: Number(v.discountPercent ?? item.discountPercent ?? 0),
-        stock: Number(v.stock ?? 100),
+        stock: Number(v.stock !== undefined && v.stock !== null ? v.stock : 100),
         isAvailable: v.isAvailable !== false,
         isDefault: !!v.isDefault,
       }))
@@ -36,9 +53,9 @@ export function mapRawItemToProduct(item: any): Product {
   const effectiveLabel = defaultVariant ? defaultVariant.label : (item.quantityLabel || '1 unit');
 
   const catObj = item.categoryId;
-  const catIdStr = catObj?._id ? catObj._id.toString() : (catObj ? catObj.toString() : 'cooking');
-  const catSlug = catObj?.slug || '';
-  const catName = catObj?.name || '';
+  const catIdStr = catObj?._id ? catObj._id.toString() : (catObj ? catObj.toString() : (item.category || 'cooking'));
+  const catName = (typeof catObj === 'object' && catObj?.name) ? catObj.name : (item.category || item.categoryName || '');
+  const catSlug = (typeof catObj === 'object' && catObj?.slug) ? catObj.slug : (item.categorySlug || catName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''));
 
   return {
     id: item._id || item.id,
@@ -56,7 +73,11 @@ export function mapRawItemToProduct(item: any): Product {
     shoppingCoins: item.shoppingCoins || 10,
     rating: Number(Number(item.rating || 4.8).toFixed(1)),
     reviewCount: item.reviewCount || 0,
-    stock: defaultVariant ? defaultVariant.stock : (item.stock || 100),
+    stock: defaultVariant
+      ? defaultVariant.stock
+      : item.stock !== undefined && item.stock !== null
+      ? Number(item.stock)
+      : 100,
     isPopular: item.isPopular || false,
     isDeal: item.isDeal || false,
     deliveryMinutes: item.deliveryMinutes || 9,
@@ -69,7 +90,7 @@ export function mapRawItemToProduct(item: any): Product {
 export const ProductService = {
   // --- Live API Methods (Fetching directly from MongoDB Atlas) ---
   async fetchHomeSections(
-    params: { storeId?: string; areaId?: string } = {},
+    params: { storeId?: string; areaId?: string; forceRefresh?: boolean } = {},
     signal?: AbortSignal,
   ): Promise<{
     hero: any[];
@@ -85,27 +106,36 @@ export const ProductService = {
       products: Product[];
     }[];
   } | null> {
+    const scopeKey = `${params.storeId || ''}_${params.areaId || ''}`;
+    if (scopeKey !== _activeStoreScopeKey) {
+      _activeStoreScopeKey = scopeKey;
+      _homeSectionCache.clear();
+      cachedProducts = [];
+      cachedHomeSections = {};
+      StorageService.removeItem(CACHE_KEYS.CACHED_PRODUCTS).catch(() => {});
+    }
+
     const queryParts: string[] = [];
     if (params.storeId) queryParts.push(`storeId=${encodeURIComponent(params.storeId)}`);
     if (params.areaId) queryParts.push(`areaId=${encodeURIComponent(params.areaId)}`);
     const qs = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
     const cacheKey = `home${qs}`;
 
-    // Return cached result if still fresh (TTL: 30 seconds per store+area)
+    // Return cached result if still fresh (TTL: 30 seconds per store+area) unless forceRefresh is requested
     const cached = _homeSectionCache.get(cacheKey);
-    if (cached && Date.now() - cached.ts < HOME_SECTION_TTL_MS) {
+    if (!params.forceRefresh && cached && Date.now() - cached.ts < HOME_SECTION_TTL_MS) {
       return cached.data;
     }
 
     try {
       let res = await api.request<any>(`/home/sections${qs}`, { method: 'GET', signal });
 
-      // If scoped query returned empty sections or failed, fallback to global /home/sections
-      if ((!res.success || !res.data?.sections || res.data.sections.length === 0) && qs) {
-        res = await api.request<any>('/home/sections', { method: 'GET' });
+      // Only fallback to unscoped /home/sections when no store/area filter was requested
+      if ((!res.success || !res.data?.sections || res.data.sections.length === 0) && !params.storeId && !params.areaId && qs) {
+        res = await api.request<any>('/home/sections', { method: 'GET', signal });
       }
 
-      if (res.success && res.data?.sections && res.data.sections.length > 0) {
+      if (res.success && res.data?.sections) {
         const result = {
           hero: res.data.hero || [],
           categories: res.data.categories || [],
@@ -116,7 +146,7 @@ export const ProductService = {
         };
         _homeSectionCache.set(cacheKey, { data: result, ts: Date.now() });
 
-        // Update cachedProducts flat array
+        // Update cachedProducts flat array for the active store scope
         const allProds: Product[] = [];
         const seen = new Set<string>();
         for (const sec of result.sections) {
@@ -127,8 +157,11 @@ export const ProductService = {
             }
           }
         }
+        cachedProducts = allProds;
         if (allProds.length > 0) {
-          cachedProducts = allProds;
+          StorageService.saveItem(CACHE_KEYS.CACHED_PRODUCTS, allProds).catch(() => {});
+        } else if (params.storeId) {
+          StorageService.removeItem(CACHE_KEYS.CACHED_PRODUCTS).catch(() => {});
         }
 
         return result;
@@ -137,8 +170,8 @@ export const ProductService = {
       console.warn('[ProductService] fetchHomeSections network error:', e);
     }
 
-    // Secondary fallback: synthesize home sections from cached/bundled catalog directly
-    const fallbackItems = cachedProducts.length > 0 ? cachedProducts : PRODUCTS;
+    // Secondary fallback: synthesize home sections from real cached catalog if available
+    const fallbackItems = cachedProducts;
     if (fallbackItems && fallbackItems.length > 0) {
       const vegNames = ['potato', 'onion', 'tomato', 'lady fingers', 'cabbage', 'ginger', 'guwar', 'lemon', 'bottle gourd', 'parwal', 'beetroot'];
       const fruitNames = ['apple', 'banana', 'orange', 'pineapple', 'muskmelon', 'papaya', 'kiwi', 'watermelon'];
@@ -183,7 +216,7 @@ export const ProductService = {
         {
           id: 'fast_delivery',
           title: 'Fresh Grocery & Essentials',
-          subtitle: 'In stock at your nearest dark store',
+          subtitle: 'Freshly stocked for fast doorstep delivery',
           icon: '⚡',
           products: fallbackItems.slice(0, 10),
         },
@@ -262,8 +295,21 @@ export const ProductService = {
     return null;
   },
 
-  clearHomeCache() {
+  clearHomeCache(clearCatalog: boolean = false) {
     _homeSectionCache.clear();
+    if (clearCatalog) {
+      cachedProducts = [];
+      cachedHomeSections = {};
+      StorageService.removeItem(CACHE_KEYS.CACHED_PRODUCTS).catch(() => {});
+    }
+  },
+
+  setCachedHomeSections(sections: Record<string, any[]>) {
+    cachedHomeSections = sections;
+  },
+
+  getCachedHomeSections(): Record<string, any[]> {
+    return cachedHomeSections;
   },
 
   async fetchProducts(params: {
@@ -279,6 +325,14 @@ export const ProductService = {
     page?: number;
     limit?: number;
   } = {}): Promise<Product[]> {
+    const scopeKey = `${params.storeId || ''}_${params.areaId || ''}`;
+    if (scopeKey !== _activeStoreScopeKey) {
+      _activeStoreScopeKey = scopeKey;
+      _homeSectionCache.clear();
+      cachedProducts = [];
+      StorageService.removeItem(CACHE_KEYS.CACHED_PRODUCTS).catch(() => {});
+    }
+
     const queryParts: string[] = [];
     if (params.areaId) queryParts.push(`areaId=${encodeURIComponent(params.areaId)}`);
     if (params.storeId) queryParts.push(`storeId=${encodeURIComponent(params.storeId)}`);
@@ -292,7 +346,7 @@ export const ProductService = {
     if (params.maxPrice !== undefined) queryParts.push(`maxPrice=${params.maxPrice}`);
     if (params.sort) queryParts.push(`sort=${encodeURIComponent(params.sort)}`);
     if (params.page) queryParts.push(`page=${params.page}`);
-    if (params.limit) queryParts.push(`limit=${params.limit}`);
+    queryParts.push(`limit=${params.limit || 250}`);
 
     const queryString = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
     const res = await api.get<{ items: any[] }>(`/products${queryString}`);
@@ -300,16 +354,21 @@ export const ProductService = {
     if (res.success && res.data?.items) {
       const mapped: Product[] = res.data.items.map(mapRawItemToProduct);
 
-      // If fetching general catalog, update cachedProducts only when non-empty so we never wipe the catalog
+      // Update cachedProducts when fetching general catalog (including empty scoped store catalogs)
       if (!params.categoryId && (!params.categoryIds || params.categoryIds.length === 0) && !params.search) {
-        if (mapped.length > 0) {
+        if (mapped.length > 0 || params.storeId) {
           cachedProducts = mapped;
+          if (mapped.length > 0) {
+            StorageService.saveItem(CACHE_KEYS.CACHED_PRODUCTS, mapped).catch(() => {});
+          } else {
+            StorageService.removeItem(CACHE_KEYS.CACHED_PRODUCTS).catch(() => {});
+          }
         }
       }
-      return mapped.length > 0 ? mapped : (cachedProducts.length > 0 ? cachedProducts : PRODUCTS);
+      return mapped;
     }
 
-    return cachedProducts.length > 0 ? cachedProducts : PRODUCTS;
+    return cachedProducts;
   },
 
   async fetchCategories(): Promise<Category[]> {
@@ -335,17 +394,29 @@ export const ProductService = {
     return _categoryCacheEntry?.data || cachedCategories;
   },
 
-  async fetchBanners(): Promise<any[]> {
+  async fetchBanners(forceRefresh: boolean = false): Promise<any[]> {
+    if (!forceRefresh && cachedBanners.length > 0) {
+      return cachedBanners;
+    }
     const res = await api.get<any[]>('/banners');
     if (res.success && Array.isArray(res.data)) {
+      cachedBanners = res.data;
       return res.data;
     }
-    return [];
+    return cachedBanners;
+  },
+
+  getCachedBanners(): any[] {
+    return cachedBanners;
+  },
+
+  hasCachedProducts(): boolean {
+    return cachedProducts.length > 0;
   },
 
   // --- Synchronous methods backed by current server cache ---
   getAllProducts(): Product[] {
-    return cachedProducts.length > 0 ? cachedProducts : PRODUCTS;
+    return cachedProducts;
   },
 
   getProductById(id: string): Product | undefined {
@@ -391,12 +462,38 @@ export const ProductService = {
   searchProducts(query: string): Product[] {
     if (!query.trim()) return [];
     const q = query.toLowerCase().trim();
-    return cachedProducts.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q) ||
-        (p.description && p.description.toLowerCase().includes(q))
-    );
+    const source = cachedProducts;
+    const terms = q.split(/\s+/).filter(Boolean);
+    return source.filter((p) => {
+      const name = (p.name || '').toLowerCase();
+      const brand = (p.brand || '').toLowerCase();
+      const desc = (p.description || '').toLowerCase();
+      const cat = (p.categoryName || p.categoryId || '').toLowerCase();
+      const target = `${name} ${brand} ${desc} ${cat}`;
+      return terms.every((t) => target.includes(t));
+    });
+  },
+
+  async searchProductsLive(query: string, areaId?: string, storeId?: string): Promise<Product[]> {
+    if (!query.trim()) return [];
+    const local = this.searchProducts(query);
+    try {
+      const server = await this.fetchProducts({
+        search: query.trim(),
+        areaId,
+        storeId,
+        limit: 100,
+      });
+      if (storeId) {
+        return server;
+      }
+      const map = new Map<string, Product>();
+      local.forEach((p) => map.set(p.id, p));
+      server.forEach((p) => map.set(p.id, p));
+      return Array.from(map.values());
+    } catch {
+      return local;
+    }
   },
 
   filterAndSortProducts(products: Product[], filters: FilterSortState): Product[] {
