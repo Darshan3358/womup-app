@@ -424,10 +424,6 @@ export const ProductService = {
     return cachedProducts.length > 0;
   },
 
-  hasCachedProducts(): boolean {
-    return cachedProducts.length > 0;
-  },
-
   // --- Synchronous methods backed by current server cache ---
   getAllProducts(): Product[] {
     return cachedProducts;
