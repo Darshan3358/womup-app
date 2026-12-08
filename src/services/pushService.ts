@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from './api';
+import { StorageService } from './storageService';
 
 const TOKEN_STORAGE_KEY = '@womup_push_token';
 
@@ -56,7 +57,10 @@ class PushService {
 
   async sendTokenToBackend(payload: PushTokenPayload): Promise<boolean> {
     try {
-      const userToken = await AsyncStorage.getItem('@womup_auth_token');
+      const userToken = await StorageService.getItem<string | null>(
+        StorageService.KEYS.AUTH_TOKEN,
+        null
+      );
       const response = await fetch(`${API_BASE_URL}/users/push-token`, {
         method: 'POST',
         headers: {

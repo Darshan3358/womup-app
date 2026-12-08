@@ -1,5 +1,5 @@
 import { API_BASE_URL } from './api';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { StorageService } from './storageService';
 
 export interface InAppNotification {
   _id: string;
@@ -32,14 +32,14 @@ export interface NotificationResponse {
 }
 
 class NotificationService {
-  private async getAuthHeaders(): Promise<HeadersInit> {
-    const token = await AsyncStorage.getItem('@womup_auth_token');
-    const userRaw = await AsyncStorage.getItem('@womup_user');
-    const user = userRaw ? JSON.parse(userRaw) : null;
+  private async getAuthHeaders(): Promise<Record<string, string>> {
+    const token = await StorageService.getItem<string | null>(StorageService.KEYS.AUTH_TOKEN, null);
+    const user = await StorageService.getItem<any>(StorageService.KEYS.USER, null);
     const userId = user?._id || user?.id || '';
 
     return {
       'Content-Type': 'application/json',
+      'x-role': 'CUSTOMER',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(userId ? { 'x-user-id': userId } : {}),
     };
@@ -48,6 +48,9 @@ class NotificationService {
   async getNotifications(page = 1, limit = 20): Promise<NotificationResponse> {
     try {
       const headers = await this.getAuthHeaders();
+      if (!headers.Authorization && !headers['x-user-id']) {
+        return { notifications: [], unreadCount: 0 };
+      }
       const controller = new AbortController();
       const timeoutId = setTimeout(() => {
         try { controller.abort(); } catch (_) {}

@@ -632,8 +632,8 @@ export const BlinkitHomeScreen: React.FC = () => {
         }}
         onViewAll={() => setActiveScreen('Blinkit_Categories')}
       />
-      {/* Festive Special Diwali Banner - Managed by Admin */}
-      {(festiveBanner || activeBanners.length === 0) && (
+      {/* Festive Special Banner - Managed by Admin */}
+      {festiveBanner?.imageUrl && (
         <View style={styles.festiveBannerWrapper}>
           <TouchableOpacity
             activeOpacity={0.9}
@@ -647,7 +647,7 @@ export const BlinkitHomeScreen: React.FC = () => {
             style={[styles.festiveBannerCard, { height: diwaliBannerHeight }]}
           >
             <Image
-              source={festiveBanner?.imageUrl ? { uri: festiveBanner.imageUrl } : require('../../../assets/banners/diwali_ready_banner.png')}
+              source={{ uri: festiveBanner.imageUrl }}
               style={styles.festiveBannerImage}
               resizeMode="contain"
             />

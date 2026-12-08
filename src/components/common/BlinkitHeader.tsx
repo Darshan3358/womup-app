@@ -296,9 +296,11 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
               accessibilityLabel="Notifications"
             >
               <Feather name="bell" size={18} color="#1F2937" />
-              <View style={[styles.badgePill, { backgroundColor: '#EF4444' }]}>
-                <Text style={styles.badgeText}>{unreadCount > 0 ? (unreadCount > 99 ? '99+' : unreadCount) : 3}</Text>
-              </View>
+              {unreadCount > 0 && (
+                <View style={[styles.badgePill, { backgroundColor: '#EF4444' }]}>
+                  <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+                </View>
+              )}
             </TouchableOpacity>
 
             {/* 3. Womup Wallet */}

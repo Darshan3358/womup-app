@@ -56,7 +56,7 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
     }
 
     if (item.type?.includes('KYC') || item.actionType === 'KYC_STATUS') {
-      setActiveScreen('Blinkit_Profile');
+      setActiveScreen('KYC');
       return;
     }
 

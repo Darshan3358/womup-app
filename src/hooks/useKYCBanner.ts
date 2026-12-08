@@ -31,10 +31,6 @@ const DISMISS_KEY = '@womup_kyc_banner_dismissed';
 export const useKYCBanner = () => {
   const { user, setUser } = useApp();
   const { isAuthenticated } = useAuth();
-  const [bannerData, setBannerData] = useState<KYCBannerData | null>(null);
-  const [isVisible, setIsVisible] = useState<boolean>(true);
-  const [loading, setLoading] = useState<boolean>(true);
-
   // Derive initial banner from local user state
   const deriveFromUser = useCallback((): KYCBannerData => {
     const normalized = normalizeKycStatus((user as any)?.customerKycStatus, user);
@@ -105,6 +101,12 @@ export const useKYCBanner = () => {
       isDismissible: false,
     };
   }, [user]);
+
+  const [bannerData, setBannerData] = useState<KYCBannerData | null>(() =>
+    isAuthenticated ? deriveFromUser() : null
+  );
+  const [isVisible, setIsVisible] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(true);
 
   // Fetch live banner configuration from backend
   const fetchBanner = useCallback(async () => {

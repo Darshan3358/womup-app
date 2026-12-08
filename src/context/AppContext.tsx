@@ -1902,7 +1902,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         console.warn('Error restoring saved address:', e);
       }
 
-      // 3b. Auto-detect real-time device GPS immediately on boot ONLY IF NO SAVED ADDRESS WAS RESTORED
+      // 3b. Restore default saved address immediately if no SELECTED_ADDRESS was cached, before GPS fallback
+      if (!hasRestoredSavedAddress) {
+        try {
+          const cachedUser = await StorageService.getItem<any>(StorageService.KEYS.USER, null);
+          const fallbackSaved =
+            cachedUser?.savedAddresses?.find((a: any) => a.isDefault) ||
+            cachedUser?.savedAddresses?.[0];
+          if (fallbackSaved && (fallbackSaved.latitude || fallbackSaved.houseFlat)) {
+            const addrId = fallbackSaved.id || fallbackSaved._id || null;
+            setSelectedAddressState(fallbackSaved);
+            setSelectedAddressId(addrId);
+            setSelectedAddressSource('SAVED');
+            setLocationError(null);
+            const shortLabel = fallbackSaved.readableAddress || fallbackSaved.houseFlat || fallbackSaved.areaLandmark || fallbackSaved.city;
+            setDeliveryLocation(`${fallbackSaved.type || 'Home'} — ${shortLabel}`);
+            if (fallbackSaved.latitude && fallbackSaved.longitude) {
+              initialLat = Number(fallbackSaved.latitude);
+              initialLng = Number(fallbackSaved.longitude);
+            }
+            const matched = matchAreaByName(fallbackSaved.areaLandmark || fallbackSaved.street || fallbackSaved.houseFlat || fallbackSaved.city);
+            if (matched) {
+              initialLat = initialLat ?? matched.lat;
+              initialLng = initialLng ?? matched.lng;
+              setCurrentAreaId(matched.id || 'thaltej_area');
+              setCurrentAreaName(matched.name);
+              setCurrentCityName(matched.city || 'Ahmedabad');
+              setCurrentStoreId(matched.storeId || 'store_thaltej');
+              setCurrentStoreName(matched.storeName || `Wom Up ${matched.name} Dark Store`);
+              setIsServiceable(true);
+              setDeliveryEtaMinutes(9);
+            }
+            hasRestoredSavedAddress = true;
+          }
+        } catch (_) {}
+      }
+
+      // 3c. Auto-detect real-time device GPS immediately on boot ONLY IF NO SAVED ADDRESS WAS RESTORED
       if (!hasRestoredSavedAddress) {
         try {
           const detected = await LocationService.getCurrentLocation();

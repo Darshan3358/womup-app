@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Platform } from 'react-native';
 import io, { Socket } from 'socket.io-client';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../services/api';
+import { StorageService } from '../services/storageService';
+import { useAuth } from './AuthContext';
 import { notificationService, InAppNotification } from '../services/notificationService';
 import { pushService } from '../services/pushService';
 import { NotificationBanner, BannerNotificationData } from '../components/NotificationBanner';
@@ -36,6 +37,7 @@ const NotificationContext = createContext<NotificationContextType | undefined>(u
 const SOCKET_BASE_URL = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
 
 export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isAuthenticated, user: authUser } = useAuth();
   const [notifications, setNotifications] = useState<InAppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(false);
@@ -66,26 +68,34 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const registerPushToken = useCallback(async () => {
     try {
-      const userRaw = await AsyncStorage.getItem('@womup_user');
-      const user = userRaw ? JSON.parse(userRaw) : null;
-      const userId = user?._id || user?.id;
+      const storedUser = await StorageService.getItem<any>(StorageService.KEYS.USER, null);
+      const userId = authUser?.id || (authUser as any)?._id || storedUser?._id || storedUser?.id;
       if (userId) {
         await pushService.registerDeviceToken(userId);
       }
     } catch (e) {
       console.warn('[NotificationContext] Failed to register push token:', e);
     }
-  }, []);
+  }, [authUser]);
 
   // Connect WebSocket & listen to real-time events across ecosystem
   useEffect(() => {
+    if (!isAuthenticated) {
+      setNotifications([]);
+      setUnreadCount(0);
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+      return;
+    }
+
     let active = true;
 
     const setupSocket = async () => {
       try {
-        const userRaw = await AsyncStorage.getItem('@womup_user');
-        const user = userRaw ? JSON.parse(userRaw) : null;
-        const userId = user?._id || user?.id;
+        const storedUser = await StorageService.getItem<any>(StorageService.KEYS.USER, null);
+        const userId = authUser?.id || (authUser as any)?._id || storedUser?._id || storedUser?.id;
 
         const socket = io(`${SOCKET_BASE_URL}/tracking`, {
           transports: ['websocket', 'polling'],
@@ -169,6 +179,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           const title = data.status === 'DELIVERED' ? '✅ Delivered' : '📦 Order Updated';
           const body = data.message || `Order status is now ${data.status}`;
           toast.showSuccess(body, title);
+          loadNotifications();
         });
 
         // 3. Rider assigned event
@@ -176,17 +187,20 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           if (!active) return;
           const riderName = data.riderName || 'Rohit';
           toast.showInfo(`${riderName} is heading to the store.`, '🛵 Rider Assigned');
+          loadNotifications();
         });
 
         // 4. Wallet & Coins updated
         socket.on('wallet_updated', (data: any) => {
           if (!active) return;
           toast.showSuccess(`New balance: ₹${data.balance || 0}`, '💰 Wallet Update');
+          loadNotifications();
         });
 
         socket.on('coins_credited', (data: any) => {
           if (!active) return;
           toast.showSuccess(`₹${data.coins || 2000} Shopping Coins added!`, '🎁 Coins Credited');
+          loadNotifications();
         });
 
         // 5. KYC Status updated
@@ -197,6 +211,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           } else if (data.status === 'REJECTED' || data.status === 3) {
             toast.showError(data.reason || 'Tap to resubmit documents', '❌ KYC Rejected');
           }
+          loadNotifications();
         });
       } catch (err) {
         console.warn('[NotificationSocket] Setup error:', err);
@@ -211,9 +226,10 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       active = false;
       if (socketRef.current) {
         socketRef.current.disconnect();
+        socketRef.current = null;
       }
     };
-  }, [loadNotifications, registerPushToken, toast]);
+  }, [isAuthenticated, authUser?.id, loadNotifications, registerPushToken, toast]);
 
   const showBanner = (notification: BannerNotificationData) => {
     setActiveBanner(notification);
@@ -247,12 +263,15 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const updatePreferences = async (prefs: Partial<NotificationPreferences>): Promise<boolean> => {
     try {
-      const userToken = await AsyncStorage.getItem('@womup_auth_token');
+      const userToken = await StorageService.getItem<string | null>(StorageService.KEYS.AUTH_TOKEN, null);
+      const storedUser = await StorageService.getItem<any>(StorageService.KEYS.USER, null);
+      const userId = authUser?.id || (authUser as any)?._id || storedUser?._id || storedUser?.id || '';
       const res = await fetch(`${API_BASE_URL}/notifications/preferences`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           ...(userToken ? { Authorization: `Bearer ${userToken}` } : {}),
+          ...(userId ? { 'x-user-id': userId } : {}),
         },
         body: JSON.stringify(prefs),
       });
