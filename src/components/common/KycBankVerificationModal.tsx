@@ -10,6 +10,9 @@ import {
   Image,
   Pressable,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Keyboard,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
@@ -67,6 +70,39 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
   const [upiId, setUpiId] = useState('');
 
   const wasVisibleRef = useRef(false);
+  const scrollViewRef = useRef<ScrollView>(null);
+  const fieldYRef = useRef<Record<string, number>>({});
+  const activeFieldRef = useRef<string | null>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  const scrollToField = (key: string) => {
+    activeFieldRef.current = key;
+    setTimeout(() => {
+      const y = fieldYRef.current[key];
+      if (typeof y === 'number') {
+        scrollViewRef.current?.scrollTo({ y: Math.max(0, y - 80), animated: true });
+      }
+    }, 120);
+  };
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => {
+      setKeyboardVisible(true);
+      if (activeFieldRef.current) {
+        scrollToField(activeFieldRef.current);
+      }
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardVisible(false);
+      activeFieldRef.current = null;
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   // Sync state from user object on open (once per open) and hydrate latest KYC docs/status from backend
   useEffect(() => {
@@ -311,7 +347,10 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.modalBackdrop}>
+      <KeyboardAvoidingView
+        style={styles.modalBackdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
         <View style={styles.modalCard}>
@@ -351,8 +390,12 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
 
           {/* Scroll Content */}
           <ScrollView
+            ref={scrollViewRef}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              keyboardVisible && { paddingBottom: 140 },
+            ]}
             keyboardShouldPersistTaps="handled"
           >
             {/* Error & Success Alerts */}
@@ -410,7 +453,12 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
             {isEditing ? (
               <>
                 {/* Full Name Input */}
-                <View style={styles.inputGroup}>
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => {
+                    fieldYRef.current.fullName = e.nativeEvent.layout.y;
+                  }}
+                >
                   <Text style={styles.label}>Full Name (As per Aadhaar) *</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="person-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
@@ -420,6 +468,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                       placeholderTextColor={COLORS.secondaryText}
                       value={fullName}
                       onChangeText={setFullName}
+                      onFocus={() => scrollToField('fullName')}
                     />
                   </View>
                 </View>
@@ -478,7 +527,12 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                 </View>
 
                 {/* 12-Digit Aadhaar Input */}
-                <View style={styles.inputGroup}>
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => {
+                    fieldYRef.current.aadhaarNumber = e.nativeEvent.layout.y;
+                  }}
+                >
                   <Text style={styles.label}>12-Digit Aadhaar Number *</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="card-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
@@ -489,6 +543,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                       keyboardType="numeric"
                       maxLength={14}
                       value={aadhaarNumber}
+                      onFocus={() => scrollToField('aadhaarNumber')}
                       onChangeText={(t) => {
                         const cleaned = t.replace(/\D/g, '').slice(0, 12);
                         const formatted = cleaned.match(/.{1,4}/g)?.join(' ') || cleaned;
@@ -667,7 +722,12 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
             {isEditing ? (
               <>
                 {/* Bank Name */}
-                <View style={styles.inputGroup}>
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => {
+                    fieldYRef.current.bankName = e.nativeEvent.layout.y;
+                  }}
+                >
                   <Text style={styles.label}>Bank Name *</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="business-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
@@ -677,12 +737,18 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                       placeholderTextColor={COLORS.secondaryText}
                       value={bankName}
                       onChangeText={setBankName}
+                      onFocus={() => scrollToField('bankName')}
                     />
                   </View>
                 </View>
 
                 {/* Branch Name */}
-                <View style={styles.inputGroup}>
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => {
+                    fieldYRef.current.branchName = e.nativeEvent.layout.y;
+                  }}
+                >
                   <Text style={styles.label}>Branch Name *</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="git-branch-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
@@ -692,12 +758,18 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                       placeholderTextColor={COLORS.secondaryText}
                       value={branchName}
                       onChangeText={setBranchName}
+                      onFocus={() => scrollToField('branchName')}
                     />
                   </View>
                 </View>
 
                 {/* Account Number */}
-                <View style={styles.inputGroup}>
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => {
+                    fieldYRef.current.accountNumber = e.nativeEvent.layout.y;
+                  }}
+                >
                   <Text style={styles.label}>Account Number *</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="wallet-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
@@ -708,12 +780,18 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                       keyboardType="numeric"
                       value={accountNumber}
                       onChangeText={setAccountNumber}
+                      onFocus={() => scrollToField('accountNumber')}
                     />
                   </View>
                 </View>
 
                 {/* IFSC Code */}
-                <View style={styles.inputGroup}>
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => {
+                    fieldYRef.current.ifscCode = e.nativeEvent.layout.y;
+                  }}
+                >
                   <Text style={styles.label}>IFSC Code *</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="qr-code-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
@@ -724,12 +802,18 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                       autoCapitalize="characters"
                       value={ifscCode}
                       onChangeText={(t) => setIfscCode(t.toUpperCase())}
+                      onFocus={() => scrollToField('ifscCode')}
                     />
                   </View>
                 </View>
 
                 {/* Account Holder Name */}
-                <View style={styles.inputGroup}>
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => {
+                    fieldYRef.current.accountHolderName = e.nativeEvent.layout.y;
+                  }}
+                >
                   <Text style={styles.label}>Account Holder Name *</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="person-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
@@ -739,12 +823,18 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                       placeholderTextColor={COLORS.secondaryText}
                       value={accountHolderName}
                       onChangeText={setAccountHolderName}
+                      onFocus={() => scrollToField('accountHolderName')}
                     />
                   </View>
                 </View>
 
                 {/* UPI ID */}
-                <View style={styles.inputGroup}>
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => {
+                    fieldYRef.current.upiId = e.nativeEvent.layout.y;
+                  }}
+                >
                   <Text style={styles.label}>UPI ID (Optional)</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="at-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
@@ -754,6 +844,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                       placeholderTextColor={COLORS.secondaryText}
                       value={upiId}
                       onChangeText={setUpiId}
+                      onFocus={() => scrollToField('upiId')}
                     />
                   </View>
                 </View>
@@ -830,11 +921,11 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                   <Ionicons name="create-outline" size={16} color="#4F46E5" />
                   <Text style={styles.editBtnBottomText}>Edit KYC & Bank Details</Text>
                 </TouchableOpacity>
-              </>
+              </>  
             )}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
 
       {/* Selectable-only Date of Birth Picker Modal */}
       <Modal

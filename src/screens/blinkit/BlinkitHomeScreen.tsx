@@ -90,6 +90,7 @@ export const BlinkitHomeScreen: React.FC = () => {
     currentAreaName,
     currentStoreName,
     isServiceable,
+    locationError,
     deliveryEtaMinutes,
     setLocationModalVisible,
     requestLocationPermissionAndDetect,
@@ -699,10 +700,14 @@ export const BlinkitHomeScreen: React.FC = () => {
           <View style={styles.unserviceableTextWrap}>
             <Text style={styles.unserviceableTitle}>
               <Text style={styles.unserviceableMiniWarning}>⚠️ </Text>
-              Sorry, WOMART is not serviceable in your area.
+              {locationError
+                ? 'Set your delivery location'
+                : 'Sorry, WOMART is not serviceable in your area.'}
             </Text>
             <Text style={styles.unserviceableSubtitle}>
-              We are expanding soon! You can browse products, but ordering is disabled for unsupported locations.
+              {locationError
+                ? 'Tap here to choose a saved address or enable GPS to check delivery availability.'
+                : 'We are expanding soon! You can browse products, but ordering is disabled for unsupported locations.'}
             </Text>
           </View>
           <Image

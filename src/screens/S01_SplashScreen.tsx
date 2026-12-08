@@ -31,7 +31,6 @@ export const S01_SplashScreen: React.FC = () => {
   const hasNavigatedRef = useRef<boolean>(false);
 
   // Smooth animation values to prevent any flash or abrupt jump
-  const fadeAnim = useRef(new Animated.Value(1)).current;
   const contentFade = useRef(new Animated.Value(0.95)).current;
 
   const navigateNext = async () => {
@@ -43,29 +42,22 @@ export const S01_SplashScreen: React.FC = () => {
       timerRef.current = null;
     }
 
-    // Smooth exit fade transition
-    Animated.timing(fadeAnim, {
-      toValue: 0,
-      duration: 220,
-      useNativeDriver: true,
-    }).start(async () => {
-      if (setActiveScreenRef.current) {
-        try {
-          const isOnboardingDone = await StorageService.getItem<boolean>(
-            StorageService.KEYS.ONBOARDING_DONE,
-            false
-          );
+    if (setActiveScreenRef.current) {
+      try {
+        const isOnboardingDone = await StorageService.getItem<boolean>(
+          StorageService.KEYS.ONBOARDING_DONE,
+          false
+        );
 
-          if (authStateRef.current.isAuthenticated || isOnboardingDone) {
-            setActiveScreenRef.current('Blinkit_Home');
-          } else {
-            setActiveScreenRef.current('C02_Onboarding1');
-          }
-        } catch (e) {
+        if (authStateRef.current.isAuthenticated || isOnboardingDone) {
+          setActiveScreenRef.current('Blinkit_Home');
+        } else {
           setActiveScreenRef.current('C02_Onboarding1');
         }
+      } catch (e) {
+        setActiveScreenRef.current('C02_Onboarding1');
       }
-    });
+    }
   };
 
   useEffect(() => {
@@ -107,7 +99,6 @@ export const S01_SplashScreen: React.FC = () => {
         style={[
           styles.contentWrapper,
           {
-            opacity: fadeAnim,
             paddingTop: Math.max(insets.top, 24),
             paddingBottom: bottomSafePadding,
           },

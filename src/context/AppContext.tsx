@@ -1933,20 +1933,82 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setSelectedAddressSource('GPS');
             hasRestoredSavedAddress = true;
           } else {
+            const cachedUser = await StorageService.getItem<any>(StorageService.KEYS.USER, null);
+            const fallbackSaved =
+              cachedUser?.savedAddresses?.find((a: any) => a.isDefault) ||
+              cachedUser?.savedAddresses?.[0];
+            if (fallbackSaved && (fallbackSaved.latitude || fallbackSaved.houseFlat)) {
+              const addrId = fallbackSaved.id || fallbackSaved._id || null;
+              setSelectedAddressState(fallbackSaved);
+              setSelectedAddressId(addrId);
+              setSelectedAddressSource('SAVED');
+              setLocationError(null);
+              const shortLabel = fallbackSaved.readableAddress || fallbackSaved.houseFlat || fallbackSaved.areaLandmark || fallbackSaved.city;
+              setDeliveryLocation(`${fallbackSaved.type || 'Home'} — ${shortLabel}`);
+              if (fallbackSaved.latitude && fallbackSaved.longitude) {
+                initialLat = Number(fallbackSaved.latitude);
+                initialLng = Number(fallbackSaved.longitude);
+              }
+              const matched = matchAreaByName(fallbackSaved.areaLandmark || fallbackSaved.street || fallbackSaved.houseFlat || fallbackSaved.city);
+              if (matched) {
+                initialLat = initialLat ?? matched.lat;
+                initialLng = initialLng ?? matched.lng;
+                setCurrentAreaId(matched.id || 'thaltej_area');
+                setCurrentAreaName(matched.name);
+                setCurrentCityName(matched.city || 'Ahmedabad');
+                setCurrentStoreId(matched.storeId || 'store_thaltej');
+                setCurrentStoreName(matched.storeName || `Wom Up ${matched.name} Dark Store`);
+                setIsServiceable(true);
+                setDeliveryEtaMinutes(9);
+              }
+              hasRestoredSavedAddress = true;
+            } else {
+              setLocationError('Device location is unavailable. Please check system location services.');
+              setIsServiceable(false);
+              setCurrentStoreName(null);
+              setDeliveryEtaMinutes(null);
+            }
+          }
+        } catch (err: any) {
+          console.warn('[AppContext] GPS boot detection failed:', err);
+          const cachedUser = await StorageService.getItem<any>(StorageService.KEYS.USER, null).catch(() => null);
+          const fallbackSaved =
+            cachedUser?.savedAddresses?.find((a: any) => a.isDefault) ||
+            cachedUser?.savedAddresses?.[0];
+          if (fallbackSaved && (fallbackSaved.latitude || fallbackSaved.houseFlat)) {
+            const addrId = fallbackSaved.id || fallbackSaved._id || null;
+            setSelectedAddressState(fallbackSaved);
+            setSelectedAddressId(addrId);
+            setSelectedAddressSource('SAVED');
+            setLocationError(null);
+            const shortLabel = fallbackSaved.readableAddress || fallbackSaved.houseFlat || fallbackSaved.areaLandmark || fallbackSaved.city;
+            setDeliveryLocation(`${fallbackSaved.type || 'Home'} — ${shortLabel}`);
+            if (fallbackSaved.latitude && fallbackSaved.longitude) {
+              initialLat = Number(fallbackSaved.latitude);
+              initialLng = Number(fallbackSaved.longitude);
+            }
+            const matched = matchAreaByName(fallbackSaved.areaLandmark || fallbackSaved.street || fallbackSaved.houseFlat || fallbackSaved.city);
+            if (matched) {
+              initialLat = initialLat ?? matched.lat;
+              initialLng = initialLng ?? matched.lng;
+              setCurrentAreaId(matched.id || 'thaltej_area');
+              setCurrentAreaName(matched.name);
+              setCurrentCityName(matched.city || 'Ahmedabad');
+              setCurrentStoreId(matched.storeId || 'store_thaltej');
+              setCurrentStoreName(matched.storeName || `Wom Up ${matched.name} Dark Store`);
+              setIsServiceable(true);
+              setDeliveryEtaMinutes(9);
+            }
+            hasRestoredSavedAddress = true;
+          } else {
             setLocationError('Device location is unavailable. Please check system location services.');
             setIsServiceable(false);
             setCurrentStoreName(null);
             setDeliveryEtaMinutes(null);
+            setSelectedAddressState(null as any);
+            setSelectedAddressId(null);
+            setDeliveryLocation('');
           }
-        } catch (err: any) {
-          console.warn('[AppContext] GPS boot detection failed:', err);
-          setLocationError('Device location is unavailable. Please check system location services.');
-          setIsServiceable(false);
-          setCurrentStoreName(null);
-          setDeliveryEtaMinutes(null);
-          setSelectedAddressState(null as any);
-          setSelectedAddressId(null);
-          setDeliveryLocation('');
         }
       }
 

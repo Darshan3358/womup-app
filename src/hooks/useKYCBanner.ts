@@ -115,6 +115,9 @@ export const useKYCBanner = () => {
       return;
     }
 
+    // Show local user-derived banner immediately so Home doesn't jump 1s later
+    setBannerData((prev) => prev || deriveFromUser());
+
     try {
       setLoading(true);
       const res = await api.get<any>('/users/dashboard-banner');
