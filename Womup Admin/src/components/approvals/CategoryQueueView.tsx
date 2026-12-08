@@ -711,6 +711,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     padding: SPACING.lg,
+    paddingBottom: 110,
     gap: SPACING.md,
   },
   itemCard: {

@@ -269,6 +269,7 @@ export class UsersService {
       birthDate?: string;
       birthdate?: string;
       birthday?: string;
+      gender?: string;
       customer_image_aadhar_front?: string;
       customer_image_aadhar_back?: string;
       aadhaarFrontImage?: string;
@@ -319,6 +320,11 @@ export class UsersService {
       if (!user.birthday) {
         user.birthday = cleanDob;
       }
+    }
+
+    if (dto.gender && dto.gender.trim()) {
+      user.gender = dto.gender.trim();
+      (user as any).customer_gender = dto.gender.trim();
     }
 
     if (dto.customer_image_aadhar_front || dto.aadhaarFrontImage) {
@@ -2227,6 +2233,7 @@ export class UsersService {
         rejectionReason: user.kycRejectReason || '',
         fullNameAsPerAadhaar: user.fullNameAsPerAadhaar || user.name || '',
         birthDate: user.birthDate || user.birthday || '',
+        gender: user.gender || (user as any).customer_gender || '',
         aadhaarNumber: user.aadhaarNumber
           ? `XXXX XXXX ${user.aadhaarNumber.slice(-4)}`
           : '',

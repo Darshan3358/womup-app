@@ -51,6 +51,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
   // Form Fields
   const [fullName, setFullName] = useState('');
   const [birthDate, setBirthDate] = useState('');
+  const [gender, setGender] = useState('');
   const [showDobPicker, setShowDobPicker] = useState(false);
   const [dobDay, setDobDay] = useState('01');
   const [dobMonth, setDobMonth] = useState('January');
@@ -96,6 +97,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
 
     setFullName(user.fullNameAsPerAadhaar || user.fullName || '');
     setBirthDate((user as any).birthDate || (user as any).birthdate || user.birthday || '');
+    setGender((user as any).gender || (user as any).customer_gender || '');
     setAadhaarNumber(formattedAadhaar);
     setFrontImageUrl(localFront);
     setBackImageUrl(localBack);
@@ -129,6 +131,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
 
         if (d.fullNameAsPerAadhaar) setFullName(d.fullNameAsPerAadhaar);
         if ((d as any).birthDate || (d as any).birthdate) setBirthDate((d as any).birthDate || (d as any).birthdate || '');
+        if ((d as any).gender || (d as any).customer_gender) setGender((d as any).gender || (d as any).customer_gender || '');
         if (d.rawAadhaarNumber) {
           setAadhaarNumber(
             d.rawAadhaarNumber.replace(/\D/g, '').slice(0, 12).match(/.{1,4}/g)?.join(' ') ||
@@ -192,6 +195,10 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
       setErrorMsg('Please select your Date of Birth');
       return;
     }
+    if (!gender.trim()) {
+      setErrorMsg('Please select your Gender');
+      return;
+    }
     if (!bankName.trim()) {
       setErrorMsg('Please enter Bank Name');
       return;
@@ -220,6 +227,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
         aadhaarNumber: rawAadhaar,
         fullNameAsPerAadhaar: (fullName.trim() || user.fullName || 'Customer'),
         birthDate: birthDate.trim(),
+        gender: gender.trim(),
         frontImage: frontImageUrl,
         backImage: backImageUrl,
         bankName: bankName.trim(),
@@ -242,6 +250,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
           fullNameAsPerAadhaar: fullName.trim() || user.fullName,
           birthDate: birthDate.trim(),
           birthdate: birthDate.trim(),
+          gender: gender.trim(),
           aadhaarNumber: rawAadhaar,
           aadharNumber: rawAadhaar,
           customer_image_aadhar_front: frontImageUrl,
@@ -446,6 +455,28 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                   </TouchableOpacity>
                 </View>
 
+                {/* Gender */}
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Gender *</Text>
+                  <View style={styles.genderRow}>
+                    {(['Male', 'Female', 'Other'] as const).map((g) => {
+                      const active = gender === g;
+                      return (
+                        <TouchableOpacity
+                          key={g}
+                          style={[styles.genderBtn, active && styles.genderBtnActive]}
+                          activeOpacity={0.75}
+                          onPress={() => setGender(g)}
+                        >
+                          <Text style={[styles.genderBtnText, active && styles.genderBtnTextActive]}>
+                            {g}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
                 {/* 12-Digit Aadhaar Input */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>12-Digit Aadhaar Number *</Text>
@@ -535,6 +566,16 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                     <Ionicons name="calendar" size={16} color="#4F46E5" />
                     <Text style={styles.viewFieldValue}>
                       {birthDate || (user as any).birthDate || (user as any).birthdate || user.birthday || 'Not provided'}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.viewFieldBox}>
+                  <Text style={styles.viewFieldLabel}>GENDER</Text>
+                  <View style={styles.viewFieldValueRow}>
+                    <Ionicons name="male-female" size={16} color="#4F46E5" />
+                    <Text style={styles.viewFieldValue}>
+                      {gender || (user as any).gender || (user as any).customer_gender || 'Not provided'}
                     </Text>
                   </View>
                 </View>
@@ -1236,6 +1277,32 @@ const styles = StyleSheet.create({
   dobConfirmText: {
     color: '#FFFFFF',
     fontSize: 14,
+    fontWeight: '700',
+  },
+  genderRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  genderBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+  },
+  genderBtnActive: {
+    borderColor: '#4F46E5',
+    backgroundColor: '#EEF2FF',
+  },
+  genderBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  genderBtnTextActive: {
+    color: '#4F46E5',
     fontWeight: '700',
   },
 });

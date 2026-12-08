@@ -319,6 +319,7 @@ export const AuthService = {
       aadhaarNumber: string;
       fullNameAsPerAadhaar?: string;
       birthDate?: string;
+      gender?: string;
       frontImage?: string;
       backImage?: string;
       bankName?: string;
@@ -352,6 +353,7 @@ export const AuthService = {
         aadhaarNumber: aadhaarOrPayload.aadhaarNumber,
         fullNameAsPerAadhaar: aadhaarOrPayload.fullNameAsPerAadhaar,
         birthDate: aadhaarOrPayload.birthDate,
+        gender: aadhaarOrPayload.gender,
         customer_image_aadhar_front: aadhaarOrPayload.frontImage,
         customer_image_aadhar_back: aadhaarOrPayload.backImage,
         aadhaarFrontImage: aadhaarOrPayload.frontImage,
@@ -367,12 +369,12 @@ export const AuthService = {
       };
     }
 
-    const res = await api.post<any>('/users/verify-aadhaar', payload);
-    if (res.success && res.data) {
+    const res = (await api.post<any>('/users/verify-aadhaar', payload)) as any;
+    if (res.success) {
       return {
         success: true,
-        user: res.data.user,
-        message: res.data.message || 'KYC & Bank details submitted successfully',
+        user: res.data?.user || res.user,
+        message: res.data?.message || res.message || 'KYC & Bank details submitted successfully',
       };
     }
     return {
