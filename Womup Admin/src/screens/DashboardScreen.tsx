@@ -232,7 +232,10 @@ export const DashboardScreen: React.FC = () => {
     const now = new Date();
 
     filteredOrders.forEach((o) => {
-      const orderDate = new Date(o.timestamp);
+      const rawDate = (o as any).createdAt || o.timestamp;
+      if (!rawDate) return;
+      const orderDate = new Date(rawDate);
+      if (Number.isNaN(orderDate.getTime())) return;
       const diffDays = Math.floor(
         (now.getTime() - orderDate.getTime()) / (1000 * 60 * 60 * 24)
       );

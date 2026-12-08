@@ -351,6 +351,7 @@ export const ApiService = {
             riderPhone: realRiderPhone,
             riderVehicle: realRiderVehicle,
             timeAgo: 'Recently',
+            createdAt: o.createdAt || o.updatedAt || undefined,
             timestamp: o.createdAt ? new Date(o.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '12:00 PM',
             timeline: [
               {
