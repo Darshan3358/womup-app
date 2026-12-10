@@ -15,6 +15,7 @@ import { GradientButton } from '../components/common/GradientButton';
 import { useApp } from '../context/AppContext';
 import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
+import { getAndCacheInstallReferrer } from '../utils/installReferrer';
 
 export const S09_ReferralCodeScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -28,6 +29,19 @@ export const S09_ReferralCodeScreen: React.FC = () => {
   const [sponsorValid, setSponsorValid] = useState<boolean | null>(null);
   const [sponsorName, setSponsorName] = useState<string>('');
   const [sponsorStatusText, setSponsorStatusText] = useState<string>('');
+
+  // Auto-fill referral code from Google Play Install Referrer if app was installed via referral link
+  React.useEffect(() => {
+    let active = true;
+    getAndCacheInstallReferrer().then((refCode) => {
+      if (active && refCode) {
+        setCode((prev) => (prev.trim() ? prev : refCode));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   React.useEffect(() => {
     const trimmed = code.trim();

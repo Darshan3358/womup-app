@@ -447,11 +447,14 @@ export const BlinkitProfileScreen: React.FC = () => {
   };
 
   const handleShareApp = async () => {
+    const refCode = (user.referralCode || (user as any).sponsorCode || '').trim();
     const downloadUrl =
       Platform.OS === 'ios'
         ? 'https://apps.apple.com/in/app/id6840282161'
-        : 'https://play.google.com/store/apps/details?id=com.womup.customerapp';
-    const shareMessage = `Hey! I get fresh groceries, snacks and prints delivered with WOMART! 🚀\nUse my referral code ${user.referralCode || 'WOMUP50'}.\nDownload now: ${downloadUrl}`;
+        : refCode
+          ? `https://play.google.com/store/apps/details?id=com.womup.customerapp&referrer=${encodeURIComponent(refCode)}`
+          : 'https://play.google.com/store/apps/details?id=com.womup.customerapp';
+    const shareMessage = `Hey! I get fresh groceries, snacks and prints delivered with WOMART! 🚀\nUse my referral code ${refCode || 'WOMUP50'}.\nDownload now: ${downloadUrl}`;
     try {
       if (Platform.OS === 'web') {
         if (typeof navigator !== 'undefined' && navigator.clipboard) {

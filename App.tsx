@@ -49,9 +49,11 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
 import { OtaProvider } from './src/context/OtaContext';
 import { OtaUpdateBanner } from './src/components/common/OtaUpdateBanner';
+import { getAndCacheInstallReferrer } from './src/utils/installReferrer';
 
 export default function App() {
   React.useEffect(() => {
+    getAndCacheInstallReferrer().catch(() => {});
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       try {
         window.history.replaceState(null, '', '/');

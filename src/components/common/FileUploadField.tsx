@@ -7,8 +7,8 @@ import {
   Image,
   ActivityIndicator,
   Modal,
-  SafeAreaView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, Image as ImageIcon, CheckCircle2, RefreshCw, Trash2, AlertCircle } from 'lucide-react-native';
 import { useFileUpload } from '../../hooks/useFileUpload';
 import { COLORS } from '../../theme/colors';
@@ -49,6 +49,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
     reset,
   } = useFileUpload({ folder, entityType, entityId, resourceType });
 
+  const insets = useSafeAreaInsets();
   const [previewUrl, setPreviewUrl] = useState<string | null>(value || null);
   const [pendingConfirmUri, setPendingConfirmUri] = useState<string | null>(null);
 
@@ -169,7 +170,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
         animationType="slide"
         onRequestClose={() => setPendingConfirmUri(null)}
       >
-        <SafeAreaView style={styles.confirmModalContainer}>
+        <View style={[styles.confirmModalContainer, { paddingTop: insets.top }]}>
           <View style={styles.confirmImageWrap}>
             {pendingConfirmUri ? (
               <Image
@@ -179,7 +180,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
               />
             ) : null}
           </View>
-          <View style={styles.confirmFooter}>
+          <View style={[styles.confirmFooter, { paddingBottom: Math.max(insets.bottom, 24) + 12 }]}>
             <TouchableOpacity
               onPress={() => setPendingConfirmUri(null)}
               style={styles.confirmCancelBtn}
@@ -195,7 +196,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
               <Text style={styles.confirmDoneText}>DONE</Text>
             </TouchableOpacity>
           </View>
-        </SafeAreaView>
+        </View>
       </Modal>
     </View>
   );
