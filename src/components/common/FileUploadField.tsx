@@ -6,6 +6,8 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
+  Modal,
+  SafeAreaView,
 } from 'react-native';
 import { Camera, Image as ImageIcon, CheckCircle2, RefreshCw, Trash2, AlertCircle } from 'lucide-react-native';
 import { useFileUpload } from '../../hooks/useFileUpload';
@@ -48,6 +50,7 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
   } = useFileUpload({ folder, entityType, entityId, resourceType });
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(value || null);
+  const [pendingConfirmUri, setPendingConfirmUri] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isUploading) {
@@ -61,12 +64,19 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
   const handlePickAndUpload = async (source: 'camera' | 'gallery') => {
     const uri = source === 'camera' ? await pickFromCamera() : await pickFromGallery();
     if (uri) {
-      setPreviewUrl(uri);
-      const res = await uploadFile(uri);
-      if (res?.url) {
-        setPreviewUrl(res.url);
-        onUploadComplete(res.url);
-      }
+      setPendingConfirmUri(uri);
+    }
+  };
+
+  const handleConfirmDone = async () => {
+    if (!pendingConfirmUri) return;
+    const uri = pendingConfirmUri;
+    setPendingConfirmUri(null);
+    setPreviewUrl(uri);
+    const res = await uploadFile(uri);
+    if (res?.url) {
+      setPreviewUrl(res.url);
+      onUploadComplete(res.url);
     }
   };
 
@@ -151,6 +161,42 @@ export const FileUploadField: React.FC<FileUploadFieldProps> = ({
           <Text style={styles.errorText}>{error}</Text>
         </View>
       ) : null}
+
+      {/* Custom Image Preview Modal with DONE Button */}
+      <Modal
+        visible={!!pendingConfirmUri}
+        transparent={false}
+        animationType="slide"
+        onRequestClose={() => setPendingConfirmUri(null)}
+      >
+        <SafeAreaView style={styles.confirmModalContainer}>
+          <View style={styles.confirmImageWrap}>
+            {pendingConfirmUri ? (
+              <Image
+                source={{ uri: pendingConfirmUri }}
+                style={styles.confirmPreviewImage}
+                resizeMode="contain"
+              />
+            ) : null}
+          </View>
+          <View style={styles.confirmFooter}>
+            <TouchableOpacity
+              onPress={() => setPendingConfirmUri(null)}
+              style={styles.confirmCancelBtn}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.confirmCancelText}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleConfirmDone}
+              style={styles.confirmDoneBtn}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.confirmDoneText}>DONE</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </Modal>
     </View>
   );
 };
@@ -292,5 +338,51 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 11,
     color: '#EF4444',
+  },
+  confirmModalContainer: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
+  confirmImageWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 12,
+  },
+  confirmPreviewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  confirmFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    backgroundColor: '#0F172A',
+  },
+  confirmCancelBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#475569',
+  },
+  confirmCancelText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  confirmDoneBtn: {
+    backgroundColor: '#FF3B98',
+    paddingHorizontal: 32,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  confirmDoneText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
 });
