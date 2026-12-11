@@ -38,6 +38,9 @@ import {
 } from 'lucide-react-native';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import { useAdminState } from '../context/AdminStateContext';
+import { PaginationBar } from '../components/common/PaginationBar';
+
+const PRICING_PAGE_SIZE = 20;
 import { resolveProductImageSource } from '../utils/imageUrl';
 import { CategoryItem, ProductItem, ProductVariantItem } from '../types/admin';
 
@@ -78,6 +81,7 @@ export const AreaPricingScreen: React.FC = () => {
   // Expanded product states
   const [expandedProducts, setExpandedProducts] = useState<Record<string, boolean>>({});
 
+  const [pricePage, setPricePage] = useState(1);
   // 1. Resolve Active Cities
   const activeCities = cities.filter((c) => c.status === 'Active' || !c.status);
 
@@ -458,7 +462,7 @@ export const AreaPricingScreen: React.FC = () => {
             </Text>
           </View>
         ) : (
-          filteredProducts.map((p) => {
+          filteredProducts.slice((pricePage - 1) * PRICING_PAGE_SIZE, pricePage * PRICING_PAGE_SIZE).map((p) => {
             const isItemActive = p.isActive !== false;
             const variants = p.variants || [];
 
@@ -634,6 +638,15 @@ export const AreaPricingScreen: React.FC = () => {
               </View>
             );
           })
+        )}
+        {filteredProducts.length > 0 && (
+          <PaginationBar
+            page={pricePage}
+            totalItems={filteredProducts.length}
+            pageSize={PRICING_PAGE_SIZE}
+            label="items"
+            onPageChange={setPricePage}
+          />
         )}
       </View>
 

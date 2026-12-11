@@ -93,6 +93,112 @@ export const ApiService = {
     };
   },
 
+  /**
+   * Server-side paginated customers query covering ALL 44k+ users in MongoDB Atlas
+   */
+  async fetchPaginatedCustomers(params: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: string;
+    city?: string;
+    area?: string;
+    from?: string;
+    to?: string;
+  } = {}): Promise<{
+    customers: Customer[];
+    total: number;
+    allTotal: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> {
+    const qs = new URLSearchParams();
+    qs.set('page', String(params.page || 1));
+    qs.set('limit', String(params.limit || 20));
+    if (params.search?.trim()) qs.set('search', params.search.trim());
+    if (params.status && params.status !== 'All') qs.set('status', params.status);
+    if (params.city && params.city !== 'ALL' && params.city !== 'All') qs.set('city', params.city);
+    if (params.area && params.area !== 'ALL' && params.area !== 'All') qs.set('area', params.area);
+    if (params.from) qs.set('from', params.from);
+    if (params.to) qs.set('to', params.to);
+
+    const res = await fetch(`${API_BASE_URL}/api/admin/customers?${qs.toString()}`, {
+      headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw = await res.json();
+    const list: any[] = Array.isArray(raw?.data) ? raw.data : [];
+
+    const mapped: Customer[] = list.map((u: any) => ({
+      id: u._id?.toString ? u._id.toString() : String(u._id || ''),
+      name: u.name || u.fullName || 'WormUp Customer',
+      phone: u.phone || u.phoneNumber || '',
+      email: u.email || '',
+      type: u.role === 'CORPORATE' ? 'Corporate' : 'Individual',
+      zoneId: 'z1',
+      zoneName: u.city || 'Ahmedabad',
+      address: [u.address, u.area, u.city].filter(Boolean).join(', ') || 'Ahmedabad',
+      addresses: [],
+      status: (u.isBlocked === 1 || u.isBlocked === true || u.isActive === false) ? 'Blocked' : 'Active',
+      spend: Number(u.totalSpend || 0),
+      totalOrders: Number(u.ordersCount || 0),
+      avatar: u.avatar || '',
+      walletBalance: Number(u.walletBalance || 0),
+      shoppingCoinBalance: Number(u.shoppingCoins || 0),
+      kycStatus: (u.customerKycStatus === 2 || u.verificationStatus === 'VERIFIED') ? 'Verified' : (u.customerKycStatus === 3 || u.verificationStatus === 'REJECTED' ? 'Rejected' : 'Pending'),
+      createdAt: u.createdAt ? new Date(u.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Recently',
+      level: u.level || 1,
+      sponsorCode: u.sponsorCode || 'WORMUP001',
+      referralCode: u.referralCode || '',
+      referredUsersCount: u.referredUsersCount || (u.directReferrals?.length || 0),
+      verifiedReferralsCount: u.verifiedReferralsCount || 0,
+      appDownloadIncome: Number(u.appDownloadIncome || 0),
+      pendingIncome: Number(u.pendingIncome || 0),
+      availableIncome: Number(u.availableIncome || 0),
+      firstName: u.firstName || (u.name ? u.name.split(' ')[0] : ''),
+      surname: u.surname || (u.name ? u.name.split(' ').slice(1).join(' ') : ''),
+      fatherHusbandName: u.fatherHusbandName || '',
+      gender: u.gender || '',
+      birthdate: u.birthDate || u.birthday || '',
+      birthDate: u.birthDate || u.birthday || '',
+      landmark: u.landmark || '',
+      village: u.village || '',
+      pincode: u.customerPincode || u.registrationPincode || u.pincode || '',
+      sponsorId: u.sponsorId ? (u.sponsorId.toString ? u.sponsorId.toString() : String(u.sponsorId)) : '',
+      sponsorName: u.sponsorName || '',
+      userCode: u.customerCode || u.referralCode || '',
+      bankName: u.bankName || '',
+      branchName: u.branchName || '',
+      accountHolderName: u.accountHolderName || u.name || '',
+      accountNumber: u.accountNumber || u.bankAccountNo || '',
+      ifscCode: u.ifscCode || '',
+      upiId: u.upiId || '',
+      paymentStatus: u.customerPaymentStatus !== undefined ? u.customerPaymentStatus : 1,
+      isBlocked: u.isBlocked !== undefined ? (u.isBlocked ? 1 : 0) : (u.isActive === false ? 1 : 0),
+      isSuspended: u.isSuspended || 0,
+      adminNotes: u.adminNotes || '',
+      customerOtp: u.customerOtp || u.otp || u.plainOtp || '',
+      otp: u.customerOtp || u.otp || u.plainOtp || '',
+      aadhaarNumber: u.aadhaarNumber || u.customer_aadhar_no || '',
+      aadhaarFrontImage: u.customer_image_aadhar_front || u.aadharFrontImage || '',
+      customer_image_aadhar_front: u.customer_image_aadhar_front || u.aadharFrontImage || '',
+      aadhaarBackImage: u.customer_image_aadhar_back || u.aadharBackImage || '',
+      customer_image_aadhar_back: u.customer_image_aadhar_back || u.aadharBackImage || '',
+      kycSubmittedAt: u.updatedAt || u.createdAt || '',
+      kycRejectReason: u.kycRejectReason || '',
+    }));
+
+    return {
+      customers: mapped,
+      total: typeof raw?.total === 'number' ? raw.total : mapped.length,
+      allTotal: typeof raw?.allTotal === 'number' ? raw.allTotal : (typeof raw?.total === 'number' ? raw.total : mapped.length),
+      page: typeof raw?.page === 'number' ? raw.page : (params.page || 1),
+      limit: typeof raw?.limit === 'number' ? raw.limit : (params.limit || 20),
+      totalPages: typeof raw?.totalPages === 'number' ? raw.totalPages : Math.max(1, Math.ceil((raw?.total || mapped.length) / (params.limit || 20))),
+    };
+  },
+
   // Dynamic live snapshot parser connecting directly to MongoDB Atlas
   async fetchLiveSnapshot(): Promise<LiveDbData | null> {
     for (let attempt = 1; attempt <= 2; attempt++) {

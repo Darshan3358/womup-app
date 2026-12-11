@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -29,6 +29,9 @@ import { useAdminState } from '../context/AdminStateContext';
 import { Order, OrderStage } from '../types/admin';
 import { OrderListSkeleton } from '../components/common/Skeleton';
 import { DateRangeFilter, DateFilterRange } from '../components/common/DateRangeFilter';
+import { PaginationBar } from '../components/common/PaginationBar';
+
+const ORDERS_PAGE_SIZE = 20;
 
 export const OrdersScreen: React.FC = () => {
   const {
@@ -49,6 +52,12 @@ export const OrdersScreen: React.FC = () => {
   const [dateFilter, setDateFilter] = useState<'All' | 'Today' | 'This Week'>('All');
   const [dateRange, setDateRange] = useState<DateFilterRange>({ preset: 'All Time' });
   const [orderSearch, setOrderSearch] = useState('');
+  const [orderPage, setOrderPage] = useState(1);
+  const ordersScrollRef = useRef<ScrollView>(null);
+
+  useEffect(() => {
+    setOrderPage(1);
+  }, [topTab, selectedCityId, selectedAreaId, statusFilter, dateFilter, dateRange, orderSearch]);
 
   // Modals for filters
   const [showCityPicker, setShowCityPicker] = useState(false);
@@ -229,6 +238,7 @@ export const OrdersScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={ordersScrollRef}
         style={styles.mainScroll}
         contentContainerStyle={styles.mainScrollContent}
         showsVerticalScrollIndicator={true}
@@ -392,7 +402,7 @@ export const OrdersScreen: React.FC = () => {
             </Text>
           </View>
         ) : (
-          filteredOrders.map((order) => {
+          filteredOrders.slice((orderPage - 1) * ORDERS_PAGE_SIZE, orderPage * ORDERS_PAGE_SIZE).map((order) => {
             const badge = getStatusBadgeStyle(order.status);
             const hierarchy = resolveOrderHierarchy(order);
 
@@ -495,6 +505,18 @@ export const OrdersScreen: React.FC = () => {
               </TouchableOpacity>
             );
           })
+        )}
+        {filteredOrders.length > 0 && (
+          <PaginationBar
+            page={orderPage}
+            totalItems={filteredOrders.length}
+            pageSize={ORDERS_PAGE_SIZE}
+            label="orders"
+            onPageChange={(p) => {
+              setOrderPage(p);
+              ordersScrollRef.current?.scrollTo({ y: 0, animated: true });
+            }}
+          />
         )}
       </View>
       </ScrollView>

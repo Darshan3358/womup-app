@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -25,6 +25,9 @@ import {
 import { COLORS, RADIUS, SPACING } from '../theme';
 import { useAdminState } from '../context/AdminStateContext';
 import { StaffMember } from '../types/admin';
+import { PaginationBar } from '../components/common/PaginationBar';
+
+const STAFF_PAGE_SIZE = 20;
 
 export const StaffScreen: React.FC = () => {
   const { staff, cities, zones, darkStores, setActiveModal } = useAdminState();
@@ -39,6 +42,11 @@ export const StaffScreen: React.FC = () => {
   const [showAreaPicker, setShowAreaPicker] = useState(false);
   const [citySearch, setCitySearch] = useState('');
   const [areaSearch, setAreaSearch] = useState('');
+  const [staffPage, setStaffPage] = useState(1);
+
+  useEffect(() => {
+    setStaffPage(1);
+  }, [activeRole, dutyFilter, selectedCityId, selectedAreaId]);
 
   // 1. Resolve Active Cities
   const activeCities = cities.filter((c) => c.status === 'Active' || !c.status);
@@ -262,7 +270,7 @@ export const StaffScreen: React.FC = () => {
             </Text>
           </View>
         ) : (
-          filteredStaff.map((member) => {
+          filteredStaff.slice((staffPage - 1) * STAFF_PAGE_SIZE, staffPage * STAFF_PAGE_SIZE).map((member) => {
             const hierarchy = resolveStaffHierarchy(member);
             const isOnDuty = member.status === 'On Duty';
 
@@ -325,6 +333,15 @@ export const StaffScreen: React.FC = () => {
               </View>
             );
           })
+        )}
+        {filteredStaff.length > 0 && (
+          <PaginationBar
+            page={staffPage}
+            totalItems={filteredStaff.length}
+            pageSize={STAFF_PAGE_SIZE}
+            label="staff"
+            onPageChange={setStaffPage}
+          />
         )}
       </View>
       </ScrollView>

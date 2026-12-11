@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -52,6 +52,9 @@ import { SafeDocImage } from '../components/common/SafeDocImage';
 import { ApiService } from '../services/api';
 import { CustomerKycReviewModal } from './modals/CustomerKycReviewModal';
 import { CustomerListSkeleton } from '../components/common/Skeleton';
+import { PaginationBar } from '../components/common/PaginationBar';
+
+const PAGE_SIZE = 20;
 
 interface RiderEditForm {
   name: string;
@@ -107,6 +110,92 @@ export const CustomersScreen: React.FC = () => {
   const [citySearch, setCitySearch] = useState('');
   const [areaSearch, setAreaSearch] = useState('');
   const [reviewCustomerId, setReviewCustomerId] = useState<string | null>(null);
+
+  // Server-side pagination state (ALL 44k+ users, 20 per page)
+  const [customerPage, setCustomerPage] = useState(1);
+  const [riderPage, setRiderPage] = useState(1);
+  const [pagedCustomers, setPagedCustomers] = useState<Customer[] | null>(null);
+  const [pagedTotal, setPagedTotal] = useState(0);
+  const [pagedAllTotal, setPagedAllTotal] = useState(0);
+  const [isLoadingPage, setIsLoadingPage] = useState(false);
+  const pageReqIdRef = useRef(0);
+  const scrollRef = useRef<ScrollView>(null);
+
+  const resolveDateBounds = (dr: DateFilterRange): { from?: string; to?: string } => {
+    const now = new Date();
+    const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+    const endOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+    if (dr.preset === 'Today') return { from: startOfDay(now).toISOString(), to: endOfDay(now).toISOString() };
+    if (dr.preset === 'Yesterday') {
+      const y = new Date(now);
+      y.setDate(y.getDate() - 1);
+      return { from: startOfDay(y).toISOString(), to: endOfDay(y).toISOString() };
+    }
+    if (dr.preset === 'This Week') {
+      const w = new Date(now);
+      w.setDate(w.getDate() - 6);
+      return { from: startOfDay(w).toISOString(), to: endOfDay(now).toISOString() };
+    }
+    if (dr.preset === 'This Month') {
+      const m = new Date(now);
+      m.setDate(m.getDate() - 29);
+      return { from: startOfDay(m).toISOString(), to: endOfDay(m).toISOString() };
+    }
+    if (dr.startDate || dr.endDate) {
+      return {
+        from: dr.startDate ? new Date(dr.startDate).toISOString() : undefined,
+        to: dr.endDate ? new Date(dr.endDate).toISOString() : undefined,
+      };
+    }
+    return {};
+  };
+
+  const fetchCustomerPage = useCallback(async (pageToLoad: number) => {
+    const reqId = ++pageReqIdRef.current;
+    setIsLoadingPage(true);
+    try {
+      const cityName = selectedCityId === 'ALL' ? undefined : cities.find((c) => c.id === selectedCityId || c._id === selectedCityId)?.name;
+      const areaName = selectedAreaId === 'ALL' ? undefined : zones.find((z) => z.id === selectedAreaId || z._id === selectedAreaId)?.name;
+      const { from, to } = resolveDateBounds(dateRange);
+      const res = await ApiService.fetchPaginatedCustomers({
+        page: pageToLoad,
+        limit: PAGE_SIZE,
+        search: searchQuery,
+        status: activeCustomerFilter,
+        city: cityName,
+        area: areaName,
+        from,
+        to,
+      });
+      if (reqId !== pageReqIdRef.current) return;
+      setPagedCustomers(res.customers);
+      setPagedTotal(res.total);
+      setPagedAllTotal(res.allTotal);
+    } catch (err) {
+      if (reqId !== pageReqIdRef.current) return;
+      console.warn('[CustomersScreen] paginated fetch failed, falling back to snapshot:', err);
+      setPagedCustomers(null);
+    } finally {
+      if (reqId === pageReqIdRef.current) {
+        setIsLoadingPage(false);
+      }
+    }
+  }, [selectedCityId, selectedAreaId, cities, zones, dateRange, searchQuery, activeCustomerFilter]);
+
+  // Reset to page 1 when filters/search change
+  useEffect(() => {
+    setCustomerPage(1);
+    setRiderPage(1);
+  }, [searchQuery, activeCustomerFilter, activeRiderFilter, selectedCityId, selectedAreaId, dateRange, activeTabMode]);
+
+  // Fetch paginated customers from MongoDB Atlas (debounced for typing)
+  useEffect(() => {
+    if (activeTabMode !== 'CUSTOMERS') return;
+    const timer = setTimeout(() => {
+      fetchCustomerPage(customerPage);
+    }, searchQuery.trim() ? 280 : 0);
+    return () => clearTimeout(timer);
+  }, [activeTabMode, customerPage, searchQuery, fetchCustomerPage]);
 
   // 1. Resolve Active Cities
   const activeCities = cities.filter((c) => c.status === 'Active' || !c.status);
@@ -500,6 +589,7 @@ export const CustomersScreen: React.FC = () => {
   return (
     <View style={styles.container}>
       <ScrollView
+        ref={scrollRef}
         style={styles.mainScroll}
         contentContainerStyle={styles.mainScrollContent}
         showsVerticalScrollIndicator={true}
@@ -526,9 +616,9 @@ export const CustomersScreen: React.FC = () => {
             <Text style={[styles.modeTabText, activeTabMode === 'CUSTOMERS' && styles.activeModeTabText]}>
               👥 Customers
             </Text>
-            {customers.length > 0 && (
+            {(pagedAllTotal > 0 || customers.length > 0) && (
               <View style={[styles.tabBadge, activeTabMode === 'CUSTOMERS' && styles.tabBadgeActive]}>
-                <Text style={styles.tabBadgeText}>{customers.length}</Text>
+                <Text style={styles.tabBadgeText}>{(pagedAllTotal > 0 ? pagedAllTotal : customers.length).toLocaleString()}</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -653,14 +743,26 @@ export const CustomersScreen: React.FC = () => {
       {/* Main List */}
       <View style={styles.listContent}>
         {activeTabMode === 'CUSTOMERS' ? (
-          isLoading ? (
-            <CustomerListSkeleton count={5} />
-          ) : filteredCustomers.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Text style={styles.emptyText}>No customers found matching criteria</Text>
-            </View>
-          ) : (
-            filteredCustomers.map((c) => (
+          (() => {
+            const usingServer = pagedCustomers !== null;
+            const visibleCustomers = usingServer
+              ? pagedCustomers
+              : filteredCustomers.slice((customerPage - 1) * PAGE_SIZE, customerPage * PAGE_SIZE);
+            const totalCustomerCount = usingServer ? pagedTotal : filteredCustomers.length;
+
+            if ((isLoading && !usingServer) || (isLoadingPage && !usingServer)) {
+              return <CustomerListSkeleton count={5} />;
+            }
+            if (visibleCustomers.length === 0) {
+              return (
+                <View style={styles.emptyState}>
+                  <Text style={styles.emptyText}>No customers found matching criteria</Text>
+                </View>
+              );
+            }
+            return (
+              <>
+                {visibleCustomers.map((c) => (
               <TouchableOpacity
                 key={c.id}
                 style={styles.customerCard}
@@ -782,8 +884,21 @@ export const CustomersScreen: React.FC = () => {
                   </View>
                 </View>
               </TouchableOpacity>
-            ))
-          )
+                ))}
+                <PaginationBar
+                  page={customerPage}
+                  totalItems={totalCustomerCount}
+                  pageSize={PAGE_SIZE}
+                  isLoading={isLoadingPage}
+                  label="customers"
+                  onPageChange={(p) => {
+                    setCustomerPage(p);
+                    scrollRef.current?.scrollTo({ y: 0, animated: true });
+                  }}
+                />
+              </>
+            );
+          })()
         ) : (
           isLoading ? (
             <CustomerListSkeleton count={5} />
@@ -792,7 +907,8 @@ export const CustomersScreen: React.FC = () => {
               <Text style={styles.emptyText}>No delivery partners found matching criteria</Text>
             </View>
           ) : (
-            filteredRiders.map((r) => (
+            <>
+              {filteredRiders.slice((riderPage - 1) * PAGE_SIZE, riderPage * PAGE_SIZE).map((r) => (
               <TouchableOpacity
                 key={r.id}
                 style={styles.riderCard}
@@ -884,7 +1000,18 @@ export const CustomersScreen: React.FC = () => {
                   </View>
                 </View>
               </TouchableOpacity>
-            ))
+              ))}
+              <PaginationBar
+                page={riderPage}
+                totalItems={filteredRiders.length}
+                pageSize={PAGE_SIZE}
+                label="delivery partners"
+                onPageChange={(p) => {
+                  setRiderPage(p);
+                  scrollRef.current?.scrollTo({ y: 0, animated: true });
+                }}
+              />
+            </>
           )
         )}
       </View>

@@ -38,6 +38,9 @@ import {
 import { useAdminState } from '../context/AdminStateContext';
 import { ProductItem, ProductVariantItem } from '../types/admin';
 import { ApiService } from '../services/api';
+import { PaginationBar } from '../components/common/PaginationBar';
+
+const INV_PAGE_SIZE = 20;
 import { resolveProductImageSource } from '../utils/imageUrl';
 import { InventoryListSkeleton } from '../components/common/Skeleton';
 
@@ -71,6 +74,11 @@ export const InventoryScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'All Items' | 'Low Stock' | 'Expired'>('All Items');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [search, setSearch] = useState('');
+  const [invPage, setInvPage] = useState(1);
+
+  useEffect(() => {
+    setInvPage(1);
+  }, [search]);
 
   // Cascading City, Area & Store Selection States
   const [selectedCityId, setSelectedCityId] = useState<string>('');
@@ -910,7 +918,7 @@ export const InventoryScreen: React.FC = () => {
             <Text style={styles.emptySubtitle}>Try adjusting your search query or filter tags.</Text>
           </View>
         ) : (
-          filteredProducts.map((p) => {
+          filteredProducts.slice((invPage - 1) * INV_PAGE_SIZE, invPage * INV_PAGE_SIZE).map((p) => {
             const currentVarId = selectedVariants[p.id] || (p.variants && p.variants[0] ? p.variants[0].id : '');
             const currentVar = (p.variants || []).find((v) => v.id === currentVarId) || (p.variants && p.variants[0]);
             const effData = currentVar ? getEffectiveVariantData(currentVar, p.id) : {
@@ -1090,6 +1098,15 @@ export const InventoryScreen: React.FC = () => {
               </View>
             );
           })
+        )}
+        {filteredProducts.length > 0 && (
+          <PaginationBar
+            page={invPage}
+            totalItems={filteredProducts.length}
+            pageSize={INV_PAGE_SIZE}
+            label="products"
+            onPageChange={setInvPage}
+          />
         )}
       </View>
 

@@ -29,6 +29,9 @@ import {
 } from 'lucide-react-native';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import { DateRangeFilter, DateFilterRange } from '../components/common/DateRangeFilter';
+import { PaginationBar } from '../components/common/PaginationBar';
+
+const VENDORS_PAGE_SIZE = 20;
 import { ApiService, NEST_API_BASE_URL } from '../services/api';
 import { VendorAdminItem } from '../types/admin';
 
@@ -46,6 +49,11 @@ export const VendorCollectionsScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [dateRange, setDateRange] = useState<DateFilterRange>({ preset: 'All Time' });
+  const [vendorPage, setVendorPage] = useState(1);
+
+  useEffect(() => {
+    setVendorPage(1);
+  }, [searchQuery, dateRange]);
 
   // Settlement Modal State
   const [settlementState, setSettlementState] = useState<VendorSettlementModalState | null>(null);
@@ -251,7 +259,7 @@ export const VendorCollectionsScreen: React.FC = () => {
               <Text style={styles.emptyText}>No vendors matched your search criteria.</Text>
             </View>
           ) : (
-            filteredVendors.map((v) => {
+            filteredVendors.slice((vendorPage - 1) * VENDORS_PAGE_SIZE, vendorPage * VENDORS_PAGE_SIZE).map((v) => {
               const gmv = (v as any).totalOrdersValue || v.monthlyRevenue || 0;
               const commPercent = v.platformCommissionPercent || 2;
               const commAmount = (gmv * commPercent) / 100;
@@ -315,6 +323,15 @@ export const VendorCollectionsScreen: React.FC = () => {
                 </View>
               );
             })
+          )}
+          {filteredVendors.length > 0 && (
+            <PaginationBar
+              page={vendorPage}
+              totalItems={filteredVendors.length}
+              pageSize={VENDORS_PAGE_SIZE}
+              label="vendors"
+              onPageChange={setVendorPage}
+            />
           )}
         </View>
       </ScrollView>

@@ -33,8 +33,12 @@ import { COLORS, RADIUS, SPACING } from '../theme';
 import { DateRangeFilter, DateFilterRange } from '../components/common/DateRangeFilter';
 import { approvalService } from '../services/approvalService';
 import { NEST_API_BASE_URL } from '../services/api';
+import { PaginationBar } from '../components/common/PaginationBar';
+
+const REQ_PAGE_SIZE = 20;
 
 export const GpsLocationRequestsScreen: React.FC = () => {
+  const [reqPage, setReqPage] = useState(1);
   const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -221,7 +225,7 @@ export const GpsLocationRequestsScreen: React.FC = () => {
         </View>
       ) : (
         <ScrollView style={styles.listScroll} contentContainerStyle={styles.listContent}>
-          {filteredRequests.map((item) => {
+          {filteredRequests.slice((reqPage - 1) * REQ_PAGE_SIZE, reqPage * REQ_PAGE_SIZE).map((item) => {
             const isPending = item.status === 'PENDING';
             const docs = item.documents || [];
             const proofDoc = docs[0];
@@ -339,6 +343,15 @@ export const GpsLocationRequestsScreen: React.FC = () => {
               </View>
             );
           })}
+          {filteredRequests.length > 0 && (
+            <PaginationBar
+              page={reqPage}
+              totalItems={filteredRequests.length}
+              pageSize={REQ_PAGE_SIZE}
+              label="requests"
+              onPageChange={setReqPage}
+            />
+          )}
         </ScrollView>
       )}
 

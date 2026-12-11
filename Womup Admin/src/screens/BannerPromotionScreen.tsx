@@ -32,6 +32,9 @@ import {
 import { COLORS, RADIUS, SPACING } from '../theme';
 import { NEST_API_BASE_URL, API_BASE_URL } from '../services/api';
 import * as ImagePicker from 'expo-image-picker';
+import { PaginationBar } from '../components/common/PaginationBar';
+
+const BANNERS_PAGE_SIZE = 20;
 
 interface BannerItem {
   _id: string;
@@ -48,6 +51,7 @@ interface BannerItem {
 }
 
 export const BannerPromotionScreen: React.FC = () => {
+  const [bannerPage, setBannerPage] = useState(1);
   const [banners, setBanners] = useState<BannerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -412,7 +416,7 @@ export const BannerPromotionScreen: React.FC = () => {
         </View>
       ) : (
         <ScrollView style={styles.listScroll} contentContainerStyle={styles.listContent}>
-          {filteredBanners.map((b) => {
+          {filteredBanners.slice((bannerPage - 1) * BANNERS_PAGE_SIZE, bannerPage * BANNERS_PAGE_SIZE).map((b) => {
             const bId = b._id || b.id;
             return (
               <View key={bId} style={styles.bannerCard}>
@@ -488,6 +492,15 @@ export const BannerPromotionScreen: React.FC = () => {
               </View>
             );
           })}
+          {filteredBanners.length > 0 && (
+            <PaginationBar
+              page={bannerPage}
+              totalItems={filteredBanners.length}
+              pageSize={BANNERS_PAGE_SIZE}
+              label="banners"
+              onPageChange={setBannerPage}
+            />
+          )}
         </ScrollView>
       )}
 

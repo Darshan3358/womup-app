@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,9 @@ import {
 } from 'lucide-react-native';
 import { COLORS, RADIUS, SPACING } from '../../theme';
 import { useAdminState } from '../../context/AdminStateContext';
+import { PaginationBar } from '../../components/common/PaginationBar';
+
+const LOGS_PAGE_SIZE = 20;
 
 export const AuditLogsScreen: React.FC = () => {
   const { auditLogs, cities, zones, darkStores } = useAdminState();
@@ -32,6 +35,11 @@ export const AuditLogsScreen: React.FC = () => {
   const [showAreaPicker, setShowAreaPicker] = useState(false);
   const [citySearch, setCitySearch] = useState('');
   const [areaSearch, setAreaSearch] = useState('');
+  const [logsPage, setLogsPage] = useState(1);
+
+  useEffect(() => {
+    setLogsPage(1);
+  }, [selectedCityId, selectedAreaId]);
 
   const activeCities = cities.filter((c) => c.status === 'Active' || !c.status);
   const currentCity = activeCities.find(
@@ -134,7 +142,7 @@ export const AuditLogsScreen: React.FC = () => {
           <Text style={styles.emptyText}>No audit logs found for the selected scope</Text>
         </View>
       ) : (
-        filteredLogs.map((log) => {
+        filteredLogs.slice((logsPage - 1) * LOGS_PAGE_SIZE, logsPage * LOGS_PAGE_SIZE).map((log) => {
           const context = resolveLogContext(log);
 
           return (
@@ -170,6 +178,15 @@ export const AuditLogsScreen: React.FC = () => {
             </View>
           );
         })
+      )}
+      {filteredLogs.length > 0 && (
+        <PaginationBar
+          page={logsPage}
+          totalItems={filteredLogs.length}
+          pageSize={LOGS_PAGE_SIZE}
+          label="audit logs"
+          onPageChange={setLogsPage}
+        />
       )}
 
       {/* ================= MODAL: SELECT CITY ================= */}

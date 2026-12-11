@@ -449,26 +449,181 @@ export class AdminRealtimeController {
   }
 
   /**
-   * Customers list endpoint
+   * Paginated Customers list endpoint (supports ALL 44k+ users with search & filters)
    */
   @Get(['api/admin/customers', 'api/admin/users'])
-  async getCustomers() {
+  async getCustomers(
+    @Query('page') pageParam?: string,
+    @Query('limit') limitParam?: string,
+    @Query('search') searchParam?: string,
+    @Query('status') statusParam?: string,
+    @Query('city') cityParam?: string,
+    @Query('area') areaParam?: string,
+    @Query('from') fromParam?: string,
+    @Query('to') toParam?: string,
+  ) {
     const db = this.db;
-    const rawDeliveryPartners = await db.collection('delivery_partners').find({}).toArray();
-    const partnerUserIds = rawDeliveryPartners.map((p) => p.userId?.toString()).filter(Boolean);
+    const page = Math.max(1, parseInt(pageParam || '1', 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(limitParam || '20', 10) || 20));
+    const skip = (page - 1) * limit;
 
-    const customers = await db.collection('users').find({
+    const rawDeliveryPartners = await db.collection('delivery_partners').find({}, { projection: { userId: 1 } }).toArray();
+    const partnerObjectIds = rawDeliveryPartners
+      .map((p) => {
+        const id = p.userId?.toString();
+        if (!id) return null;
+        try { return new Types.ObjectId(id); } catch { return null; }
+      })
+      .filter(Boolean);
+
+    const baseFilter: any = {
       role: { $nin: ['DELIVERY_PARTNER', 'delivery_partner', 'ADMIN', 'admin'] },
-      _id: {
-        $nin: partnerUserIds
-          .map((id) => {
-            try { return new Types.ObjectId(id); } catch { return null; }
-          })
-          .filter(Boolean),
-      },
-    }).toArray();
+    };
+    if (partnerObjectIds.length > 0) {
+      baseFilter._id = { $nin: partnerObjectIds };
+    }
 
-    return { success: true, count: customers.length, data: customers };
+    const andClauses: any[] = [baseFilter];
+
+    const search = (searchParam || '').trim();
+    if (search) {
+      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'i');
+      andClauses.push({
+        $or: [
+          { fullName: regex },
+          { name: regex },
+          { phoneNumber: regex },
+          { phone: regex },
+          { email: regex },
+          { referralCode: regex },
+          { customerCode: regex },
+          { legacyCustomerId: regex },
+        ],
+      });
+    }
+
+    const status = (statusParam || '').trim();
+    if (status === 'Active') {
+      andClauses.push({
+        isBlocked: { $nin: [1, true] },
+        isActive: { $ne: false },
+        status: { $nin: ['Blocked', 'BLOCKED', 'SUSPENDED', 'INACTIVE'] },
+      });
+    } else if (status === 'Blocked') {
+      andClauses.push({
+        $or: [
+          { isBlocked: { $in: [1, true] } },
+          { isActive: false },
+          { status: { $in: ['Blocked', 'BLOCKED', 'SUSPENDED'] } },
+        ],
+      });
+    } else if (status === 'Pending KYC') {
+      andClauses.push({
+        customerKycStatus: { $nin: [2, 3, '2', '3'] },
+        verificationStatus: { $nin: ['VERIFIED', 'REJECTED'] },
+      });
+    }
+
+    const city = (cityParam || '').trim();
+    if (city && city !== 'ALL' && city !== 'All') {
+      const escapedCity = city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      andClauses.push({ city: new RegExp(`^${escapedCity}$`, 'i') });
+    }
+
+    const area = (areaParam || '').trim();
+    if (area && area !== 'ALL' && area !== 'All') {
+      const escapedArea = area.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      andClauses.push({
+        $or: [
+          { area: new RegExp(escapedArea, 'i') },
+          { address: new RegExp(escapedArea, 'i') },
+        ],
+      });
+    }
+
+    if (fromParam || toParam) {
+      const createdAtFilter: any = {};
+      if (fromParam) {
+        const dFrom = new Date(fromParam);
+        if (!isNaN(dFrom.getTime())) createdAtFilter.$gte = dFrom;
+      }
+      if (toParam) {
+        const dTo = new Date(toParam);
+        if (!isNaN(dTo.getTime())) createdAtFilter.$lte = dTo;
+      }
+      if (Object.keys(createdAtFilter).length > 0) {
+        andClauses.push({ createdAt: createdAtFilter });
+      }
+    }
+
+    const queryFilter = andClauses.length === 1 ? baseFilter : { $and: andClauses };
+
+    const [customers, total, allTotal] = await Promise.all([
+      db.collection('users')
+        .find(queryFilter, {
+          projection: {
+            passwordHash: 0,
+            legacyPasswordHash: 0,
+            password: 0,
+            refreshToken: 0,
+            fcmToken: 0,
+          },
+        })
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit)
+        .toArray(),
+      db.collection('users').countDocuments(queryFilter),
+      queryFilter === baseFilter
+        ? Promise.resolve(-1)
+        : db.collection('users').countDocuments(baseFilter),
+    ]);
+
+    const effectiveAllTotal = allTotal === -1 ? total : allTotal;
+
+    // Enrich only the 20 users on the current page with order stats
+    const pageUserIds = customers.map((c: any) => c._id);
+    const pageUserIdStrings = pageUserIds.map((id: any) => id.toString());
+    const pageOrders = pageUserIds.length > 0
+      ? await db.collection('orders').find(
+          { $or: [{ userId: { $in: pageUserIds } }, { userId: { $in: pageUserIdStrings } }] },
+          { projection: { userId: 1, totalAmount: 1, total: 1 } },
+        ).toArray()
+      : [];
+
+    const orderStats = new Map<string, { count: number; spend: number }>();
+    for (const o of pageOrders) {
+      const uid = o.userId?.toString();
+      if (!uid) continue;
+      const cur = orderStats.get(uid) || { count: 0, spend: 0 };
+      cur.count += 1;
+      cur.spend += Number(o.totalAmount ?? o.total ?? 0);
+      orderStats.set(uid, cur);
+    }
+
+    const enriched = customers.map((u: any) => {
+      const uid = u._id.toString();
+      const stats = orderStats.get(uid) || { count: 0, spend: 0 };
+      return {
+        ...u,
+        ordersCount: stats.count,
+        totalSpend: stats.spend,
+      };
+    });
+
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    return {
+      success: true,
+      count: enriched.length,
+      total,
+      allTotal: effectiveAllTotal,
+      page,
+      limit,
+      totalPages,
+      data: enriched,
+    };
   }
 
   /**
