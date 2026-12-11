@@ -249,8 +249,10 @@ export class AdminRealtimeController {
       const rawDeliveryPartners = await db.collection('delivery_partners').find({}).toArray();
       const partnerUserIds = rawDeliveryPartners.map((p) => p.userId?.toString()).filter(Boolean);
 
-      // Only genuine customers (exclude delivery partners and admins)
-      const users = await db.collection('users').find({
+      // Only genuine customers (exclude delivery partners and admins).
+      // Use a lean projection and cap at latest 500 records to prevent timeouts
+      // with 44k+ migrated legacy users in Atlas.
+      const userFilter = {
         role: { $nin: ['DELIVERY_PARTNER', 'delivery_partner', 'ADMIN', 'admin'] },
         _id: {
           $nin: partnerUserIds
@@ -259,7 +261,23 @@ export class AdminRealtimeController {
             })
             .filter(Boolean),
         },
-      }).toArray();
+      };
+      const [users, totalUsers] = await Promise.all([
+        db.collection('users')
+          .find(userFilter, {
+            projection: {
+              passwordHash: 0,
+              legacyPasswordHash: 0,
+              password: 0,
+              refreshToken: 0,
+              fcmToken: 0,
+            },
+          })
+          .sort({ createdAt: -1 })
+          .limit(500)
+          .toArray(),
+        db.collection('users').countDocuments(userFilter),
+      ]);
 
       const orders = await db.collection('orders').find({}).toArray();
 
@@ -389,12 +407,13 @@ export class AdminRealtimeController {
         }
       }
       const areaPricing = Array.from(uniqueAreaPricingMap.values());
-      const cities = await db.collection('cities').find({}).sort({ sortOrder: 1, name: 1 }).toArray();
+      const cities = await db.collection('cities').find({}).sort({ sortOrder: 1, name: 1 }).limit(500).toArray();
       const banners = await db.collection('banners').find({}).sort({ sortOrder: 1 }).toArray();
 
       return {
         success: true,
         users,
+        totalUsers,
         deliveryPartners,
         orders,
         products,
