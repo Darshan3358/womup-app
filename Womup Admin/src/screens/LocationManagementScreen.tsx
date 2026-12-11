@@ -39,8 +39,14 @@ import { COLORS, GRADIENTS, RADIUS, SPACING } from '../theme';
 import { useAdminState } from '../context/AdminStateContext';
 import { CityItem, Zone } from '../types/admin';
 import { ApiService } from '../services/api';
+import { PaginationBar } from '../components/common/PaginationBar';
+
+const LOC_PAGE_SIZE = 20;
 
 export const LocationManagementScreen: React.FC = () => {
+  const [cityPage, setCityPage] = useState(1);
+  const [areaPage, setAreaPage] = useState(1);
+  const [pincodePage, setPincodePage] = useState(1);
   const {
     cities,
     selectedCity,
@@ -1195,7 +1201,7 @@ export const LocationManagementScreen: React.FC = () => {
               </View>
             ) : (
               <View style={styles.cardsGrid}>
-                {filteredCities.map((city) => {
+                {filteredCities.slice((cityPage - 1) * LOC_PAGE_SIZE, cityPage * LOC_PAGE_SIZE).map((city) => {
                   const cityIdStr = city.id || city._id || '';
                   const cityAreas = zones.filter((z) => {
                     if (z.cityId && cityIdStr && String(z.cityId) === String(cityIdStr)) return true;
@@ -1307,6 +1313,15 @@ export const LocationManagementScreen: React.FC = () => {
                     </View>
                   );
                 })}
+                {filteredCities.length > 0 && (
+                  <PaginationBar
+                    page={cityPage}
+                    totalItems={filteredCities.length}
+                    pageSize={LOC_PAGE_SIZE}
+                    label="cities"
+                    onPageChange={setCityPage}
+                  />
+                )}
               </View>
             )}
           </View>
@@ -1332,7 +1347,7 @@ export const LocationManagementScreen: React.FC = () => {
               </View>
             ) : (
               <View style={styles.cardsGrid}>
-                {filteredAreas.map((area) => {
+                {filteredAreas.slice((areaPage - 1) * LOC_PAGE_SIZE, areaPage * LOC_PAGE_SIZE).map((area) => {
                   const zIdStr = area.id || area._id;
                   const matchingStores = darkStores.filter((s) => {
                     if (s.areaId && zIdStr && String(s.areaId) === String(zIdStr)) return true;
@@ -1546,6 +1561,15 @@ export const LocationManagementScreen: React.FC = () => {
                     </View>
                   );
                 })}
+                {filteredAreas.length > 0 && (
+                  <PaginationBar
+                    page={areaPage}
+                    totalItems={filteredAreas.length}
+                    pageSize={LOC_PAGE_SIZE}
+                    label="areas"
+                    onPageChange={setAreaPage}
+                  />
+                )}
               </View>
             )}
           </View>
@@ -1625,7 +1649,7 @@ export const LocationManagementScreen: React.FC = () => {
                     </View>
 
                     {/* Table Rows */}
-                    {filteredPincodes.map((item, index) => {
+                    {filteredPincodes.slice((pincodePage - 1) * LOC_PAGE_SIZE, pincodePage * LOC_PAGE_SIZE).map((item, index) => {
                       const isToggling =
                         togglingPincodeKey === `${item.pincode}_${item.areaId || item.id}` ||
                         (togglingAreaId && item.areaId && togglingAreaId === item.areaId);
@@ -1794,6 +1818,15 @@ export const LocationManagementScreen: React.FC = () => {
                     })}
                   </View>
                 </ScrollView>
+                {filteredPincodes.length > 0 && (
+                  <PaginationBar
+                    page={pincodePage}
+                    totalItems={filteredPincodes.length}
+                    pageSize={LOC_PAGE_SIZE}
+                    label="pincodes"
+                    onPageChange={setPincodePage}
+                  />
+                )}
               </View>
             )}
           </View>

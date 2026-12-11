@@ -109,6 +109,8 @@ interface AdminStateContextType {
 
   zones: Zone[];
   customers: Customer[];
+  totalUsers: number;
+  totalShoppingCoins: number;
   selectedCustomer: Customer | null;
   setSelectedCustomer: (customer: Customer | null) => void;
   riders: DeliveryPartnerItem[];
@@ -445,6 +447,8 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [selectedCity, setSelectedCity] = useState<CityItem | null>(null);
   const [zones, setZones] = useState<Zone[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [totalUsers, setTotalUsers] = useState<number>(0);
+  const [totalShoppingCoins, setTotalShoppingCoins] = useState<number>(0);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [riders, setRiders] = useState<DeliveryPartnerItem[]>([]);
   const [selectedRider, setSelectedRider] = useState<DeliveryPartnerItem | null>(null);
@@ -501,6 +505,8 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       const live = await ApiService.fetchLiveSnapshot();
       if (live) {
         setCustomers(live.customers || []);
+        setTotalUsers(typeof live.totalUsers === 'number' && live.totalUsers > 0 ? live.totalUsers : (live.customers?.length || 0));
+        setTotalShoppingCoins(typeof live.totalShoppingCoins === 'number' ? live.totalShoppingCoins : 0);
         if (live.customers && live.customers.length > 0) {
           setSelectedCustomer((prev) => prev || live.customers[0]);
         }
@@ -1920,6 +1926,8 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         setLocationSubTab,
         zones,
         customers,
+        totalUsers,
+        totalShoppingCoins,
         selectedCustomer,
         setSelectedCustomer,
         riders,

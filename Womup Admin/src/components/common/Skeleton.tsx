@@ -182,6 +182,11 @@ export const DashboardKpiSkeleton: React.FC = () => {
         <Skeleton width="70%" height={24} borderRadius={4} style={{ marginBottom: 6 }} />
         <Skeleton width="50%" height={10} borderRadius={4} />
       </View>
+      <View style={[styles.kpiCardSkeleton, { width: '100%' }]}>
+        <Skeleton width="35%" height={12} borderRadius={4} style={{ marginBottom: 8 }} />
+        <Skeleton width="60%" height={24} borderRadius={4} style={{ marginBottom: 6 }} />
+        <Skeleton width="30%" height={10} borderRadius={4} />
+      </View>
     </View>
   );
 };

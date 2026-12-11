@@ -262,7 +262,7 @@ export class AdminRealtimeController {
             .filter(Boolean),
         },
       };
-      const [users, totalUsers] = await Promise.all([
+      const [users, totalUsers, scAgg] = await Promise.all([
         db.collection('users')
           .find(userFilter, {
             projection: {
@@ -277,7 +277,11 @@ export class AdminRealtimeController {
           .limit(500)
           .toArray(),
         db.collection('users').countDocuments(userFilter),
+        db.collection('users').aggregate([
+          { $group: { _id: null, total: { $sum: { $ifNull: ['$shoppingCoins', 0] } } } },
+        ]).toArray(),
       ]);
+      const totalShoppingCoins = Math.round((Number(scAgg?.[0]?.total) || 0) * 100) / 100;
 
       const orders = await db.collection('orders').find({}).toArray();
 
@@ -414,6 +418,7 @@ export class AdminRealtimeController {
         success: true,
         users,
         totalUsers,
+        totalShoppingCoins,
         deliveryPartners,
         orders,
         products,

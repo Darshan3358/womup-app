@@ -52,6 +52,8 @@ let cachedLiveSnapshot: LiveDbData | null = null;
 
 export interface LiveDbData {
   customers: Customer[];
+  totalUsers?: number;
+  totalShoppingCoins?: number;
   riders: DeliveryPartnerItem[];
   orders: Order[];
   printOrders: PrintOrder[];
@@ -843,6 +845,8 @@ export const ApiService = {
 
         const snapshotResult: LiveDbData = {
           customers: dynamicCustomers,
+          totalUsers: typeof data.totalUsers === 'number' ? data.totalUsers : dynamicCustomers.length,
+          totalShoppingCoins: typeof data.totalShoppingCoins === 'number' ? data.totalShoppingCoins : 0,
           riders: dynamicRiders,
           orders: dynamicOrders,
           printOrders: dynamicPrintOrders,

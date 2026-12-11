@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { ShoppingBag, ShoppingCart, Users, Activity } from 'lucide-react-native';
+import { ShoppingBag, ShoppingCart, Users, Activity, Coins } from 'lucide-react-native';
 import { MetricCard } from './MetricCard';
 
 interface MetricGridProps {
@@ -8,10 +8,12 @@ interface MetricGridProps {
   activeOrdersCount: number;
   totalCustomers: number;
   liveFleetCount: number;
+  totalShoppingCoins?: number;
   onPressGmv?: () => void;
   onPressOrders?: () => void;
   onPressCustomers?: () => void;
   onPressFleet?: () => void;
+  onPressCoins?: () => void;
 }
 
 export const MetricGrid: React.FC<MetricGridProps> = ({
@@ -19,10 +21,12 @@ export const MetricGrid: React.FC<MetricGridProps> = ({
   activeOrdersCount,
   totalCustomers,
   liveFleetCount,
+  totalShoppingCoins = 0,
   onPressGmv,
   onPressOrders,
   onPressCustomers,
   onPressFleet,
+  onPressCoins,
 }) => {
   return (
     <View style={styles.grid}>
@@ -55,8 +59,14 @@ export const MetricGrid: React.FC<MetricGridProps> = ({
       <View style={styles.row}>
         <MetricCard
           label="Total Customers"
-          value={String(totalCustomers)}
-          trend="↑ 0.0%"
+          value={
+            totalCustomers >= 1_000_000
+              ? `${Math.floor(totalCustomers / 1_000_000)}M`
+              : totalCustomers >= 1_000
+              ? `${Math.floor(totalCustomers / 1_000)}k`
+              : String(totalCustomers)
+          }
+          trend="Live"
           isPositive={true}
           icon={Users}
           iconBgColor="#13C783"
@@ -73,6 +83,20 @@ export const MetricGrid: React.FC<MetricGridProps> = ({
           iconBgColor="#FF922E"
           sparklineColor="#FF922E"
           onPress={onPressFleet}
+        />
+      </View>
+
+      {/* Row 3: Total Shopping Coins (Sum of all users) */}
+      <View style={styles.row}>
+        <MetricCard
+          label="Total SC Coins (All Users)"
+          value={totalShoppingCoins > 0 ? totalShoppingCoins.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '0'}
+          trend="Live Sum"
+          isPositive={totalShoppingCoins > 0}
+          icon={Coins}
+          iconBgColor="#F59E0B"
+          sparklineColor="#F59E0B"
+          onPress={onPressCoins}
         />
       </View>
     </View>

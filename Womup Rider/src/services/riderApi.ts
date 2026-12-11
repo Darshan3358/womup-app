@@ -51,10 +51,10 @@ export class RiderApiService {
 
   private static getApiBaseUrl(): string {
     const envUrl = process.env.EXPO_PUBLIC_API_URL;
-    if (envUrl && envUrl.trim().length > 0) {
+    if (envUrl && envUrl.trim().length > 0 && !envUrl.includes('localhost:5050')) {
       return envUrl.trim().replace(/\/+$/, '');
     }
-    return isLocalWeb ? 'http://localhost:5050/api/v1' : DEFAULT_API_URL;
+    return DEFAULT_API_URL;
   }
 
   private static async getAuthHeader(): Promise<Record<string, string>> {

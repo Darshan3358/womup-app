@@ -38,6 +38,9 @@ import { COLORS, GRADIENTS, RADIUS, SPACING } from '../theme';
 import { ApiService } from '../services/api';
 import { VendorAdminItem, VendorCategoryItem } from '../types/admin';
 import { VendorKycReviewModal } from './modals/VendorKycReviewModal';
+import { PaginationBar } from '../components/common/PaginationBar';
+
+const VENDORS_PAGE_SIZE = 20;
 
 export const VendorsManagementScreen: React.FC = () => {
   const [vendors, setVendors] = useState<VendorAdminItem[]>([]);
@@ -49,6 +52,11 @@ export const VendorsManagementScreen: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCity, setSelectedCity] = useState('All Cities');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
+  const [vendorPage, setVendorPage] = useState(1);
+
+  useEffect(() => {
+    setVendorPage(1);
+  }, [searchQuery, selectedCity, selectedCategory]);
 
   // Add / Edit Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -477,7 +485,7 @@ export const VendorsManagementScreen: React.FC = () => {
           </View>
         ) : (
           <View style={styles.listContent}>
-            {displayedVendors.map((vendor) => (
+            {displayedVendors.slice((vendorPage - 1) * VENDORS_PAGE_SIZE, vendorPage * VENDORS_PAGE_SIZE).map((vendor) => (
               <View key={vendor.id || vendor._id} style={styles.vendorCard}>
                 <View style={styles.cardHeader}>
                   <View style={styles.cardHeaderLeft}>
@@ -650,6 +658,15 @@ export const VendorsManagementScreen: React.FC = () => {
                 </View>
               </View>
             ))}
+            {displayedVendors.length > 0 && (
+              <PaginationBar
+                page={vendorPage}
+                totalItems={displayedVendors.length}
+                pageSize={VENDORS_PAGE_SIZE}
+                label="vendors"
+                onPageChange={setVendorPage}
+              />
+            )}
           </View>
         )}
       </ScrollView>

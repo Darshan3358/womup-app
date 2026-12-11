@@ -41,6 +41,8 @@ export const DashboardScreen: React.FC = () => {
     setSubView,
     orders,
     customers,
+    totalUsers,
+    totalShoppingCoins,
     staff,
     syncStatus,
     isLoading,
@@ -52,12 +54,18 @@ export const DashboardScreen: React.FC = () => {
   const [selectedAreaId, setSelectedAreaId] = useState<string>('ALL');
   const [dateFilter, setDateFilter] = useState<'Today' | 'All Time'>('All Time');
   const [vendorsList, setVendorsList] = useState<any[]>([]);
+  const [liveDbCustomerCount, setLiveDbCustomerCount] = useState<number>(0);
 
   useEffect(() => {
     ApiService.getVendors().then((res) => {
       if (res.success && res.data) setVendorsList(res.data);
     }).catch(() => {});
+    ApiService.fetchPaginatedCustomers({ page: 1, limit: 1 }).then((res) => {
+      if (res.allTotal > 0) setLiveDbCustomerCount(res.allTotal);
+    }).catch(() => {});
   }, []);
+
+  const effectiveTotalCustomers = liveDbCustomerCount > 0 ? liveDbCustomerCount : (totalUsers > 0 ? totalUsers : customers.length);
 
   // Modals for filters
   const [showCityPicker, setShowCityPicker] = useState(false);
@@ -364,12 +372,14 @@ export const DashboardScreen: React.FC = () => {
         <MetricGrid
           totalGmv={totalGmv}
           activeOrdersCount={activeOrdersCount}
-          totalCustomers={filteredCustomers.length}
+          totalCustomers={selectedCityId === 'ALL' && selectedAreaId === 'ALL' ? effectiveTotalCustomers : filteredCustomers.length}
           liveFleetCount={liveFleetCount}
+          totalShoppingCoins={totalShoppingCoins}
           onPressGmv={() => setActiveTab('Orders')}
           onPressOrders={() => setActiveTab('Orders')}
           onPressCustomers={() => setActiveTab('Users')}
           onPressFleet={() => setActiveTab('Staff')}
+          onPressCoins={() => setActiveTab('Wallets')}
         />
       )}
 
@@ -416,7 +426,14 @@ export const DashboardScreen: React.FC = () => {
               </View>
               <Text style={styles.consoleTitle}>Customer Hub</Text>
             </View>
-            <Text style={styles.consoleCount}>{customers.length} Customers</Text>
+            <Text style={styles.consoleCount}>
+              {(() => {
+                const count = effectiveTotalCustomers;
+                if (count >= 1_000_000) return `${Math.floor(count / 1_000_000)}M Customers`;
+                if (count >= 1_000) return `${Math.floor(count / 1_000)}k Customers`;
+                return `${count} Customers`;
+              })()}
+            </Text>
             <Text style={styles.consoleSub}>KYC, Downline MLM & Profiles</Text>
             <View style={styles.consoleAction}>
               <Text style={[styles.consoleActionText, { color: '#7C3AED' }]}>Manage Users</Text>

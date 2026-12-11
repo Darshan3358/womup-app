@@ -56,6 +56,12 @@ import { PaginationBar } from '../components/common/PaginationBar';
 
 const PAGE_SIZE = 20;
 
+const formatCompactCount = (n: number): string => {
+  if (n >= 1_000_000) return `${Math.floor(n / 1_000_000)}M`;
+  if (n >= 1_000) return `${Math.floor(n / 1_000)}k`;
+  return String(n);
+};
+
 interface RiderEditForm {
   name: string;
   phone: string;
@@ -618,7 +624,7 @@ export const CustomersScreen: React.FC = () => {
             </Text>
             {(pagedAllTotal > 0 || customers.length > 0) && (
               <View style={[styles.tabBadge, activeTabMode === 'CUSTOMERS' && styles.tabBadgeActive]}>
-                <Text style={styles.tabBadgeText}>{(pagedAllTotal > 0 ? pagedAllTotal : customers.length).toLocaleString()}</Text>
+                <Text style={styles.tabBadgeText}>{formatCompactCount(pagedAllTotal > 0 ? pagedAllTotal : customers.length)}</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -636,7 +642,7 @@ export const CustomersScreen: React.FC = () => {
             </Text>
             {(riders?.length || 0) > 0 && (
               <View style={[styles.tabBadge, activeTabMode === 'RIDERS' && styles.tabBadgeActive]}>
-                <Text style={styles.tabBadgeText}>{riders?.length || 0}</Text>
+                <Text style={styles.tabBadgeText}>{formatCompactCount(riders?.length || 0)}</Text>
               </View>
             )}
           </TouchableOpacity>
