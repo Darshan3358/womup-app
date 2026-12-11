@@ -1242,7 +1242,9 @@ export class AuthService {
       $or: [
         { email: rawId.toLowerCase() },
         { phone: rawId },
-        ...(phoneVariants.length > 0 ? [{ phone: { $in: phoneVariants } }] : []),
+        ...(phoneVariants.length > 0
+          ? [{ phone: { $in: phoneVariants } }, { phoneNumber: { $in: phoneVariants } }]
+          : []),
         { referralCode: upperId },
         { customerCode: upperId },
         { referralCode: altCode },

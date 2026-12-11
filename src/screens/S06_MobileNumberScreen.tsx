@@ -406,6 +406,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
                   placeholder="Enter your account password"
                   placeholderTextColor={COLORS.secondaryText}
                   secureTextEntry={!showPassword}
+                  maxLength={6}
                   value={password}
                   onChangeText={(text) => {
                     setPassword(text);
