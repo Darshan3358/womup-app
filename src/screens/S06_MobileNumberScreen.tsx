@@ -65,8 +65,8 @@ export const S06_MobileNumberScreen: React.FC = () => {
       setError('Please enter your Phone, Email, or Sponsor ID');
       return;
     }
-    if (!password || password.length < 6) {
-      setError('Please enter your password (minimum 6 characters)');
+    if (!password || !password.trim()) {
+      setError('Please enter your password');
       return;
     }
 

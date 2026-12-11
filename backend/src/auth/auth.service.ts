@@ -1261,15 +1261,35 @@ export class AuthService {
       throw new ConflictException('This account is registered as a Dark Store. Please use the Store App.');
     }
 
-    // 1. Password Verification
+    // 1. Password Verification (supports both bcrypt passwordHash OR legacy SQL MD5 legacyPasswordHash)
     if (dto.password && dto.password.trim()) {
-      if (!user.passwordHash) {
+      const rawPassword = dto.password.trim();
+      const legacyHash = (user as any).legacyPasswordHash;
+
+      if (!user.passwordHash && !legacyHash) {
         throw new UnauthorizedException('Password not set for this account. Please log in with OTP.');
-      } else {
-        const isMatch = await bcrypt.compare(dto.password.trim(), user.passwordHash);
-        if (!isMatch) {
-          throw new UnauthorizedException('Incorrect password. Please try again.');
+      }
+
+      let isMatch = false;
+      if (user.passwordHash) {
+        isMatch = await bcrypt.compare(rawPassword, user.passwordHash);
+      }
+
+      if (!isMatch && legacyHash) {
+        const md5Input = crypto.createHash('md5').update(rawPassword).digest('hex');
+        if (
+          md5Input.toLowerCase() === String(legacyHash).toLowerCase() ||
+          rawPassword === String(legacyHash)
+        ) {
+          isMatch = true;
+          // Auto-upgrade legacy user to bcrypt passwordHash
+          user.passwordHash = await bcrypt.hash(rawPassword, 10);
+          await user.save();
         }
+      }
+
+      if (!isMatch) {
+        throw new UnauthorizedException('Incorrect password. Please try again.');
       }
     } else if (dto.otp) {
       // 2. Strict OTP Verification via Hash
