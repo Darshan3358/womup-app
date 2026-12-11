@@ -785,6 +785,8 @@ export class UsersService {
           { sponsorId: { $in: currentLevelParentIds } },
           { parentId: { $in: currentLevelParentIds } },
         ],
+        isDeleted: { $ne: true },
+        isActive: { $ne: false },
         _id: { $nin: Array.from(seenIds).map((id) => new Types.ObjectId(id)) },
       }).exec();
 
