@@ -520,7 +520,124 @@ export class LocalShopsService implements OnModuleInit {
     if (city && city !== 'All') filter.city = city;
     if (category && category !== 'All') filter.categoryName = category;
 
-    return this.vendorModel.find(filter).sort({ createdAt: -1 }).lean();
+    const vendors = await this.vendorModel.find(filter).sort({ createdAt: -1 }).lean();
+    if (vendors.length === 0) return vendors;
+
+    const vendorIds = vendors.map((v: any) => v._id);
+    const vendorIdStrings = vendorIds.map((id: any) => id.toString());
+
+    const [txAgg, settleAgg] = await Promise.all([
+      this.transactionModel.aggregate([
+        {
+          $match: {
+            $or: [
+              { vendorId: { $in: vendorIds } },
+              { vendorId: { $in: vendorIdStrings } },
+            ],
+          },
+        },
+        {
+          $group: {
+            _id: { $toString: '$vendorId' },
+            totalOrdersValue: { $sum: { $ifNull: ['$billAmount', 0] } },
+            totalCoinsUsed: { $sum: { $ifNull: ['$coinsUsed', 0] } },
+            totalCashCollected: { $sum: { $ifNull: ['$cashPaid', 0] } },
+            totalPlatformCommission: { $sum: { $ifNull: ['$platformCommission', 0] } },
+            txCount: { $sum: 1 },
+          },
+        },
+      ]),
+      this.vendorModel.db.collection('vendor_settlements').aggregate([
+        {
+          $match: {
+            $or: [
+              { vendorId: { $in: vendorIds } },
+              { vendorId: { $in: vendorIdStrings } },
+            ],
+          },
+        },
+        {
+          $group: {
+            _id: { $toString: '$vendorId' },
+            totalSettledAmount: { $sum: { $ifNull: ['$amount', 0] } },
+          },
+        },
+      ]).toArray().catch(() => []),
+    ]);
+
+    const txMap = new Map<string, any>(txAgg.map((r: any) => [String(r._id), r]));
+    const settleMap = new Map<string, number>();
+    for (const r of settleAgg as any[]) {
+      settleMap.set(String(r._id), Number(r.totalSettledAmount || 0));
+    }
+
+    return vendors.map((v: any) => {
+      const idStr = v._id.toString();
+      const tx = txMap.get(idStr);
+      const totalOrdersValue = tx ? Number(tx.totalOrdersValue || 0) : Number(v.monthlyRevenue || 0);
+      const totalCoinsUsed = tx ? Number(tx.totalCoinsUsed || 0) : 0;
+      const totalCashCollected = tx ? Number(tx.totalCashCollected || 0) : 0;
+      const totalPlatformCommission = tx ? Number(tx.totalPlatformCommission || 0) : 0;
+      const totalSettledAmount = settleMap.get(idStr) ?? Number(v.totalSettledAmount || 0);
+      // Admin only owes the Shopping Coin portion redeemed by customers (vendor already collected cash)
+      const pendingSettlementAmount = Math.max(0, Math.round((totalCoinsUsed - totalSettledAmount) * 100) / 100);
+
+      return {
+        ...v,
+        totalOrdersValue,
+        totalCoinsUsed,
+        totalCashCollected,
+        totalPlatformCommission,
+        totalSettledAmount,
+        pendingSettlementAmount,
+        totalTransactions: tx ? Number(tx.txCount || 0) : Number(v.totalTransactions || 0),
+      };
+    });
+  }
+
+  async adminSettleVendor(
+    vendorId: string,
+    body: { amount: number; paymentMode?: string; referenceId?: string; notes?: string },
+  ) {
+    const amount = Number(body?.amount);
+    if (!amount || isNaN(amount) || amount <= 0) {
+      throw new BadRequestException('Settlement amount must be greater than 0');
+    }
+
+    const vendor = await this.vendorModel.findById(vendorId);
+    if (!vendor) {
+      throw new NotFoundException('Vendor not found');
+    }
+
+    const settlementDoc = {
+      vendorId: vendor._id,
+      vendorCode: vendor.vendorCode || '',
+      storeName: vendor.storeName || '',
+      amount: Math.round(amount * 100) / 100,
+      paymentMode: (body.paymentMode || 'UPI').toUpperCase(),
+      referenceId: body.referenceId || `SETTLE-${Date.now().toString().slice(-6)}`,
+      notes: body.notes || `Settlement payout for ${vendor.storeName}`,
+      status: 'PAID',
+      settledBy: 'ADMIN',
+      settledAt: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+
+    const insertRes = await this.vendorModel.db.collection('vendor_settlements').insertOne(settlementDoc);
+    const updatedVendor = await this.vendorModel.findByIdAndUpdate(
+      vendor._id,
+      {
+        $inc: { totalSettledAmount: settlementDoc.amount },
+        $set: { lastSettledAt: new Date() },
+      },
+      { new: true },
+    ).lean();
+
+    return {
+      settlement: { _id: insertRes.insertedId, ...settlementDoc },
+      totalSettledAmount: Number((updatedVendor as any)?.totalSettledAmount || settlementDoc.amount),
+    };
   }
 
   async adminGetVendorById(id: string) {

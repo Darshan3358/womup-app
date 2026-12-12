@@ -59,6 +59,45 @@ export const VendorCollectionsScreen: React.FC = () => {
   const [settlementState, setSettlementState] = useState<VendorSettlementModalState | null>(null);
   const [isSettling, setIsSettling] = useState(false);
 
+  // Vendor Transaction History Modal State
+  const [historyVendor, setHistoryVendor] = useState<VendorAdminItem | null>(null);
+  const [historyTxs, setHistoryTxs] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyPage, setHistoryPage] = useState(1);
+
+  const handleOpenHistory = async (vendor: VendorAdminItem) => {
+    setHistoryVendor(vendor);
+    setHistorySearch('');
+    setHistoryPage(1);
+    setHistoryLoading(true);
+    try {
+      const code = (vendor as any).vendorCode || vendor.id || vendor._id || '';
+      const res = await fetch(`${NEST_API_BASE_URL}/vendor/transactions?vendorCode=${encodeURIComponent(code)}&filter=all`);
+      const json = await res.json();
+      setHistoryTxs(Array.isArray(json?.data) ? json.data : []);
+    } catch (e) {
+      console.warn('Failed to fetch vendor history:', e);
+      setHistoryTxs([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    setHistoryPage(1);
+  }, [historySearch]);
+
+  const filteredHistoryTxs = historyTxs.filter((tx) => {
+    const q = historySearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(tx.customerName || '').toLowerCase().includes(q) ||
+      String(tx.customerPhone || '').toLowerCase().includes(q) ||
+      String(tx.orderNumber || '').toLowerCase().includes(q)
+    );
+  });
+
   const fetchVendors = useCallback(async () => {
     try {
       setLoading(true);
@@ -84,7 +123,7 @@ export const VendorCollectionsScreen: React.FC = () => {
     0
   );
   const totalCommissionEarned = vendors.reduce((sum, v) => {
-    const rate = v.platformCommissionPercent || 2;
+    const rate = v.platformCommissionPercent ?? 0;
     const gmv = (v as any).totalOrdersValue || v.monthlyRevenue || 0;
     return sum + (gmv * rate) / 100;
   }, 0);
@@ -94,23 +133,34 @@ export const VendorCollectionsScreen: React.FC = () => {
   ).length;
 
   const handleOpenSettle = (v: VendorAdminItem) => {
-    const gmv = (v as any).totalOrdersValue || v.monthlyRevenue || 0;
-    const commRate = v.platformCommissionPercent || 2;
-    const commAmount = (gmv * commRate) / 100;
-    const net = Math.max(0, gmv - commAmount);
+    const totalCoinsUsed = Number((v as any).totalCoinsUsed || 0);
+    const totalSettled = Number((v as any).totalSettledAmount || 0);
+    const pendingSc = (v as any).pendingSettlementAmount !== undefined
+      ? Number((v as any).pendingSettlementAmount)
+      : Math.max(0, totalCoinsUsed - totalSettled);
     const shopName = (v as any).shopName || v.storeName || 'Merchant Store';
 
     setSettlementState({
       vendor: v,
-      amount: String(Math.round(net)),
+      amount: String(Math.round(pendingSc)),
       paymentMode: 'UPI',
       referenceId: `SETTLE-${Date.now().toString().slice(-6)}`,
-      notes: `Settlement payout for ${shopName}`,
+      notes: `SC Coin settlement payout for ${shopName}`,
     });
   };
 
   const handleConfirmSettlement = async () => {
     if (!settlementState) return;
+    const numericAmount = Number(settlementState.amount);
+    if (!numericAmount || isNaN(numericAmount) || numericAmount <= 0) {
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert('Please enter a valid settlement amount greater than ₹0.');
+      } else {
+        Alert.alert('Invalid Amount', 'Please enter a valid settlement amount greater than ₹0.');
+      }
+      return;
+    }
+
     try {
       setIsSettling(true);
       const vId = settlementState.vendor._id || settlementState.vendor.id;
@@ -119,27 +169,34 @@ export const VendorCollectionsScreen: React.FC = () => {
         settlementState.vendor.storeName ||
         'Merchant Store';
 
-      // Record settlement via API
-      await fetch(`${NEST_API_BASE_URL}/admin/vendors/${vId}/settle`, {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/vendors/${vId}/settle`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          amount: Number(settlementState.amount),
+          amount: numericAmount,
           paymentMode: settlementState.paymentMode,
           referenceId: settlementState.referenceId,
           notes: settlementState.notes,
         }),
       });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.message || `Server returned HTTP ${res.status}`);
+      }
 
       setSettlementState(null);
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        window.alert(`Settlement Recorded! ₹${settlementState.amount} paid to ${shopName}.`);
+        window.alert(`Settlement Recorded! ₹${numericAmount} paid to ${shopName}.`);
       } else {
-        Alert.alert('Settlement Recorded!', `₹${settlementState.amount} paid to ${shopName}.`);
+        Alert.alert('Settlement Recorded!', `₹${numericAmount} paid to ${shopName}.`);
       }
       fetchVendors();
     } catch (e: any) {
-      Alert.alert('Settlement Error', e.message || 'Operation failed');
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(`Settlement Error: ${e.message || 'Operation failed'}`);
+      } else {
+        Alert.alert('Settlement Error', e.message || 'Operation failed');
+      }
     } finally {
       setIsSettling(false);
     }
@@ -261,14 +318,23 @@ export const VendorCollectionsScreen: React.FC = () => {
           ) : (
             filteredVendors.slice((vendorPage - 1) * VENDORS_PAGE_SIZE, vendorPage * VENDORS_PAGE_SIZE).map((v) => {
               const gmv = (v as any).totalOrdersValue || v.monthlyRevenue || 0;
-              const commPercent = v.platformCommissionPercent || 2;
-              const commAmount = (gmv * commPercent) / 100;
-              const netPayable = Math.max(0, gmv - commAmount);
+              const cashCollected = Number((v as any).totalCashCollected || 0);
+              const scUsed = Number((v as any).totalCoinsUsed || 0);
+              const settledAmt = Number((v as any).totalSettledAmount || 0);
+              const payableSc = (v as any).pendingSettlementAmount !== undefined
+                ? Number((v as any).pendingSettlementAmount)
+                : Math.max(0, scUsed - settledAmt);
+              const commPercent = v.platformCommissionPercent ?? 0;
               const vId = v._id || v.id;
               const shopName = (v as any).shopName || v.storeName || 'Merchant Store';
 
               return (
-                <View key={vId} style={styles.vendorRow}>
+                <TouchableOpacity
+                  key={vId}
+                  style={styles.vendorRow}
+                  onPress={() => handleOpenHistory(v)}
+                  activeOpacity={0.85}
+                >
                   <View style={styles.vendorLeft}>
                     <View style={styles.shopIconBox}>
                       <Store size={18} color="#059669" />
@@ -292,35 +358,38 @@ export const VendorCollectionsScreen: React.FC = () => {
                   <View style={styles.vendorRight}>
                     <View style={styles.numbersGrid}>
                       <View style={styles.numCol}>
-                        <Text style={styles.numLabel}>GMV Collection</Text>
+                        <Text style={styles.numLabel}>GMV</Text>
                         <Text style={styles.numValue}>₹{gmv.toLocaleString()}</Text>
                       </View>
 
                       <View style={styles.numCol}>
-                        <Text style={styles.numLabel}>Platform ({commPercent}%)</Text>
-                        <Text style={[styles.numValue, { color: '#6D28D9' }]}>
-                          -₹{Math.round(commAmount).toLocaleString()}
+                        <Text style={styles.numLabel}>Cash Paid</Text>
+                        <Text style={[styles.numValue, { color: '#475569' }]}>
+                          ₹{Math.round(cashCollected).toLocaleString()}
                         </Text>
                       </View>
 
                       <View style={styles.numCol}>
-                        <Text style={styles.numLabel}>Net Payable</Text>
+                        <Text style={styles.numLabel}>SC Owed ({commPercent}%)</Text>
                         <Text style={[styles.numValue, { color: '#047857', fontWeight: '900' }]}>
-                          ₹{Math.round(netPayable).toLocaleString()}
+                          ₹{Math.round(payableSc).toLocaleString()}
                         </Text>
                       </View>
                     </View>
 
                     <TouchableOpacity
                       style={styles.settleBtn}
-                      onPress={() => handleOpenSettle(v)}
+                      onPress={(e) => {
+                        (e as any)?.stopPropagation?.();
+                        handleOpenSettle(v);
+                      }}
                       activeOpacity={0.8}
                     >
                       <CheckCircle2 size={13} color="#FFFFFF" />
                       <Text style={styles.settleBtnText}>Settle Now</Text>
                     </TouchableOpacity>
                   </View>
-                </View>
+                </TouchableOpacity>
               );
             })
           )}
@@ -335,6 +404,141 @@ export const VendorCollectionsScreen: React.FC = () => {
           )}
         </View>
       </ScrollView>
+
+      {/* Vendor Transaction History Modal (with 20/page pagination) */}
+      <Modal
+        visible={!!historyVendor}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setHistoryVendor(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: '88%' }]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <Clock size={18} color="#6D28D9" />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.modalTitle} numberOfLines={1}>
+                    {(historyVendor as any)?.shopName || historyVendor?.storeName || 'Vendor'} — History
+                  </Text>
+                  <Text style={{ fontSize: 11, color: '#64748B' }}>
+                    {(historyVendor as any)?.vendorCode || ''} • {filteredHistoryTxs.length} transactions
+                  </Text>
+                </View>
+              </View>
+              <TouchableOpacity onPress={() => setHistoryVendor(null)}>
+                <X size={20} color={COLORS.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ paddingHorizontal: 14, paddingTop: 10, paddingBottom: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, paddingHorizontal: 10, height: 38, gap: 6 }}>
+                <Search size={14} color="#64748B" />
+                <TextInput
+                  style={{ flex: 1, fontSize: 13, color: '#0F172A' }}
+                  placeholder="Search customer, phone or WM-TXN..."
+                  placeholderTextColor="#94A3B8"
+                  value={historySearch}
+                  onChangeText={setHistorySearch}
+                />
+                {historySearch.length > 0 && (
+                  <TouchableOpacity onPress={() => setHistorySearch('')}>
+                    <X size={14} color="#64748B" />
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            <ScrollView style={{ paddingHorizontal: 14, paddingBottom: 14 }} showsVerticalScrollIndicator={true}>
+              {historyLoading ? (
+                <View style={{ paddingVertical: 32, alignItems: 'center', gap: 8 }}>
+                  <ActivityIndicator size="small" color="#6D28D9" />
+                  <Text style={{ fontSize: 12, color: '#64748B' }}>Loading transactions...</Text>
+                </View>
+              ) : filteredHistoryTxs.length === 0 ? (
+                <View style={{ paddingVertical: 32, alignItems: 'center', gap: 6 }}>
+                  <Store size={32} color="#CBD5E1" />
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#475569' }}>No Transactions Found</Text>
+                  <Text style={{ fontSize: 12, color: '#94A3B8' }}>This vendor has no matching transactions yet.</Text>
+                </View>
+              ) : (
+                <>
+                  {filteredHistoryTxs
+                    .slice((historyPage - 1) * VENDORS_PAGE_SIZE, historyPage * VENDORS_PAGE_SIZE)
+                    .map((tx: any) => (
+                      <View
+                        key={tx.id || tx.orderNumber}
+                        style={{
+                          backgroundColor: '#FFFFFF',
+                          borderWidth: 1,
+                          borderColor: '#E2E8F0',
+                          borderRadius: 12,
+                          padding: 12,
+                          marginBottom: 8,
+                          gap: 8,
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>
+                              {tx.customerName}
+                            </Text>
+                            <Text style={{ fontSize: 11, color: '#64748B', marginTop: 1 }}>
+                              {tx.orderNumber} • {tx.date} {tx.time}
+                            </Text>
+                          </View>
+                          <View style={{ alignItems: 'flex-end' }}>
+                            <Text style={{ fontSize: 15, fontWeight: '900', color: '#0F172A' }}>
+                              ₹{Number(tx.billAmount || 0).toLocaleString()}
+                            </Text>
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#059669' }}>
+                              {tx.status || 'VERIFIED'} • {tx.paymentMethod || 'COINS'}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#F8FAFC', borderRadius: 8, padding: 8 }}>
+                          <View>
+                            <Text style={{ fontSize: 10, color: '#64748B' }}>Coins Used</Text>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#D97706' }}>
+                              {Number(tx.coinsUsed || 0)} SC
+                            </Text>
+                          </View>
+                          <View>
+                            <Text style={{ fontSize: 10, color: '#64748B' }}>Cash Collected</Text>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>
+                              ₹{Number(tx.cashPaid || 0).toLocaleString()}
+                            </Text>
+                          </View>
+                          <View>
+                            <Text style={{ fontSize: 10, color: '#64748B' }}>Platform Fee</Text>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#6D28D9' }}>
+                              ₹{Number(tx.platformCommission || 0).toLocaleString()}
+                            </Text>
+                          </View>
+                          <View>
+                            <Text style={{ fontSize: 10, color: '#64748B' }}>Vendor Payout</Text>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#047857' }}>
+                              ₹{Number(tx.vendorPayout || 0).toLocaleString()}
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+                    ))}
+
+                  <PaginationBar
+                    page={historyPage}
+                    totalItems={filteredHistoryTxs.length}
+                    pageSize={VENDORS_PAGE_SIZE}
+                    label="transactions"
+                    onPageChange={setHistoryPage}
+                  />
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       {/* Settlement Payout Modal */}
       <Modal

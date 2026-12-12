@@ -283,6 +283,16 @@ export class LocalShopsController {
   }
 
 
+  @Post('admin/vendors/:id/settle')
+  @ApiOperation({ summary: 'Record a settlement payout to a local vendor (SC Coins owed)' })
+  async adminSettleVendor(
+    @Param('id') id: string,
+    @Body() body: { amount: number; paymentMode?: string; referenceId?: string; notes?: string },
+  ) {
+    const result = await this.localShopsService.adminSettleVendor(id, body);
+    return { success: true, data: result, message: 'Settlement recorded successfully' };
+  }
+
   @Get('admin/vendors/:id/qr')
   @ApiOperation({ summary: 'Get vendor QR code data for counter display & printing' })
   async adminGetVendorQR(@Param('id') id: string) {

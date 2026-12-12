@@ -150,8 +150,8 @@ export class Vendor {
     shopLicenseUrl: string;
   };
 
-  // Commission (for WormUp)
-  @Prop({ default: 2 })
+  // Commission (for WormUp — optional; 0% unless Admin sets a fee)
+  @Prop({ default: 0 })
   platformCommissionPercent: number;
 
   // Vendor App Auth & Wallet Fields

@@ -87,7 +87,7 @@ export const VendorKycReviewModal: React.FC<VendorKycReviewModalProps> = ({
       if (res.success && res.data) {
         setVendor(res.data);
         setShoppingCoinPercent(String(res.data.shoppingCoinPercent || 18));
-        setPlatformCommissionPercent(String(res.data.platformCommissionPercent || 2));
+        setPlatformCommissionPercent(String(res.data.platformCommissionPercent ?? 0));
       }
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Failed loading vendor review');

@@ -471,7 +471,7 @@ export class AdminApprovalsService implements OnModuleInit {
           address: v.address || v.shopAddress || 'Local Market',
           city: v.city || 'Ahmedabad',
           shoppingCoinPercent: v.vendorCustomerPersantage || 18,
-          platformCommissionPercent: v.vendorPersantage || 2,
+          platformCommissionPercent: v.vendorPersantage ?? 0,
         },
       };
     });

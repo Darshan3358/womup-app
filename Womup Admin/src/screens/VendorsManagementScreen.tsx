@@ -216,7 +216,7 @@ export const VendorsManagementScreen: React.FC = () => {
         coordinates: [parseFloat(longitude) || 72.5714, parseFloat(latitude) || 23.0225],
       },
       shoppingCoinPercent: coinVal,
-      platformCommissionPercent: parseFloat(platformCommissionPercent) || 2,
+      platformCommissionPercent: Math.max(0, parseFloat(platformCommissionPercent) || 0),
       openingTime: openingTime.trim(),
       closingTime: closingTime.trim(),
       imageUrl: imageUrl.trim() || undefined,

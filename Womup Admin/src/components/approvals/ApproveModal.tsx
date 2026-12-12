@@ -35,7 +35,7 @@ export const ApproveModal: React.FC<ApproveModalProps> = ({
       setNotes('');
       if (item.type === 'LOCAL_VENDOR') {
         setShoppingCoinPercent(String(item.details?.shoppingCoinPercent || '18'));
-        setCommissionPercent(String(item.details?.platformCommissionPercent || '2'));
+        setCommissionPercent(String(item.details?.platformCommissionPercent ?? '0'));
       }
     }
   }, [visible, item]);
@@ -48,7 +48,7 @@ export const ApproveModal: React.FC<ApproveModalProps> = ({
       const extraData: any = {};
       if (item.type === 'LOCAL_VENDOR') {
         extraData.shoppingCoinPercent = Number(shoppingCoinPercent) || 18;
-        extraData.platformCommissionPercent = Number(commissionPercent) || 2;
+        extraData.platformCommissionPercent = Math.max(0, Number(commissionPercent) || 0);
       }
       await onConfirm(notes, extraData);
       onClose();

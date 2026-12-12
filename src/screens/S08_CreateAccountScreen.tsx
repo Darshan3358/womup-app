@@ -25,6 +25,7 @@ import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
 import { LocationService } from '../services/locationService';
 import * as Clipboard from 'expo-clipboard';
+import { getAndCacheInstallReferrer } from '../utils/installReferrer';
 
 interface CityItem {
   id: string;
@@ -77,6 +78,21 @@ export const S08_CreateAccountScreen: React.FC = () => {
 
   // Sponsor ID State (Optional with live validation)
   const [sponsorCode, setSponsorCode] = useState(user.sponsorCode || tempRegistration?.sponsorCode || '');
+
+  // Auto-fill Sponsor ID from Google Play Install Referrer on fresh install
+  useEffect(() => {
+    let active = true;
+    getAndCacheInstallReferrer()
+      .then((refCode) => {
+        if (active && refCode) {
+          setSponsorCode((prev) => (prev && prev.trim().length > 0 ? prev : refCode));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [sponsorChecking, setSponsorChecking] = useState(false);
   const [sponsorValid, setSponsorValid] = useState<boolean | null>(null);
   const [sponsorName, setSponsorName] = useState<string>('');
