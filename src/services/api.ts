@@ -79,7 +79,7 @@ class ApiClient {
     }
 
     const controller = new AbortController();
-    const timeoutMs = endpoint.includes('/orders') ? 45000 : 30000;
+    const timeoutMs = endpoint.includes('/orders') || endpoint.includes('/team') || endpoint.includes('/downline') ? 45000 : 30000;
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {

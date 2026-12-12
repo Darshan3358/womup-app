@@ -106,7 +106,7 @@ export class User {
   @Prop({ default: false })
   isCompanyAccount: boolean;
 
-  @Prop({ type: Types.ObjectId, ref: 'User' })
+  @Prop({ type: Types.ObjectId, ref: 'User', index: true })
   parentId?: Types.ObjectId;
 
   @Prop({ default: 1 })
@@ -130,7 +130,7 @@ export class User {
   @Prop({ unique: true, sparse: true, uppercase: true })
   referralCode?: string;
 
-  @Prop({ type: Types.ObjectId, ref: 'User' })
+  @Prop({ type: Types.ObjectId, ref: 'User', index: true })
   referredBy?: Types.ObjectId;
 
   @Prop({ default: false })
