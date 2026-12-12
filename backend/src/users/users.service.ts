@@ -39,6 +39,7 @@ export function sanitizePublicDocUrl(url?: string): string {
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
+  private readonly myTeamCache = new Map<string, { levels: Array<UserDocument[]>; expiresAt: number }>();
   constructor(
     @InjectModel(User.name) private userModel: Model<UserDocument>,
     @InjectModel(Product.name) private productModel: Model<ProductDocument>,
@@ -1067,11 +1068,27 @@ export class UsersService {
       rootUserId = u._id;
     }
 
-    const targetUser = await this.userModel.findById(rootUserId);
+    const targetUser = await this.userModel
+      .findById(rootUserId)
+      .select('_id name fullNameAsPerAadhaar referralCode customerCode sponsorCode')
+      .lean();
     if (!targetUser) throw new NotFoundException('User not found');
 
-    // Display ALL downline levels in My Team / My Network (income/commission logic stays 7 levels)
-    const downlineLevels = await this.get7LevelDownline(rootUserId, 50);
+    // 60s in-memory TTL cache so level switches, searches, sorts & pagination respond in ~20ms
+    const cacheKey = rootUserId.toString();
+    const cached = this.myTeamCache.get(cacheKey);
+    let downlineLevels: Array<UserDocument[]>;
+    if (cached && cached.expiresAt > Date.now()) {
+      downlineLevels = cached.levels;
+    } else {
+      // Display ALL downline levels in My Team / My Network (income/commission logic stays 7 levels)
+      downlineLevels = await this.get7LevelDownline(rootUserId, 50);
+      if (this.myTeamCache.size >= 50) {
+        const firstKey = this.myTeamCache.keys().next().value;
+        if (firstKey) this.myTeamCache.delete(firstKey);
+      }
+      this.myTeamCache.set(cacheKey, { levels: downlineLevels, expiresAt: Date.now() + 60_000 });
+    }
 
     // Trim trailing empty levels beyond level 7
     const nonEmptyCount = downlineLevels.reduce((maxIdx, lvl, idx) => (lvl.length > 0 ? idx + 1 : maxIdx), 0);

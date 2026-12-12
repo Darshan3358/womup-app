@@ -85,7 +85,7 @@ export const MyTeamScreen: React.FC = () => {
     async (isRefresh = false, nextPage = 1) => {
       if (isRefresh) {
         setRefreshing(true);
-      } else if (nextPage > 1) {
+      } else if (nextPage > 1 || members.length > 0) {
         setLoadingMore(true);
       } else {
         setLoading(true);
