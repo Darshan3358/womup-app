@@ -27,10 +27,13 @@ interface DrilldownEntry {
   userCode: string;
 }
 
+const TEAM_PAGE_SIZE = 10;
+
 export const MyTeamScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const topInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0);
   const { goBack, user } = useApp();
+  const flatListRef = useRef<FlatList<TeamMember>>(null);
 
   // State
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
@@ -95,22 +98,21 @@ export const MyTeamScreen: React.FC = () => {
           sortBy,
           targetUserId: currentTargetUserId,
           page: nextPage,
-          limit: 20,
+          limit: TEAM_PAGE_SIZE,
         });
 
         if (res.success && res.data) {
           if (res.data.targetUser?.sponsorCode) {
             setTargetUserSponsorCode(res.data.targetUser.sponsorCode);
           }
-          if (nextPage === 1) {
-            setMembers(res.data.users);
-          } else {
-            setMembers((prev) => [...prev, ...res.data!.users]);
-          }
+          setMembers(res.data.users);
           setTotalUsers(res.data.totalUsers);
           setLevelCounts(res.data.levelCounts || {});
           setPage(res.data.page);
-          setTotalPages(res.data.totalPages);
+          setTotalPages(Math.max(1, res.data.totalPages || Math.ceil((res.data.totalUsers || 0) / TEAM_PAGE_SIZE)));
+          if (!isRefresh && nextPage > 1) {
+            flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+          }
         } else {
           Alert.alert('Error', res.message || 'Could not load team data');
         }
@@ -130,11 +132,24 @@ export const MyTeamScreen: React.FC = () => {
     fetchTeam(false, 1);
   }, [fetchTeam]);
 
-  // Handle Load More
-  const handleLoadMore = () => {
-    if (!loadingMore && page < totalPages) {
-      fetchTeam(false, page + 1);
+  const handlePageChange = (targetPage: number) => {
+    const safePage = Math.min(Math.max(1, targetPage), Math.max(1, totalPages));
+    if (safePage === page || loading || loadingMore) return;
+    fetchTeam(false, safePage);
+  };
+
+  const getPageNumbers = (): (number | 'ellipsis')[] => {
+    if (totalPages <= 5) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
     }
+    const pages: (number | 'ellipsis')[] = [1];
+    const start = Math.max(2, page - 1);
+    const end = Math.min(totalPages - 1, page + 1);
+    if (start > 2) pages.push('ellipsis');
+    for (let i = start; i <= end; i++) pages.push(i);
+    if (end < totalPages - 1) pages.push('ellipsis');
+    pages.push(totalPages);
+    return pages;
   };
 
   // Show Member (Drill down)
@@ -179,16 +194,22 @@ export const MyTeamScreen: React.FC = () => {
   };
 
   // Levels for filter pills
-  const levelFilterOptions = [
-    { key: 'all', label: 'All', count: levelCounts.all ?? 0 },
-    { key: '1', label: 'Level 1', count: levelCounts.l1 ?? 0 },
-    { key: '2', label: 'Level 2', count: levelCounts.l2 ?? 0 },
-    { key: '3', label: 'Level 3', count: levelCounts.l3 ?? 0 },
-    { key: '4', label: 'Level 4', count: levelCounts.l4 ?? 0 },
-    { key: '5', label: 'Level 5', count: levelCounts.l5 ?? 0 },
-    { key: '6', label: 'Level 6', count: levelCounts.l6 ?? 0 },
-    { key: '7', label: 'Level 7', count: levelCounts.l7 ?? 0 },
-  ];
+  const levelFilterOptions = useMemo(() => {
+    const levelNums = Object.keys(levelCounts || {})
+      .filter((k) => /^l\d+$/i.test(k))
+      .map((k) => parseInt(k.slice(1), 10))
+      .filter((n) => !isNaN(n) && n >= 1);
+    const maxLevel = Math.max(7, ...(levelNums.length > 0 ? levelNums : [7]));
+    const opts = [{ key: 'all', label: 'All', count: levelCounts.all ?? 0 }];
+    for (let i = 1; i <= maxLevel; i++) {
+      opts.push({
+        key: String(i),
+        label: `Level ${i}`,
+        count: levelCounts[`l${i}`] ?? 0,
+      });
+    }
+    return opts;
+  }, [levelCounts]);
 
   // Render individual member card
   const renderMemberCard = ({ item }: { item: TeamMember }) => {
@@ -418,6 +439,7 @@ export const MyTeamScreen: React.FC = () => {
         </View>
       ) : (
         <FlatList
+          ref={flatListRef}
           data={members}
           keyExtractor={(item, index) => `${item.id}_${item.level}_${index}`}
           renderItem={renderMemberCard}
@@ -430,12 +452,67 @@ export const MyTeamScreen: React.FC = () => {
               colors={[COLORS.primary]}
             />
           }
-          onEndReached={handleLoadMore}
-          onEndReachedThreshold={0.3}
           ListFooterComponent={
-            loadingMore ? (
-              <View style={styles.footerLoader}>
-                <ActivityIndicator size="small" color={COLORS.primary} />
+            totalUsers > 0 ? (
+              <View style={styles.paginationCard}>
+                <View style={styles.paginationInfoRow}>
+                  <Text style={styles.paginationInfoText}>
+                    Showing{' '}
+                    <Text style={styles.paginationBold}>
+                      {((page - 1) * TEAM_PAGE_SIZE + 1).toLocaleString()}–
+                      {Math.min(page * TEAM_PAGE_SIZE, totalUsers).toLocaleString()}
+                    </Text>{' '}
+                    of <Text style={styles.paginationBold}>{totalUsers.toLocaleString()}</Text> users
+                  </Text>
+                  {loadingMore && (
+                    <ActivityIndicator size="small" color={COLORS.primary} style={{ marginLeft: 8 }} />
+                  )}
+                </View>
+                {totalPages > 1 && (
+                  <View style={styles.paginationControls}>
+                    <TouchableOpacity
+                      style={[styles.pageNavBtn, (page <= 1 || loadingMore) && styles.pageNavBtnDisabled]}
+                      onPress={() => handlePageChange(page - 1)}
+                      disabled={page <= 1 || loadingMore}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.pageNavText, (page <= 1 || loadingMore) && styles.pageNavTextDisabled]}>
+                        Prev
+                      </Text>
+                    </TouchableOpacity>
+
+                    <View style={styles.pageNumRow}>
+                      {getPageNumbers().map((num, idx) =>
+                        num === 'ellipsis' ? (
+                          <Text key={`e-${idx}`} style={styles.pageEllipsis}>…</Text>
+                        ) : (
+                          <TouchableOpacity
+                            key={num}
+                            style={[styles.pageChip, num === page && styles.pageChipActive]}
+                            onPress={() => handlePageChange(num)}
+                            disabled={loadingMore || num === page}
+                            activeOpacity={0.7}
+                          >
+                            <Text style={[styles.pageChipText, num === page && styles.pageChipTextActive]}>
+                              {num}
+                            </Text>
+                          </TouchableOpacity>
+                        )
+                      )}
+                    </View>
+
+                    <TouchableOpacity
+                      style={[styles.pageNavBtn, (page >= totalPages || loadingMore) && styles.pageNavBtnDisabled]}
+                      onPress={() => handlePageChange(page + 1)}
+                      disabled={page >= totalPages || loadingMore}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.pageNavText, (page >= totalPages || loadingMore) && styles.pageNavTextDisabled]}>
+                        Next
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
               </View>
             ) : null
           }
@@ -1504,5 +1581,88 @@ const styles = StyleSheet.create({
   },
   pointsZeroText: {
     color: COLORS.secondaryText,
+  },
+  paginationCard: {
+    marginTop: 12,
+    marginBottom: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 10,
+  },
+  paginationInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  paginationInfoText: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  paginationBold: {
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  paginationControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  pageNavBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FCE7F3',
+    backgroundColor: '#FDF2F8',
+  },
+  pageNavBtnDisabled: {
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+  },
+  pageNavText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  pageNavTextDisabled: {
+    color: '#94A3B8',
+  },
+  pageNumRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 4,
+    flex: 1,
+  },
+  pageChip: {
+    minWidth: 28,
+    height: 28,
+    paddingHorizontal: 6,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F1F5F9',
+  },
+  pageChipActive: {
+    backgroundColor: COLORS.primary,
+  },
+  pageChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  pageChipTextActive: {
+    color: '#FFFFFF',
+  },
+  pageEllipsis: {
+    fontSize: 12,
+    color: '#94A3B8',
+    paddingHorizontal: 2,
   },
 });

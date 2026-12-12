@@ -749,7 +749,7 @@ export class UsersService {
   }
 
   // ── Helper: Fetch 7 Levels Downline Tree ──
-  private async get7LevelDownline(rootUserId: Types.ObjectId): Promise<Array<UserDocument[]>> {
+  private async get7LevelDownline(rootUserId: Types.ObjectId, maxLevels = 7): Promise<Array<UserDocument[]>> {
     const levels: Array<UserDocument[]> = [];
 
     const rootUser = await this.userModel.findById(rootUserId);
@@ -773,10 +773,13 @@ export class UsersService {
 
     const seenIds = new Set<string>(currentLevelParentIds.map((id) => id.toString()));
 
-    for (let level = 1; level <= 7; level++) {
+    for (let level = 1; level <= maxLevels; level++) {
       if (currentLevelParentIds.length === 0) {
-        levels.push([]);
-        continue;
+        if (maxLevels <= 7) {
+          levels.push([]);
+          continue;
+        }
+        break;
       }
 
       // Lean projection + in-memory dedupe (avoids giant $nin arrays on 10k+ trees like WMP000101)
@@ -1067,36 +1070,38 @@ export class UsersService {
     const targetUser = await this.userModel.findById(rootUserId);
     if (!targetUser) throw new NotFoundException('User not found');
 
-    const downlineLevels = await this.get7LevelDownline(rootUserId);
+    // Display ALL downline levels in My Team / My Network (income/commission logic stays 7 levels)
+    const downlineLevels = await this.get7LevelDownline(rootUserId, 50);
 
-    // Calculate level counts for summary:
+    // Trim trailing empty levels beyond level 7
+    const nonEmptyCount = downlineLevels.reduce((maxIdx, lvl, idx) => (lvl.length > 0 ? idx + 1 : maxIdx), 0);
+    const totalLevelsToInclude = Math.max(7, nonEmptyCount);
+    const visibleLevels = downlineLevels.slice(0, totalLevelsToInclude);
+
+    // Calculate dynamic level counts for summary (l1, l2, ..., lN):
     const levelCounts: Record<string, number> = {
-      all: downlineLevels.reduce((sum, lvl) => sum + lvl.length, 0),
-      l1: downlineLevels[0]?.length || 0,
-      l2: downlineLevels[1]?.length || 0,
-      l3: downlineLevels[2]?.length || 0,
-      l4: downlineLevels[3]?.length || 0,
-      l5: downlineLevels[4]?.length || 0,
-      l6: downlineLevels[5]?.length || 0,
-      l7: downlineLevels[6]?.length || 0,
+      all: visibleLevels.reduce((sum, lvl) => sum + lvl.length, 0),
     };
+    visibleLevels.forEach((lvl, idx) => {
+      levelCounts[`l${idx + 1}`] = lvl.length;
+    });
 
     // Filter by selected level:
     let selectedMembers: Array<{ member: any; level: number }> = [];
     const levelFilter = options.level ? options.level.toLowerCase().trim() : 'all';
 
     if (levelFilter === 'all' || !levelFilter) {
-      downlineLevels.forEach((lvl, idx) => {
+      visibleLevels.forEach((lvl, idx) => {
         lvl.forEach((m) => selectedMembers.push({ member: m, level: idx + 1 }));
       });
     } else {
       const targetLvlNum = parseInt(levelFilter.replace('level', '').replace('l', '').trim(), 10);
-      if (!isNaN(targetLvlNum) && targetLvlNum >= 1 && targetLvlNum <= 7) {
-        (downlineLevels[targetLvlNum - 1] || []).forEach((m) => {
+      if (!isNaN(targetLvlNum) && targetLvlNum >= 1 && targetLvlNum <= visibleLevels.length) {
+        (visibleLevels[targetLvlNum - 1] || []).forEach((m) => {
           selectedMembers.push({ member: m, level: targetLvlNum });
         });
       } else {
-        downlineLevels.forEach((lvl, idx) => {
+        visibleLevels.forEach((lvl, idx) => {
           lvl.forEach((m) => selectedMembers.push({ member: m, level: idx + 1 }));
         });
       }
