@@ -1135,15 +1135,25 @@ export class UsersService {
       });
     }
 
-    // Sort:
+    // Sort: when viewing "all", group by level ascending first (L1 -> L2 -> L3...), then by selected sort
     const sortBy = options.sortBy || 'newest';
+    const isAllTab = levelFilter === 'all' || !levelFilter;
     if (sortBy === 'highest_shopping') {
-      selectedMembers.sort((a, b) => (b.member.monthlyPurchaseValue || 0) - (a.member.monthlyPurchaseValue || 0));
+      selectedMembers.sort((a, b) => {
+        if (isAllTab && a.level !== b.level) return a.level - b.level;
+        return (b.member.monthlyPurchaseValue || 0) - (a.member.monthlyPurchaseValue || 0);
+      });
     } else if (sortBy === 'oldest') {
-      selectedMembers.sort((a, b) => new Date(a.member.createdAt || 0).getTime() - new Date(b.member.createdAt || 0).getTime());
+      selectedMembers.sort((a, b) => {
+        if (isAllTab && a.level !== b.level) return a.level - b.level;
+        return new Date(a.member.createdAt || 0).getTime() - new Date(b.member.createdAt || 0).getTime();
+      });
     } else {
       // newest
-      selectedMembers.sort((a, b) => new Date(b.member.createdAt || 0).getTime() - new Date(a.member.createdAt || 0).getTime());
+      selectedMembers.sort((a, b) => {
+        if (isAllTab && a.level !== b.level) return a.level - b.level;
+        return new Date(b.member.createdAt || 0).getTime() - new Date(a.member.createdAt || 0).getTime();
+      });
     }
 
     const totalFiltered = selectedMembers.length;

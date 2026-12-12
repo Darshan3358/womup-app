@@ -34,6 +34,8 @@ export const MyTeamScreen: React.FC = () => {
   const topInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0);
   const { goBack, user } = useApp();
   const flatListRef = useRef<FlatList<TeamMember>>(null);
+  const requestIdRef = useRef(0);
+  const prevLevelRef = useRef<string>('all');
 
   // State
   const [selectedLevel, setSelectedLevel] = useState<string>('all');
@@ -80,20 +82,28 @@ export const MyTeamScreen: React.FC = () => {
     return drilldownStack.length > 0 ? drilldownStack[drilldownStack.length - 1].name : null;
   }, [drilldownStack]);
 
-  // Fetch Team Members
+  // Fetch Team Members (with stale-response guard so wrong-level members never leak across tabs)
   const fetchTeam = useCallback(
     async (isRefresh = false, nextPage = 1) => {
+      const reqId = ++requestIdRef.current;
+      const requestedLevel = selectedLevel;
+      const levelChanged = prevLevelRef.current !== requestedLevel;
+      prevLevelRef.current = requestedLevel;
+
       if (isRefresh) {
         setRefreshing(true);
-      } else if (nextPage > 1 || members.length > 0) {
+      } else if (levelChanged || members.length === 0) {
+        setMembers([]);
+        setLoading(true);
+      } else if (nextPage > 1) {
         setLoadingMore(true);
       } else {
-        setLoading(true);
+        setLoadingMore(true);
       }
 
       try {
         const res = await TeamService.getMyTeam({
-          level: selectedLevel,
+          level: requestedLevel,
           search: debouncedSearch,
           sortBy,
           targetUserId: currentTargetUserId,
@@ -101,11 +111,19 @@ export const MyTeamScreen: React.FC = () => {
           limit: TEAM_PAGE_SIZE,
         });
 
+        // Ignore stale out-of-order responses from previously selected tabs/pages
+        if (reqId !== requestIdRef.current) return;
+
         if (res.success && res.data) {
           if (res.data.targetUser?.sponsorCode) {
             setTargetUserSponsorCode(res.data.targetUser.sponsorCode);
           }
-          setMembers(res.data.users);
+          const incomingUsers = res.data.users || [];
+          const strictUsers =
+            requestedLevel !== 'all'
+              ? incomingUsers.filter((m) => Number(m.level) === Number(requestedLevel))
+              : incomingUsers;
+          setMembers(strictUsers);
           setTotalUsers(res.data.totalUsers);
           setLevelCounts(res.data.levelCounts || {});
           setPage(res.data.page);
@@ -117,11 +135,14 @@ export const MyTeamScreen: React.FC = () => {
           Alert.alert('Error', res.message || 'Could not load team data');
         }
       } catch (err: any) {
+        if (reqId !== requestIdRef.current) return;
         console.warn('Failed to fetch team members:', err);
       } finally {
-        setLoading(false);
-        setRefreshing(false);
-        setLoadingMore(false);
+        if (reqId === requestIdRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+          setLoadingMore(false);
+        }
       }
     },
     [selectedLevel, debouncedSearch, sortBy, currentTargetUserId]
