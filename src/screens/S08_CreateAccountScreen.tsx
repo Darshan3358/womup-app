@@ -488,11 +488,25 @@ export const S08_CreateAccountScreen: React.FC = () => {
         return;
       }
     } else {
-      Alert.alert(
-        'Email Verification Required',
-        'Please verify your email with Verification Code before creating your account.',
-        [{ text: 'Verify Email', onPress: () => setActiveScreen('C06_MobileNumber') }]
-      );
+      // Send Email OTP directly so sponsor-link signups can fill form first, then verify email
+      const cleanEmail = email.trim();
+      if (!cleanEmail) {
+        Alert.alert('Email Required', 'Please enter a valid email address to receive your verification OTP.');
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        const otpRes = await AuthService.sendOtp(cleanEmail, 'SIGNUP');
+        setIsSubmitting(false);
+        if (otpRes.success) {
+          setActiveScreen('C07_OtpVerification');
+        } else {
+          Alert.alert('OTP Failed', otpRes.message || 'Could not send verification OTP to this email. Please try again.');
+        }
+      } catch (e: any) {
+        setIsSubmitting(false);
+        Alert.alert('OTP Error', e?.message || 'Could not send verification OTP. Please check your internet connection.');
+      }
       return;
     }
   };

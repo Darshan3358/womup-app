@@ -779,7 +779,8 @@ export class UsersService {
         continue;
       }
 
-      const downlineMembers = await this.userModel.find({
+      // Lean projection + in-memory dedupe (avoids giant $nin arrays on 10k+ trees like WMP000101)
+      const rawMembers = await this.userModel.find({
         $or: [
           { referredBy: { $in: currentLevelParentIds } },
           { sponsorId: { $in: currentLevelParentIds } },
@@ -787,12 +788,23 @@ export class UsersService {
         ],
         isDeleted: { $ne: true },
         isActive: { $ne: false },
-        _id: { $nin: Array.from(seenIds).map((id) => new Types.ObjectId(id)) },
-      }).exec();
+      })
+        .select(
+          '_id name fullNameAsPerAadhaar phone email referralCode customerCode sponsorCode sponsorId referredBy parentId city registrationCity pincode createdAt verificationStatus customerKycStatus kycStatus monthlyPurchaseValue shoppingCoins walletBalance isActive isBlocked isDeleted',
+        )
+        .lean()
+        .exec();
+
+      const downlineMembers: any[] = [];
+      for (const m of rawMembers) {
+        const idStr = m._id?.toString?.();
+        if (!idStr || seenIds.has(idStr)) continue;
+        seenIds.add(idStr);
+        downlineMembers.push(m);
+      }
 
       levels.push(downlineMembers);
       currentLevelParentIds = downlineMembers.map((m) => m._id);
-      downlineMembers.forEach((m) => seenIds.add(m._id.toString()));
     }
 
     return levels;
