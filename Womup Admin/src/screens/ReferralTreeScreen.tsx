@@ -28,7 +28,7 @@ import {
 } from 'lucide-react-native';
 import { COLORS, RADIUS, SPACING } from '../theme';
 import { useAdminState } from '../context/AdminStateContext';
-import { NEST_API_BASE_URL } from '../services/api';
+import { ApiService, NEST_API_BASE_URL } from '../services/api';
 
 export const ReferralTreeScreen: React.FC = () => {
   const { customers } = useAdminState();
@@ -36,6 +36,7 @@ export const ReferralTreeScreen: React.FC = () => {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('');
   const [treeData, setTreeData] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string>('');
   const [expandedLevels, setExpandedLevels] = useState<Record<number, boolean>>({ 1: true });
 
   // Initial customer default: first customer or admin sponsor
@@ -76,14 +77,16 @@ export const ReferralTreeScreen: React.FC = () => {
     }
   }, [selectedCustomerId, fetchTree]);
 
-  const handleSearchUser = () => {
-    if (!searchQuery.trim()) return;
-    const q = searchQuery.trim().toLowerCase();
+  const handleSearchUser = async () => {
+    const raw = searchQuery.trim();
+    if (!raw) return;
+    setSearchError('');
+    const q = raw.toLowerCase();
     const matched = customers.find(
       (c) =>
-        c.phone.includes(q) ||
+        (c.phone && c.phone.includes(q)) ||
         (c.referralCode && c.referralCode.toLowerCase() === q) ||
-        c.name.toLowerCase().includes(q) ||
+        (c.name && c.name.toLowerCase().includes(q)) ||
         c.id.toLowerCase() === q ||
         ((c as any)._id && (c as any)._id.toLowerCase() === q)
     );
@@ -91,17 +94,24 @@ export const ReferralTreeScreen: React.FC = () => {
     if (matched) {
       const matchId = (matched as any)._id || matched.id;
       setSelectedCustomerId(matchId);
-    } else {
-      Alert.alert(
-        'Customer Not Found in Cache',
-        `Searching database for "${searchQuery}"...`,
-        [
-          {
-            text: 'OK',
-            onPress: () => fetchTree(searchQuery.trim()),
-          },
-        ]
-      );
+      return;
+    }
+
+    // Not in 500-user cache — query ALL 44k+ users in MongoDB Atlas directly
+    try {
+      setLoading(true);
+      const res = await ApiService.fetchPaginatedCustomers({ search: raw, page: 1, limit: 1 });
+      if (res.customers && res.customers.length > 0) {
+        const dbUser = res.customers[0];
+        const matchId = (dbUser as any)._id || dbUser.id;
+        setSelectedCustomerId(matchId);
+        return;
+      }
+      setSearchError(`No customer found matching "${raw}".`);
+    } catch (e: any) {
+      setSearchError(e?.message || `Failed searching for "${raw}".`);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -162,6 +172,11 @@ export const ReferralTreeScreen: React.FC = () => {
             <Text style={styles.lookupBtnText}>Inspect Tree</Text>
           </TouchableOpacity>
         </View>
+        {searchError ? (
+          <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600', marginTop: 6 }}>
+            {searchError}
+          </Text>
+        ) : null}
 
         {/* Quick Customer Selection Horizontal Chips */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickChips}>
