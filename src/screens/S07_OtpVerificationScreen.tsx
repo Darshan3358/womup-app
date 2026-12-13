@@ -19,6 +19,11 @@ import {
   sendFirebasePhoneOtp,
   verifyFirebasePhoneOtp,
 } from '../services/firebasePhoneAuth';
+import {
+  hasActiveNativeFirebaseSession,
+  sendNativeFirebaseOtp,
+  verifyNativeFirebaseOtp,
+} from '../services/nativeFirebaseAuth';
 
 export const S07_OtpVerificationScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -83,6 +88,16 @@ export const S07_OtpVerificationScreen: React.FC = () => {
     setError('');
     setResendSuccess(false);
     const target = isEmailAuth ? user.email : (user.phoneNumber || user.phone || '');
+    if (authVerificationId === 'NATIVE_FIREBASE_PHONE' || hasActiveNativeFirebaseSession()) {
+      const nativeRes = await sendNativeFirebaseOtp(target);
+      if (nativeRes.success) {
+        setAuthVerificationId('NATIVE_FIREBASE_PHONE');
+        setResendSuccess(true);
+      } else {
+        setError(nativeRes.message || 'Failed to resend Firebase OTP.');
+      }
+      return;
+    }
     if (authVerificationId === 'FIREBASE_PHONE' || hasActiveFirebaseOtpSession()) {
       const fbRes = await sendFirebasePhoneOtp(target);
       if (fbRes.success) {
@@ -111,6 +126,44 @@ export const S07_OtpVerificationScreen: React.FC = () => {
       if (!authVerificationId) {
         setLoading(false);
         setError('Verification session expired. Please go back and request Verification Code again.');
+        return;
+      }
+
+      if (authVerificationId === 'NATIVE_FIREBASE_PHONE' || hasActiveNativeFirebaseSession()) {
+        const nativeVerify = await verifyNativeFirebaseOtp(code);
+        setLoading(false);
+        if (nativeVerify.success) {
+          const verifiedPhone = nativeVerify.phoneNumber || user.phoneNumber || '';
+          const cleanTen = verifiedPhone.replace(/^\+91/, '').replace(/\D/g, '').slice(-10);
+          if (nativeVerify.idToken) {
+            const backendRes = await AuthService.verifyFirebaseToken(nativeVerify.idToken).catch(() => null);
+            if (backendRes?.success && backendRes.isNewUser === false && backendRes.token && backendRes.user) {
+              await login(backendRes.token, backendRes.refreshToken, backendRes.user);
+              const mergedUser = {
+                ...user,
+                ...backendRes.user,
+                fullName: backendRes.user.name || user.fullName,
+                phoneNumber: backendRes.user.phoneNumber || verifiedPhone,
+                phone: backendRes.user.phone || cleanTen,
+                isPhoneVerified: true,
+              } as any;
+              setUser(mergedUser);
+              StorageService.saveItem(StorageService.KEYS.USER, mergedUser);
+              StorageService.saveItem(StorageService.KEYS.ACTIVE_SCREEN, 'Blinkit_Home');
+              setActiveScreen('Blinkit_Home');
+              return;
+            }
+          }
+          setUser({
+            ...user,
+            phoneNumber: verifiedPhone,
+            phone: cleanTen,
+            isPhoneVerified: true,
+          } as any);
+          setActiveScreen('C08_CreateAccount');
+        } else {
+          setError(nativeVerify.message || 'Incorrect OTP code. Please try again.');
+        }
         return;
       }
 

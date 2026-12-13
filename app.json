@@ -21,6 +21,8 @@
     "plugins": [
       "expo-font",
       "expo-speech-recognition",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
       [
         "expo-location",
         {
@@ -59,6 +61,7 @@
     },
     "android": {
       "package": "com.womup.customerapp",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#05062A",
         "foregroundImage": "./assets/android-icon-foreground.png",

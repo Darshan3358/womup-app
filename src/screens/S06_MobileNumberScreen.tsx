@@ -23,6 +23,7 @@ import { useAuth } from '../context/AuthContext';
 import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
 import { isFirebasePhoneAuthSupported, sendFirebasePhoneOtp } from '../services/firebasePhoneAuth';
+import { isNativeFirebasePhoneAvailable, sendNativeFirebaseOtp } from '../services/nativeFirebaseAuth';
 import { FirebasePhoneOtpModal } from '../components/auth/FirebasePhoneOtpModal';
 
 export const S06_MobileNumberScreen: React.FC = () => {
@@ -160,7 +161,27 @@ export const S06_MobileNumberScreen: React.FC = () => {
         }
         return;
       }
-      // Native Android/iOS: open in-app Firebase Phone OTP modal (works via OTA, no rebuild needed)
+      // Native EAS build with @react-native-firebase/auth (zero WebView, zero reCAPTCHA!)
+      if (isNativeFirebasePhoneAvailable()) {
+        setLoading(true);
+        const nativeRes = await sendNativeFirebaseOtp(cleanDigits);
+        setLoading(false);
+        if (nativeRes.success) {
+          setAuthVerificationId('NATIVE_FIREBASE_PHONE');
+          setUser({
+            ...user,
+            phoneNumber: `+91${cleanDigits}`,
+            phone: cleanDigits,
+            email: '',
+          });
+          setActiveScreen('C07_OtpVerification');
+        } else {
+          setError(nativeRes.message || 'Failed to send SMS OTP via Firebase.');
+        }
+        return;
+      }
+
+      // Fallback for Expo Go / older builds without native module linked
       setShowNativeFirebaseOtp(true);
       return;
     } else {
