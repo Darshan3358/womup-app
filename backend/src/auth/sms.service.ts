@@ -7,33 +7,148 @@ import * as https from 'https';
 export class SmsService {
   private readonly logger = new Logger(SmsService.name);
   private readonly fast2smsKey?: string;
-  private readonly sinchProjectId?: string;
-  private readonly sinchAppId?: string;
-  private readonly sinchAccessKey?: string;
-  private readonly sinchKeySecret?: string;
-  private readonly sinchFromNumber?: string;
-  private readonly sinchRegion: string;
+  private readonly sinchVerificationKey?: string;
+  private readonly sinchVerificationSecret?: string;
   private readonly isProduction: boolean;
   private readonly testOtp?: string;
 
   constructor(private readonly configService: ConfigService) {
     this.fast2smsKey = this.configService.get<string>('FAST2SMS_API_KEY');
-    this.sinchProjectId = this.configService.get<string>('SINCH_PROJECT_ID');
-    this.sinchAppId = this.configService.get<string>('SINCH_APP_ID');
-    this.sinchAccessKey = this.configService.get<string>('SINCH_ACCESS_KEY');
-    this.sinchKeySecret = this.configService.get<string>('SINCH_KEY_SECRET');
-    this.sinchFromNumber = this.configService.get<string>('SINCH_FROM_NUMBER') || '+447457431768';
-    this.sinchRegion = (this.configService.get<string>('SINCH_REGION') || 'us').toLowerCase();
+    this.sinchVerificationKey = this.configService.get<string>('SINCH_VERIFICATION_KEY');
+    this.sinchVerificationSecret = this.configService.get<string>('SINCH_VERIFICATION_SECRET');
     this.isProduction = this.configService.get<string>('NODE_ENV') === 'production';
     this.testOtp = !this.isProduction ? this.configService.get<string>('TEST_OTP') : undefined;
 
-    if (this.sinchProjectId && this.sinchAppId && this.sinchAccessKey && this.sinchKeySecret) {
-      this.logger.log(`SmsService initialized with Sinch Conversation API (region: ${this.sinchRegion})`);
+    if (this.isSinchVerificationEnabled()) {
+      this.logger.log('SmsService initialized with Sinch Verification API (OTP)');
     } else if (this.fast2smsKey) {
       this.logger.log('SmsService initialized with Fast2SMS delivery gateway');
     } else {
-      this.logger.warn('No SMS API key configured (SINCH_* or FAST2SMS_API_KEY) — Running in DEV OTP logging mode');
+      this.logger.warn('No SMS API key configured (SINCH_VERIFICATION_* or FAST2SMS_API_KEY) — Running in DEV OTP logging mode');
     }
+  }
+
+  isSinchVerificationEnabled(): boolean {
+    return Boolean(this.sinchVerificationKey && this.sinchVerificationSecret);
+  }
+
+  /**
+   * Start Sinch Verification API SMS OTP (Sinch generates & dispatches the OTP)
+   */
+  async startSinchVerification(phoneNumber: string): Promise<{ ok: boolean; id?: string; error?: string }> {
+    const { fullNumber, tenDigit } = this.normalizePhoneNumber(phoneNumber);
+    if (tenDigit.length !== 10) {
+      return { ok: false, error: 'Invalid phone number' };
+    }
+    if (!this.isSinchVerificationEnabled()) {
+      return { ok: false, error: 'Sinch Verification credentials not configured' };
+    }
+
+    return new Promise((resolve) => {
+      const basicAuth = Buffer.from(`${this.sinchVerificationKey}:${this.sinchVerificationSecret}`).toString('base64');
+      const postBody = JSON.stringify({
+        identity: { type: 'number', endpoint: fullNumber },
+        method: 'sms',
+      });
+
+      const req = https.request(
+        {
+          hostname: 'verification.api.sinch.com',
+          port: 443,
+          path: '/verification/v1/verifications',
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${basicAuth}`,
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(postBody),
+          },
+        },
+        (res) => {
+          let buffer = '';
+          res.on('data', (chunk) => (buffer += chunk));
+          res.on('end', () => {
+            try {
+              const json = JSON.parse(buffer || '{}');
+              if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+                this.logger.log(`[SmsService] Sinch Verification OTP sent to ${fullNumber} (id: ${json.id})`);
+                resolve({ ok: true, id: json.id });
+              } else {
+                this.logger.error(`[SmsService] Sinch Verification start failed (${res.statusCode}): ${buffer}`);
+                resolve({ ok: false, error: json.message || buffer });
+              }
+            } catch {
+              this.logger.error(`[SmsService] Invalid Sinch Verification response: ${buffer}`);
+              resolve({ ok: false, error: buffer });
+            }
+          });
+        },
+      );
+
+      req.on('error', (err) => {
+        this.logger.error(`[SmsService] Sinch Verification network error: ${err.message}`);
+        resolve({ ok: false, error: err.message });
+      });
+
+      req.write(postBody);
+      req.end();
+    });
+  }
+
+  /**
+   * Verify user-entered OTP code via Sinch Verification API
+   */
+  async checkSinchVerification(
+    phoneNumber: string,
+    code: string,
+  ): Promise<{ verified: boolean; status?: string; error?: string }> {
+    const { fullNumber } = this.normalizePhoneNumber(phoneNumber);
+    if (!this.isSinchVerificationEnabled()) {
+      return { verified: false, error: 'Sinch Verification credentials not configured' };
+    }
+
+    return new Promise((resolve) => {
+      const basicAuth = Buffer.from(`${this.sinchVerificationKey}:${this.sinchVerificationSecret}`).toString('base64');
+      const postBody = JSON.stringify({
+        method: 'sms',
+        sms: { code: String(code || '').trim() },
+      });
+
+      const req = https.request(
+        {
+          hostname: 'verification.api.sinch.com',
+          port: 443,
+          path: `/verification/v1/verifications/number/${encodeURIComponent(fullNumber)}`,
+          method: 'PUT',
+          headers: {
+            Authorization: `Basic ${basicAuth}`,
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(postBody),
+          },
+        },
+        (res) => {
+          let buffer = '';
+          res.on('data', (chunk) => (buffer += chunk));
+          res.on('end', () => {
+            try {
+              const json = JSON.parse(buffer || '{}');
+              const isSuccess = json.status === 'SUCCESSFUL';
+              this.logger.log(`[SmsService] Sinch Verification check for ${fullNumber}: ${json.status || res.statusCode}`);
+              resolve({ verified: isSuccess, status: json.status, error: isSuccess ? undefined : json.reason || json.message });
+            } catch {
+              resolve({ verified: false, error: buffer });
+            }
+          });
+        },
+      );
+
+      req.on('error', (err) => {
+        this.logger.error(`[SmsService] Sinch Verification check error: ${err.message}`);
+        resolve({ verified: false, error: err.message });
+      });
+
+      req.write(postBody);
+      req.end();
+    });
   }
 
   /**
@@ -98,81 +213,13 @@ export class SmsService {
       return false;
     }
 
-    const hasSinch = Boolean(
-      this.sinchProjectId && this.sinchAppId && this.sinchAccessKey && this.sinchKeySecret,
-    );
-    const hasFast2Sms = Boolean(this.fast2smsKey);
-
     // Dev / Test mode or key missing
-    if ((!hasSinch && !hasFast2Sms) || !this.isProduction) {
+    if (!this.fast2smsKey || !this.isProduction) {
       this.logger.log(`\n========================================\n[DEV SMS SIMULATOR] 📱 Mobile OTP for ${fullNumber}: ${otp}\n========================================\n`);
       return true;
     }
 
     const message = `Your WOMART verification code is: ${otp}. Valid for 5 minutes. Do not share with anyone.`;
-
-    // Prefer Sinch Conversation API v1 when configured
-    if (hasSinch) {
-      return new Promise((resolve) => {
-        const basicAuth = Buffer.from(`${this.sinchAccessKey}:${this.sinchKeySecret}`).toString('base64');
-        const postBody = JSON.stringify({
-          app_id: this.sinchAppId,
-          recipient: {
-            identified_by: {
-              channel_identities: [
-                {
-                  channel: 'SMS',
-                  identity: fullNumber,
-                },
-              ],
-            },
-          },
-          message: {
-            text_message: {
-              text: message,
-            },
-          },
-          channel_properties: {
-            SMS_SENDER: this.sinchFromNumber || '+447457431768',
-          },
-        });
-
-        const req = https.request(
-          {
-            hostname: `${this.sinchRegion}.conversation.api.sinch.com`,
-            port: 443,
-            path: `/v1/projects/${this.sinchProjectId}/messages:send`,
-            method: 'POST',
-            headers: {
-              Authorization: `Basic ${basicAuth}`,
-              'Content-Type': 'application/json',
-              'Content-Length': Buffer.byteLength(postBody),
-            },
-          },
-          (res) => {
-            let buffer = '';
-            res.on('data', (chunk) => (buffer += chunk));
-            res.on('end', () => {
-              if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
-                this.logger.log(`[SmsService] Sinch Conversation SMS dispatched to ${fullNumber}`);
-                resolve(true);
-              } else {
-                this.logger.error(`[SmsService] Sinch API error (${res.statusCode}): ${buffer}`);
-                resolve(false);
-              }
-            });
-          },
-        );
-
-        req.on('error', (err) => {
-          this.logger.error(`[SmsService] Sinch network error: ${err.message}`);
-          resolve(false);
-        });
-
-        req.write(postBody);
-        req.end();
-      });
-    }
 
     // Real Fast2SMS Quick Route dispatch
     return new Promise((resolve) => {
