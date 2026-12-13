@@ -145,6 +145,16 @@ export class UpdateUserDto {
   @IsString()
   aadharBackImage?: string;
 
+  @ApiPropertyOptional({ description: 'PAN card number' })
+  @IsOptional()
+  @IsString()
+  panNumber?: string;
+
+  @ApiPropertyOptional({ description: 'PAN card image URL' })
+  @IsOptional()
+  @IsString()
+  panCardImage?: string;
+
   // Tokens & Version
   @ApiPropertyOptional({ description: 'Android FCM push token' })
   @IsOptional()

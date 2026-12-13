@@ -269,11 +269,22 @@ export class User {
   customer_image_aadhar_front?: string;
 
   @Prop({ default: '' })
-  @Prop({ default: '' })
   aadharBackImage?: string;
 
   @Prop({ default: '' })
   customer_image_aadhar_back?: string;
+
+  @Prop({ default: '' })
+  panNumber?: string;
+
+  @Prop({ default: '' })
+  customer_pan_no?: string;
+
+  @Prop({ default: '' })
+  panCardImage?: string;
+
+  @Prop({ default: '' })
+  customer_image_pan?: string;
 
   @Prop({ default: '' })
   passbookImage?: string;

@@ -127,6 +127,9 @@ export class CloudinaryController {
           } else if (type.includes('BACK') || type === 'AADHAAR_BACK') {
             user.aadharBackImage = url;
             user.customer_image_aadhar_back = url;
+          } else if (type.includes('PAN') || type === 'PAN_CARD') {
+            user.panCardImage = url;
+            user.customer_image_pan = url;
           } else if (type.includes('PROFILE') || type.includes('AVATAR')) {
             user.avatar = url;
           }

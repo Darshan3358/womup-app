@@ -39,11 +39,15 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
   const hasExistingData = Boolean(
     user.aadhaarNumber ||
     (user as any).aadharNumber ||
+    user.panNumber ||
+    (user as any).customer_pan_no ||
     user.bankName ||
     user.accountNumber ||
     (user as any).bankAccountNo ||
     user.customer_image_aadhar_front ||
-    user.customer_image_aadhar_back
+    user.customer_image_aadhar_back ||
+    user.customer_image_pan ||
+    user.panCardImage
   );
 
   const [isEditing, setIsEditing] = useState<boolean>(!hasExistingData);
@@ -62,6 +66,8 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
   const [aadhaarNumber, setAadhaarNumber] = useState('');
   const [frontImageUrl, setFrontImageUrl] = useState('');
   const [backImageUrl, setBackImageUrl] = useState('');
+  const [panNumber, setPanNumber] = useState('');
+  const [panCardImageUrl, setPanCardImageUrl] = useState('');
   const [bankName, setBankName] = useState('');
   const [branchName, setBranchName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
@@ -130,6 +136,8 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
       (user as any).aadhaarBackImage ||
       (user as any).backImage ||
       '';
+    const localPan = (user.panNumber || (user as any).customer_pan_no || '').toUpperCase();
+    const localPanImg = user.customer_image_pan || user.panCardImage || '';
 
     setFullName(user.fullNameAsPerAadhaar || user.fullName || '');
     setBirthDate((user as any).birthDate || (user as any).birthdate || user.birthday || '');
@@ -137,6 +145,8 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
     setAadhaarNumber(formattedAadhaar);
     setFrontImageUrl(localFront);
     setBackImageUrl(localBack);
+    setPanNumber(localPan);
+    setPanCardImageUrl(localPanImg);
     setBankName(user.bankName || '');
     setBranchName((user as any).branchName || '');
     setAccountNumber(user.accountNumber || (user as any).bankAccountNo || '');
@@ -163,6 +173,8 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
         const d = res.data;
         const serverFront = d.aadhaarFrontUrl || d.aadharFront || '';
         const serverBack = d.aadhaarBackUrl || d.aadharBack || '';
+        const serverPan = (d.rawPanNumber || '').toUpperCase();
+        const serverPanImg = d.panCardUrl || '';
         const norm = normalizeKycStatus(d.kycStatus ?? (d as any).customerKycStatus, d);
 
         if (d.fullNameAsPerAadhaar) setFullName(d.fullNameAsPerAadhaar);
@@ -176,6 +188,8 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
         }
         if (serverFront) setFrontImageUrl(serverFront);
         if (serverBack) setBackImageUrl(serverBack);
+        if (serverPan) setPanNumber(serverPan);
+        if (serverPanImg) setPanCardImageUrl(serverPanImg);
         if (d.bankDetails?.bankName || d.bankName) setBankName(d.bankDetails?.bankName || d.bankName || '');
         if (d.bankDetails?.branchName || (d as any).branchName) {
           setBranchName(d.bankDetails?.branchName || (d as any).branchName || '');
@@ -206,6 +220,10 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
             aadharBackImage: serverBack || prev.aadharBackImage,
             aadhaarFrontImage: serverFront || prev.aadhaarFrontImage,
             aadhaarBackImage: serverBack || prev.aadhaarBackImage,
+            panNumber: serverPan || prev.panNumber,
+            customer_pan_no: serverPan || prev.customer_pan_no,
+            panCardImage: serverPanImg || prev.panCardImage,
+            customer_image_pan: serverPanImg || prev.customer_image_pan,
           };
           StorageService.saveItem(StorageService.KEYS.USER, merged);
           return merged;
@@ -225,6 +243,11 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
     const rawAadhaar = aadhaarNumber.replace(/\D/g, '');
     if (!rawAadhaar || rawAadhaar.length !== 12) {
       setErrorMsg('Please enter a valid 12-digit Aadhaar number');
+      return;
+    }
+    const cleanPan = panNumber.trim().toUpperCase().replace(/\s+/g, '');
+    if (cleanPan && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanPan)) {
+      setErrorMsg('Please enter a valid 10-character PAN number (e.g. ABCDE1234F)');
       return;
     }
     if (!birthDate.trim()) {
@@ -266,6 +289,8 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
         gender: gender.trim(),
         frontImage: frontImageUrl,
         backImage: backImageUrl,
+        panNumber: cleanPan,
+        panCardImage: panCardImageUrl,
         bankName: bankName.trim(),
         branchName: branchName.trim(),
         accountNumber: accountNumber.trim(),
@@ -295,6 +320,10 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
           aadharBackImage: backImageUrl,
           aadhaarFrontImage: frontImageUrl,
           aadhaarBackImage: backImageUrl,
+          panNumber: cleanPan,
+          customer_pan_no: cleanPan,
+          panCardImage: panCardImageUrl,
+          customer_image_pan: panCardImageUrl,
           bankName: bankName.trim(),
           branchName: branchName.trim(),
           accountNumber: accountNumber.trim(),
@@ -601,6 +630,55 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                   }}
                   helperText="Upload back side showing permanent address"
                 />
+
+                {/* PAN Card Number Input */}
+                <View
+                  style={styles.inputGroup}
+                  onLayout={(e) => {
+                    fieldYRef.current.panNumber = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <Text style={styles.label}>PAN Card Number (Optional)</Text>
+                  <View style={styles.inputRow}>
+                    <Ionicons name="id-card-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.input}
+                      placeholder="ABCDE1234F"
+                      placeholderTextColor={COLORS.secondaryText}
+                      autoCapitalize="characters"
+                      maxLength={10}
+                      value={panNumber}
+                      onFocus={() => scrollToField('panNumber')}
+                      onChangeText={(t) => {
+                        setPanNumber(t.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 10));
+                      }}
+                    />
+                  </View>
+                </View>
+
+                {/* PAN Card Image Upload (Cloudinary) */}
+                <FileUploadField
+                  label="PAN Card Image"
+                  required={false}
+                  value={panCardImageUrl}
+                  folder="womup/customer/kyc/pan-card"
+                  entityType="customer"
+                  entityId={user.id || (user as any)._id}
+                  resourceType="PAN_CARD"
+                  onUploadComplete={(url) => {
+                    setPanCardImageUrl(url);
+                    setUser((prev: any) => {
+                      const next = {
+                        ...prev,
+                        customer_image_pan: url,
+                        panCardImage: url,
+                      };
+                      StorageService.saveItem(StorageService.KEYS.USER, next);
+                      return next;
+                    });
+                  }}
+                  helperText="Upload clear front image of PAN Card (stored securely on Cloudinary)"
+                />
               </>
             ) : (
               /* VIEW MODE: AADHAAR */
@@ -705,6 +783,49 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                     />
                     <Text style={[styles.viewDocBadgeText, !backImageUrl && { color: '#DC2626' }]}>
                       {backImageUrl ? 'Uploaded' : 'Missing'}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* PAN Card Number View */}
+                <View style={styles.viewFieldBox}>
+                  <Text style={styles.viewFieldLabel}>PAN CARD NUMBER</Text>
+                  <View style={styles.viewFieldValueRow}>
+                    <Ionicons name="id-card" size={16} color="#4F46E5" />
+                    <Text style={styles.viewFieldValue}>
+                      {panNumber || user.panNumber || (user as any).customer_pan_no || 'Not provided'}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* PAN Card Document Card */}
+                <View style={styles.viewDocCard}>
+                  {panCardImageUrl ? (
+                    <Image
+                      key={panCardImageUrl}
+                      source={{ uri: resolveImageUrl(panCardImageUrl) }}
+                      style={styles.viewDocThumb}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.viewDocEmptyThumb}>
+                      <Ionicons name="image-outline" size={22} color="#94A3B8" />
+                    </View>
+                  )}
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={styles.viewDocTitle}>PAN Card Image</Text>
+                    <Text style={styles.viewDocSubtitle}>
+                      {panCardImageUrl ? 'Uploaded & on file' : 'Not uploaded yet'}
+                    </Text>
+                  </View>
+                  <View style={[styles.viewDocBadge, !panCardImageUrl && { backgroundColor: '#FEE2E2' }]}>
+                    <Ionicons
+                      name={panCardImageUrl ? 'checkmark-circle' : 'close-circle'}
+                      size={13}
+                      color={panCardImageUrl ? '#059669' : '#DC2626'}
+                    />
+                    <Text style={[styles.viewDocBadgeText, !panCardImageUrl && { color: '#DC2626' }]}>
+                      {panCardImageUrl ? 'Uploaded' : 'Missing'}
                     </Text>
                   </View>
                 </View>

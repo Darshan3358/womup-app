@@ -5,6 +5,8 @@ export interface CustomerKycPayload {
   fullNameAsPerAadhaar?: string;
   aadharFront?: string;
   aadharBack?: string;
+  panNumber?: string;
+  panCardImage?: string;
   bankName: string;
   bankBranch?: string;
   branchName?: string;
@@ -38,6 +40,9 @@ export interface CustomerKycStatusResponse {
   aadharBack?: string;
   aadhaarFrontUrl?: string;
   aadhaarBackUrl?: string;
+  panNumber?: string;
+  rawPanNumber?: string;
+  panCardUrl?: string;
   bankProofUrl?: string;
   bankDetails?: {
     bankName?: string;

@@ -114,6 +114,129 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api/docs', app, document);
 
+  // Smart cross-platform referral link redirect (Android Play Store referrer + iOS clipboard auto-copy)
+  const httpInstance = app.getHttpAdapter().getInstance();
+  const renderReferralPage = (rawCode: string, res: any) => {
+    const safeCode = String(rawCode || '')
+      .replace(/[^A-Za-z0-9_-]/g, '')
+      .toUpperCase()
+      .slice(0, 24);
+    const androidBase = 'https://play.google.com/store/apps/details?id=com.womup.customerapp&hl=en_IN';
+    const androidUrl = safeCode
+      ? `${androidBase}&referrer=${encodeURIComponent(safeCode)}`
+      : androidBase;
+    const iosUrl = 'https://apps.apple.com/in/app/womart/id6840282161';
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Join WOMART${safeCode ? ` - ${safeCode}` : ''}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #12082b 0%, #2a0d45 60%, #4c1d6b 100%); color: #fff; padding: 20px; }
+    .card { width: 100%; max-width: 420px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); border-radius: 24px; padding: 28px 24px; text-align: center; backdrop-filter: blur(12px); box-shadow: 0 20px 60px rgba(0,0,0,0.45); }
+    .brand { font-size: 28px; font-weight: 800; letter-spacing: 0.5px; margin-bottom: 6px; }
+    .sub { font-size: 14px; color: #d8c8ee; margin-bottom: 22px; line-height: 1.5; }
+    .code-box { background: rgba(0,0,0,0.28); border: 1px dashed rgba(236,72,153,0.7); border-radius: 14px; padding: 14px; margin-bottom: 20px; }
+    .code-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #f9a8d4; margin-bottom: 4px; }
+    .code-val { font-size: 24px; font-weight: 800; letter-spacing: 2px; color: #fff; }
+    .btn { display: block; width: 100%; padding: 14px 18px; border-radius: 14px; font-size: 15px; font-weight: 700; text-decoration: none; border: none; cursor: pointer; margin-bottom: 12px; transition: transform 0.1s ease; }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(90deg, #ec4899, #8b5cf6); color: #fff; }
+    .btn-dark { background: #111827; color: #fff; border: 1px solid rgba(255,255,255,0.2); }
+    .btn-ghost { background: rgba(255,255,255,0.12); color: #fff; }
+    .note { font-size: 12px; color: #cbd5e1; margin-top: 8px; line-height: 1.45; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">WOMART</div>
+    <p class="sub">Fresh groceries, daily essentials &amp; local vendor rewards delivered fast.</p>
+    ${safeCode ? `
+    <div class="code-box">
+      <div class="code-label">Referral Code</div>
+      <div class="code-val" id="refCode">${safeCode}</div>
+    </div>
+    <button class="btn btn-ghost" id="copyBtn" onclick="copyCode()">Copy Referral Code</button>
+    ` : ''}
+    <button class="btn btn-primary" id="iosBtn" onclick="openIOS()">Continue to App Store (iPhone)</button>
+    <a class="btn btn-dark" id="androidBtn" href="${androidUrl}">Continue to Google Play (Android)</a>
+    <p class="note" id="statusText">${safeCode ? 'On iPhone, your referral code is automatically copied when you tap App Store.' : 'Choose your platform to download WOMART.'}</p>
+  </div>
+  <script>
+    var refCode = ${JSON.stringify(safeCode)};
+    var androidUrl = ${JSON.stringify(androidUrl)};
+    var iosUrl = ${JSON.stringify(iosUrl)};
+    var ua = navigator.userAgent || '';
+    var isAndroid = /Android/i.test(ua);
+    var isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+    function copyText(text) {
+      if (!text) return Promise.resolve(false);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(function() { return true; }).catch(function() {
+          return fallbackCopy(text);
+        });
+      }
+      return Promise.resolve(fallbackCopy(text));
+    }
+
+    function fallbackCopy(text) {
+      try {
+        var el = document.createElement('textarea');
+        el.value = text;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.focus();
+        el.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(el);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function copyCode() {
+      if (!refCode) return;
+      copyText(refCode).then(function(ok) {
+        var btn = document.getElementById('copyBtn');
+        if (btn && ok) btn.innerText = 'Copied: ' + refCode + ' ✓';
+      });
+    }
+
+    function openIOS() {
+      if (refCode) {
+        copyText(refCode).finally(function() {
+          window.location.href = iosUrl;
+        });
+      } else {
+        window.location.href = iosUrl;
+      }
+    }
+
+    if (isAndroid) {
+      document.getElementById('iosBtn').classList.add('hidden');
+      document.getElementById('statusText').innerText = 'Redirecting to Google Play Store...';
+      setTimeout(function() { window.location.href = androidUrl; }, 200);
+    } else if (isIOS) {
+      document.getElementById('androidBtn').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>`;
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).send(html);
+  };
+
+  httpInstance.get('/r/:code', (req: any, res: any) => renderReferralPage(req.params?.code || '', res));
+  httpInstance.get('/r', (req: any, res: any) => renderReferralPage(req.query?.code || req.query?.ref || '', res));
+
   const port = process.env.PORT || 5000;
   const server = await app.listen(port);
   if (server && 'keepAliveTimeout' in server) {

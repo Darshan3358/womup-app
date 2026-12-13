@@ -322,6 +322,8 @@ export const AuthService = {
       gender?: string;
       frontImage?: string;
       backImage?: string;
+      panNumber?: string;
+      panCardImage?: string;
       bankName?: string;
       branchName?: string;
       accountHolderName?: string;
@@ -358,6 +360,9 @@ export const AuthService = {
         customer_image_aadhar_back: aadhaarOrPayload.backImage,
         aadhaarFrontImage: aadhaarOrPayload.frontImage,
         aadhaarBackImage: aadhaarOrPayload.backImage,
+        panNumber: aadhaarOrPayload.panNumber,
+        panCardImage: aadhaarOrPayload.panCardImage,
+        customer_image_pan: aadhaarOrPayload.panCardImage,
         bankName: aadhaarOrPayload.bankName,
         branchName: aadhaarOrPayload.branchName,
         accountHolderName: aadhaarOrPayload.accountHolderName,

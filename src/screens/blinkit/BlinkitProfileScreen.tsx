@@ -447,27 +447,44 @@ export const BlinkitProfileScreen: React.FC = () => {
   };
 
   const handleShareApp = async () => {
-    const refCode = (user.referralCode || (user as any).sponsorCode || '').trim();
-    const downloadUrl =
-      Platform.OS === 'ios'
-        ? 'https://apps.apple.com/in/app/id6840282161'
-        : refCode
-          ? `https://play.google.com/store/apps/details?id=com.womup.customerapp&referrer=${encodeURIComponent(refCode)}`
-          : 'https://play.google.com/store/apps/details?id=com.womup.customerapp';
-    const shareMessage = `Hey! I get fresh groceries, snacks and prints delivered with WOMART! 🚀\nUse my referral code ${refCode || 'WOMUP50'}.\nDownload now: ${downloadUrl}`;
+    const refCode = (user.referralCode || (user as any).sponsorCode || '').trim().toUpperCase();
+    const smartUrl = refCode
+      ? `https://womup-app-uquz.onrender.com/r/${encodeURIComponent(refCode)}`
+      : 'https://womup-app-uquz.onrender.com/r';
+    const androidUrl = refCode
+      ? `https://play.google.com/store/apps/details?id=com.womup.customerapp&hl=en_IN&referrer=${encodeURIComponent(refCode)}`
+      : 'https://play.google.com/store/apps/details?id=com.womup.customerapp&hl=en_IN';
+    const iosUrl = 'https://apps.apple.com/in/app/womart/id6840282161';
+
+    const shareMessage = [
+      'Hi! 😊',
+      '',
+      `I’m inviting you to join the WOMART app${refCode ? ` using my referral code ${refCode}` : ''}.`,
+      'Sign up and start earning Shopping Coins right away!',
+      ...(refCode ? ['', `Referral Code : ${refCode}`] : []),
+      '',
+      'Download (Auto-detects referral):',
+      smartUrl,
+      '',
+      'Direct Store Links:',
+      `Android: ${androidUrl}`,
+      `iOS: ${iosUrl}`,
+      '',
+      'Give it a try and enjoy the rewards! 🎉',
+    ].join('\n');
     try {
       if (Platform.OS === 'web') {
         if (typeof navigator !== 'undefined' && navigator.clipboard) {
           await navigator.clipboard.writeText(shareMessage);
-          Alert.alert('Referral Copied! 📋', 'Referral code & download link copied to clipboard. Share with your friends!');
+          Alert.alert('Referral Copied! 📋', 'Referral code & download links copied to clipboard. Share with your friends!');
         } else {
-          Alert.alert('Referral Code', `Your referral code is: ${user.referralCode || 'WORMUP50'}\nShare with friends to earn coins!`);
+          Alert.alert('Referral Code', `Your referral code is: ${refCode || 'WORMUP50'}\nShare with friends to earn coins!`);
         }
       } else {
         await Share.share({ message: shareMessage });
       }
     } catch (e) {
-      Alert.alert('Share Womup', shareMessage);
+      Alert.alert('Share WOMART', shareMessage);
     }
   };
 

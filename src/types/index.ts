@@ -206,6 +206,10 @@ export interface UserProfile {
   aadhaarBackImage?: string;
   aadharFrontImage?: string;
   aadharBackImage?: string;
+  panNumber?: string;
+  customer_pan_no?: string;
+  panCardImage?: string;
+  customer_image_pan?: string;
   avatar?: string;
   passbookImage?: string;
   bankProofImage?: string;

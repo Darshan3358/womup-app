@@ -275,6 +275,11 @@ export class UsersService {
       customer_image_aadhar_back?: string;
       aadhaarFrontImage?: string;
       aadhaarBackImage?: string;
+      panNumber?: string;
+      panCardNumber?: string;
+      panCardImage?: string;
+      panImage?: string;
+      customer_image_pan?: string;
       bankName?: string;
       branchName?: string;
       accountHolderName?: string;
@@ -337,6 +342,22 @@ export class UsersService {
       const back = sanitizePublicDocUrl(dto.customer_image_aadhar_back || dto.aadhaarBackImage);
       user.customer_image_aadhar_back = back;
       user.aadharBackImage = back;
+    }
+
+    // Save PAN Card Details
+    const rawPan = (dto.panNumber || dto.panCardNumber || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (rawPan) {
+      if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(rawPan)) {
+        throw new BadRequestException('Please provide a valid 10-character PAN number (e.g. ABCDE1234F)');
+      }
+      user.panNumber = rawPan;
+      (user as any).customer_pan_no = rawPan;
+    }
+    const rawPanImg = dto.panCardImage || dto.panImage || dto.customer_image_pan;
+    if (rawPanImg) {
+      const panUrl = sanitizePublicDocUrl(rawPanImg);
+      user.panCardImage = panUrl;
+      user.customer_image_pan = panUrl;
     }
 
     // Save Bank Details
@@ -415,6 +436,10 @@ export class UsersService {
         aadhaarNumber: user.aadhaarNumber,
         customer_image_aadhar_front: user.customer_image_aadhar_front,
         customer_image_aadhar_back: user.customer_image_aadhar_back,
+        panNumber: user.panNumber || '',
+        customer_pan_no: (user as any).customer_pan_no || user.panNumber || '',
+        panCardImage: user.panCardImage || '',
+        customer_image_pan: user.customer_image_pan || user.panCardImage || '',
         bankName: user.bankName,
         accountNumber: user.accountNumber,
         ifscCode: user.ifscCode,
@@ -1688,6 +1713,11 @@ export class UsersService {
       ? `XXXX XXXX ${rawAadhaar.slice(-4)}` 
       : (rawAadhaar ? 'XXXX XXXX XXXX' : 'Not Provided');
 
+    const rawPan = (customer.panNumber || customer.customer_pan_no || '').trim().toUpperCase();
+    const maskedPan = rawPan.length >= 4
+      ? `${rawPan.slice(0, 2)}XXXXX${rawPan.slice(-3)}`
+      : (rawPan ? 'XXXXXXXXXX' : 'Not Provided');
+
     const rawBankAcc = customer.accountNumber || customer.bankAccountNo || customer.account_number || '';
     const maskedAccount = rawBankAcc.length >= 4
       ? `XXXX XXXX ${rawBankAcc.slice(-4)}`
@@ -1700,6 +1730,8 @@ export class UsersService {
       data: {
         ...customer,
         rawAadhaarNumber: rawAadhaar,
+        rawPanNumber: rawPan,
+        maskedPan,
         rawAccountNumber: rawBankAcc,
         maskedAadhaar,
         maskedAccount,
@@ -1707,6 +1739,7 @@ export class UsersService {
         documents: {
           frontImage: sanitizePublicDocUrl(customer.customer_image_aadhar_front || customer.aadharFrontImage || ''),
           backImage: sanitizePublicDocUrl(customer.customer_image_aadhar_back || customer.aadharBackImage || ''),
+          panImage: sanitizePublicDocUrl(customer.customer_image_pan || customer.panCardImage || ''),
         },
       },
     };
@@ -2189,6 +2222,38 @@ export class UsersService {
       user.customer_image_aadhar_back = cleanBack;
     }
 
+    const panNum = (
+      payload.panNumber ||
+      payload.panCardNumber ||
+      payload.customer_pan_no ||
+      user.panNumber ||
+      ''
+    )
+      .toString()
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, '');
+    if (panNum) {
+      if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(panNum)) {
+        throw new BadRequestException('Please provide a valid 10-character PAN number (e.g. ABCDE1234F)');
+      }
+      user.panNumber = panNum;
+      (user as any).customer_pan_no = panNum;
+    }
+
+    const panImg =
+      payload.panCardImage ||
+      payload.panImage ||
+      payload.panCardUrl ||
+      payload.customer_image_pan ||
+      user.panCardImage ||
+      user.customer_image_pan;
+    if (panImg) {
+      const cleanPan = sanitizePublicDocUrl(panImg);
+      user.panCardImage = cleanPan;
+      user.customer_image_pan = cleanPan;
+    }
+
     if (payload.fullNameAsPerAadhaar) {
       user.fullNameAsPerAadhaar = payload.fullNameAsPerAadhaar.trim();
     }
@@ -2286,6 +2351,11 @@ export class UsersService {
         rawAadhaarNumber: user.aadhaarNumber || '',
         aadhaarFrontUrl: sanitizePublicDocUrl(user.customer_image_aadhar_front || user.aadharFrontImage || ''),
         aadhaarBackUrl: sanitizePublicDocUrl(user.customer_image_aadhar_back || user.aadharBackImage || ''),
+        panNumber: user.panNumber
+          ? `${user.panNumber.slice(0, 2)}XXXXX${user.panNumber.slice(-3)}`
+          : '',
+        rawPanNumber: user.panNumber || (user as any).customer_pan_no || '',
+        panCardUrl: sanitizePublicDocUrl(user.customer_image_pan || user.panCardImage || ''),
         bankProofUrl: sanitizePublicDocUrl(bankProofUrl),
         bankDetails: {
           bankName: user.bankName || '',

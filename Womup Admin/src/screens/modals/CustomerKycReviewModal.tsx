@@ -45,6 +45,7 @@ const CUSTOMER_REJECTION_REASONS = [
   'Front image missing or invalid',
   'Back image missing or address unreadable',
   'Name mismatch with official database',
+  'PAN Card number mismatch or image unclear',
   'Suspicious or tampered document',
   'Other (specify in additional notes)',
 ];
@@ -70,10 +71,12 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
 
   // Reveal/Hide sensitive details with audit
   const [showAadhaar, setShowAadhaar] = useState(false);
+  const [showPan, setShowPan] = useState(false);
   const [showBankAccount, setShowBankAccount] = useState(false);
 
   useEffect(() => {
     setShowAadhaar(false);
+    setShowPan(false);
     setShowBankAccount(false);
     if (isOpen && customerId) {
       loadReviewData();
@@ -89,11 +92,30 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
   }, [showAadhaar]);
 
   useEffect(() => {
+    if (showPan) {
+      const timer = setTimeout(() => setShowPan(false), 60000);
+      return () => clearTimeout(timer);
+    }
+  }, [showPan]);
+
+  useEffect(() => {
     if (showBankAccount) {
       const timer = setTimeout(() => setShowBankAccount(false), 60000);
       return () => clearTimeout(timer);
     }
   }, [showBankAccount]);
+
+  const toggleRevealPan = () => {
+    const nextVal = !showPan;
+    setShowPan(nextVal);
+    if (nextVal && customerId) {
+      fetch(`https://womup-app-uquz.onrender.com/api/v1/admin/customers/${customerId}/reveal-sensitive`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ field: 'pan_card', purpose: 'Admin Review Modal' }),
+      }).catch(() => {});
+    }
+  };
 
   const toggleRevealAadhaar = () => {
     const nextVal = !showAadhaar;
@@ -264,6 +286,43 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
                         : (customer?.maskedAadhaar || (customer?.aadhaarNumber ? `XXXX XXXX ${customer.aadhaarNumber.slice(-4)}` : 'Not Provided'))}
                     </Text>
                   </View>
+
+                  <View style={[styles.infoItem, { width: '100%', marginTop: 4 }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <Text style={styles.infoLabel}>PAN CARD NUMBER</Text>
+                      <TouchableOpacity
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          paddingHorizontal: 8,
+                          paddingVertical: 3,
+                          backgroundColor: showPan ? '#FEE2E2' : '#F3E8FF',
+                          borderRadius: 6,
+                          borderWidth: 1,
+                          borderColor: showPan ? '#FCA5A5' : '#DDD6FE',
+                        }}
+                        onPress={toggleRevealPan}
+                        activeOpacity={0.7}
+                      >
+                        {showPan ? (
+                          <>
+                            <EyeOff size={11} color="#DC2626" style={{ marginRight: 3 }} />
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#DC2626' }}>Hide</Text>
+                          </>
+                        ) : (
+                          <>
+                            <Eye size={11} color="#6B21A8" style={{ marginRight: 3 }} />
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#6B21A8' }}>Reveal</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={[styles.infoValue, showPan && { letterSpacing: 1.1, fontWeight: '700', color: '#1E1B4B' }]}>
+                      {showPan
+                        ? (customer?.rawPanNumber || customer?.panNumber || customer?.customer_pan_no || 'Not Provided')
+                        : (customer?.maskedPan || (customer?.panNumber ? `${customer.panNumber.slice(0, 2)}XXXXX${customer.panNumber.slice(-3)}` : 'Not Provided'))}
+                    </Text>
+                  </View>
                 </View>
               </View>
 
@@ -311,7 +370,7 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
 
               {/* SECTION 4: KYC DOCUMENTS */}
               <View style={styles.section}>
-                <Text style={styles.sectionHeading}>📄 Section 4: Aadhaar Card Images</Text>
+                <Text style={styles.sectionHeading}>📄 Section 4: Aadhaar & PAN Card Images</Text>
                 <View style={styles.docsRow}>
                   <DocBox
                     title="Aadhaar Front Image"
@@ -330,6 +389,18 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
                       setZoomImage({
                         url: customer?.documents?.backImage || customer?.customer_image_aadhar_back || customer?.aadharBackImage,
                         title: 'Aadhaar Back Image',
+                      })
+                    }
+                  />
+                </View>
+                <View style={[styles.docsRow, { marginTop: 12 }]}>
+                  <DocBox
+                    title="PAN Card Image"
+                    url={customer?.documents?.panImage || customer?.customer_image_pan || customer?.panCardImage}
+                    onZoom={() =>
+                      setZoomImage({
+                        url: customer?.documents?.panImage || customer?.customer_image_pan || customer?.panCardImage,
+                        title: 'PAN Card Image',
                       })
                     }
                   />

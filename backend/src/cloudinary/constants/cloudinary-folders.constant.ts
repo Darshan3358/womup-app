@@ -17,6 +17,7 @@ export const CLOUDINARY_FOLDERS = {
   // ── Customer KYC Folders ──
   CUSTOMER_AADHAAR_FRONT: 'womup/customer/kyc/aadhaar-front',
   CUSTOMER_AADHAAR_BACK: 'womup/customer/kyc/aadhaar-back',
+  CUSTOMER_PAN: 'womup/customer/kyc/pan-card',
   CUSTOMER_PROFILE: 'womup/customer/kyc/profile',
 
   // ── Rider KYC Folders ──

@@ -1,7 +1,9 @@
 import { NativeModules, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard';
 
 const INSTALL_REFERRER_KEY = '@wormup_install_referrer';
+const IOS_CLIPBOARD_CHECKED_KEY = '@wormup_ios_clipboard_checked';
 
 /**
  * Extracts a clean sponsor/referral code from the raw Google Play Install Referrer string.
@@ -32,13 +34,54 @@ export function extractReferralCode(rawReferrer?: string | null): string | null 
 }
 
 /**
- * Reads the Google Play Install Referrer (Android native build only) and caches it in AsyncStorage.
- * Safely returns null on iOS, Web, or Expo Go where the native module is unavailable.
+ * Strict validator for clipboard-based referral detection on iOS so arbitrary copied text is ignored.
+ */
+function extractClipboardReferralCode(rawText?: string | null): string | null {
+  if (!rawText || typeof rawText !== 'string') return null;
+  const trimmed = rawText.trim();
+  if (!trimmed) return null;
+
+  // Support explicit key=value or smart-link URL copied into clipboard
+  const urlMatch = trimmed.match(/(?:\/r\/|[?&](?:referrer|code|sponsor|ref)=)([A-Za-z0-9_-]{4,24})/i);
+  if (urlMatch?.[1]) {
+    return urlMatch[1].trim().toUpperCase();
+  }
+
+  // Support plain Womart / Womup referral codes (e.g., WMP041861, WOM001, WORMUP001)
+  if (/^(?:WMP|WOM|WORMUP|WRM)[A-Za-z0-9]{3,14}$/i.test(trimmed)) {
+    return trimmed.toUpperCase();
+  }
+
+  return null;
+}
+
+/**
+ * Reads the referral code on fresh install:
+ * - Android: Google Play Install Referrer API (native build)
+ * - iOS: One-time clipboard check (pairs with smart /r/:code landing page)
+ * Caches result in AsyncStorage so it's only read once.
  */
 export async function getAndCacheInstallReferrer(): Promise<string | null> {
   try {
     const cached = await AsyncStorage.getItem(INSTALL_REFERRER_KEY);
     if (cached) return cached;
+
+    if (Platform.OS === 'ios') {
+      const checked = await AsyncStorage.getItem(IOS_CLIPBOARD_CHECKED_KEY);
+      if (checked === '1') return null;
+      await AsyncStorage.setItem(IOS_CLIPBOARD_CHECKED_KEY, '1');
+
+      const hasString = await Clipboard.hasStringAsync().catch(() => false);
+      if (!hasString) return null;
+
+      const clipText = await Clipboard.getStringAsync().catch(() => '');
+      const code = extractClipboardReferralCode(clipText);
+      if (code) {
+        await AsyncStorage.setItem(INSTALL_REFERRER_KEY, code);
+        return code;
+      }
+      return null;
+    }
 
     if (Platform.OS !== 'android') return null;
 
