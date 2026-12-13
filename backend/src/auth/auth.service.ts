@@ -1599,13 +1599,17 @@ export class AuthService {
   }
 
   async adminLogin(dto: AdminLoginDto) {
-    const company = await this.getOrCreateCompanyRoot();
-
     const identifier = (dto.identifier || '').trim().toLowerCase();
-    const validIdentifiers = ['womupproducts@gmail.com', 'admin@wormup.com', 'root@wormup.com', '+910000000000', 'wormup001', 'wormup', 'admin'];
+    const password = (dto.password || '').trim();
+
+    if (!identifier || !password) {
+      throw new UnauthorizedException('Admin ID and password are required');
+    }
+
+    const company = await this.getOrCreateCompanyRoot();
+    const validIdentifiers = ['womupproducts@gmail.com', 'admin@wormup.com', 'root@wormup.com', '+910000000000', 'wormup001', 'wormup', 'admin', 'wom001'];
 
     if (
-      identifier &&
       !validIdentifiers.includes(identifier) &&
       company.email?.toLowerCase() !== identifier &&
       company.phone !== identifier &&
@@ -1623,6 +1627,18 @@ export class AuthService {
 
       if (!adminUser) {
         throw new UnauthorizedException('Invalid Admin credentials or unauthorized access');
+      }
+
+      // Verify password for non-root ADMIN user too
+      const storedHash = (adminUser as any).passwordHash || (adminUser as any).password;
+      let isMatch = false;
+      if (storedHash && String(storedHash).startsWith('$2')) {
+        isMatch = await bcrypt.compare(password, storedHash);
+      } else {
+        isMatch = password === 'admin123' || password === 'wormup2026';
+      }
+      if (!isMatch) {
+        throw new UnauthorizedException('Invalid Admin password');
       }
 
       const tokens = await this.generateTokens(adminUser);
@@ -1643,8 +1659,8 @@ export class AuthService {
       };
     }
 
-    // Default company root admin credentials
-    if (dto.password && dto.password !== 'admin123' && dto.password !== 'wormup2026') {
+    // Strict password verification for company root admin credentials
+    if (password !== 'admin123' && password !== 'wormup2026') {
       throw new UnauthorizedException('Invalid Admin password');
     }
 

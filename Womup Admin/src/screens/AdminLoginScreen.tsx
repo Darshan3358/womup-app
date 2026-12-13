@@ -26,11 +26,17 @@ export const AdminLoginScreen: React.FC = () => {
 
   const handleLogin = async (idToUse?: string, passToUse?: string) => {
     setError(null);
+    const targetId = (idToUse ?? identifier).trim();
+    const targetPass = (passToUse ?? password).trim();
+
+    if (!targetId || !targetPass) {
+      setError('Please enter both Admin ID and password.');
+      return;
+    }
+
     setLoading(true);
     try {
-      const targetId = idToUse || identifier;
-      const targetPass = passToUse || password;
-      const res = await loginAdmin(targetId.trim(), targetPass.trim());
+      const res = await loginAdmin(targetId, targetPass);
       if (!res.success) {
         setError(res.error || 'Invalid Admin credentials');
       }
