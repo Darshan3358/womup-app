@@ -1,15 +1,20 @@
-import { Platform } from 'react-native';
+import { Platform, TurboModuleRegistry } from 'react-native';
 
 let activeConfirmation: any = null;
 let activePhone = '';
 
-function getNativeAuth(): any | null {
+function getAuthModule(): any | null {
   if (Platform.OS === 'web') return null;
   try {
-    // Dynamically require so Web bundles & Expo Go never crash at import time
+    // Ensure native RNFB TurboModule is linked before touching modular getters
+    if (!TurboModuleRegistry.get('NativeRNFBTurboAuth')) {
+      return null;
+    }
     const mod = require('@react-native-firebase/auth');
-    const authFn = mod?.default || mod;
-    return typeof authFn === 'function' ? authFn() : null;
+    if (mod && typeof mod.getAuth === 'function' && typeof mod.signInWithPhoneNumber === 'function') {
+      return mod;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -18,8 +23,10 @@ function getNativeAuth(): any | null {
 export function isNativeFirebasePhoneAvailable(): boolean {
   if (Platform.OS === 'web') return false;
   try {
-    const auth = getNativeAuth();
-    return Boolean(auth && typeof auth.signInWithPhoneNumber === 'function');
+    const mod = getAuthModule();
+    if (!mod) return false;
+    const auth = mod.getAuth();
+    return Boolean(auth);
   } catch {
     return false;
   }
@@ -43,8 +50,8 @@ export async function sendNativeFirebaseOtp(
   }
   const fullPhone = `+91${digits}`;
 
-  const auth = getNativeAuth();
-  if (!auth) {
+  const mod = getAuthModule();
+  if (!mod) {
     return {
       success: false,
       message: 'Native Firebase Auth module is not linked in this build.',
@@ -52,7 +59,8 @@ export async function sendNativeFirebaseOtp(
   }
 
   try {
-    const confirmation = await auth.signInWithPhoneNumber(fullPhone);
+    const auth = mod.getAuth();
+    const confirmation = await mod.signInWithPhoneNumber(auth, fullPhone);
     activeConfirmation = confirmation;
     activePhone = fullPhone;
     return {
@@ -78,8 +86,16 @@ export async function verifyNativeFirebaseOtp(
 
   try {
     const userCredential = await activeConfirmation.confirm(String(code || '').trim());
-    const idToken = await userCredential.user.getIdToken();
-    const phoneNumber = userCredential.user.phoneNumber || activePhone;
+    const user = userCredential?.user;
+    if (!user) {
+      throw new Error('Could not verify Firebase user session.');
+    }
+    const mod = getAuthModule();
+    const idToken =
+      mod && typeof mod.getIdToken === 'function'
+        ? await mod.getIdToken(user)
+        : await user.getIdToken();
+    const phoneNumber = user.phoneNumber || activePhone;
     clearNativeFirebaseSession();
     return { success: true, idToken, phoneNumber };
   } catch (err: any) {

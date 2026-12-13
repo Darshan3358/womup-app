@@ -53,6 +53,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showNativeFirebaseOtp, setShowNativeFirebaseOtp] = useState(false);
+  const [firebaseModalPhone, setFirebaseModalPhone] = useState('');
 
   // Sync identifier if user comes from Success Screen with newly generated Sponsor ID
   useEffect(() => {
@@ -105,7 +106,55 @@ export const S06_MobileNumberScreen: React.FC = () => {
     }
   };
 
-  // Handle Login via OTP fallback (Mobile or Email OTP)
+  // Shared Firebase Phone OTP dispatcher (Web SDK on web, native @react-native-firebase/auth on EAS builds, WebView modal in Expo Go)
+  const startFirebasePhoneFlow = async (cleanDigits: string) => {
+    if (cleanDigits.length !== 10 || !/^[6-9]\d{9}$/.test(cleanDigits)) {
+      setError('Please enter a valid 10-digit Indian mobile number');
+      return;
+    }
+    setError('');
+    if (isFirebasePhoneAuthSupported()) {
+      setLoading(true);
+      const fbRes = await sendFirebasePhoneOtp(cleanDigits);
+      setLoading(false);
+      if (fbRes.success) {
+        setAuthVerificationId('FIREBASE_PHONE');
+        setUser({
+          ...user,
+          phoneNumber: `+91${cleanDigits}`,
+          phone: cleanDigits,
+          email: '',
+        });
+        setActiveScreen('C07_OtpVerification');
+      } else {
+        setError(fbRes.message || 'Failed to send Firebase OTP. Please try again.');
+      }
+      return;
+    }
+    if (isNativeFirebasePhoneAvailable()) {
+      setLoading(true);
+      const nativeRes = await sendNativeFirebaseOtp(cleanDigits);
+      setLoading(false);
+      if (nativeRes.success) {
+        setAuthVerificationId('NATIVE_FIREBASE_PHONE');
+        setUser({
+          ...user,
+          phoneNumber: `+91${cleanDigits}`,
+          phone: cleanDigits,
+          email: '',
+        });
+        setActiveScreen('C07_OtpVerification');
+      } else {
+        setError(nativeRes.message || 'Failed to send SMS OTP via Firebase.');
+      }
+      return;
+    }
+    // Fallback for Expo Go / builds without native Firebase Auth module linked
+    setFirebaseModalPhone(cleanDigits);
+    setShowNativeFirebaseOtp(true);
+  };
+
+  // Handle Login via OTP fallback (Email OTP via backend, Mobile OTP via Firebase)
   const handleOtpLogin = async () => {
     const cleanId = identifier.trim();
     if (!cleanId) {
@@ -113,76 +162,30 @@ export const S06_MobileNumberScreen: React.FC = () => {
       return;
     }
     const isEmail = cleanId.includes('@');
-    const cleanDigits = cleanId.replace(/\D/g, '').slice(-10);
-    const target = isEmail ? cleanId.toLowerCase() : (cleanDigits.length === 10 ? cleanDigits : cleanId);
+    if (!isEmail) {
+      const cleanDigits = cleanId.replace(/\D/g, '').slice(-10);
+      await startFirebasePhoneFlow(cleanDigits);
+      return;
+    }
 
     setError('');
     setLoading(true);
-    const res = await AuthService.sendOtp(target, 'LOGIN');
+    const res = await AuthService.sendOtp(cleanId.toLowerCase(), 'LOGIN');
     setLoading(false);
     if (res.success && res.verificationId) {
       setAuthVerificationId(res.verificationId);
-      if (isEmail) {
-        setUser({ ...user, email: cleanId.toLowerCase(), phoneNumber: '', phone: '' });
-      } else {
-        const formattedPhone = cleanDigits.length === 10 ? `+91${cleanDigits}` : cleanId;
-        setUser({ ...user, phoneNumber: formattedPhone, phone: cleanDigits, email: '' });
-      }
+      setUser({ ...user, email: cleanId.toLowerCase(), phoneNumber: '', phone: '' });
       setActiveScreen('C07_OtpVerification');
     } else {
       setError(res.message || 'Failed to send Verification Code. Please check your credentials.');
     }
   };
 
-  // Handle New Registration OTP verification (Mobile or Email OTP)
+  // Handle New Registration OTP verification (Mobile via Firebase, Email via backend)
   const handleRegisterOtp = async () => {
     if (registerMethod === 'PHONE') {
       const cleanDigits = registerPhone.replace(/\D/g, '').slice(-10);
-      if (cleanDigits.length !== 10 || !/^[6-9]\d{9}$/.test(cleanDigits)) {
-        setError('Please enter a valid 10-digit Indian mobile number');
-        return;
-      }
-      setError('');
-      if (isFirebasePhoneAuthSupported()) {
-        setLoading(true);
-        const fbRes = await sendFirebasePhoneOtp(cleanDigits);
-        setLoading(false);
-        if (fbRes.success) {
-          setAuthVerificationId('FIREBASE_PHONE');
-          setUser({
-            ...user,
-            phoneNumber: `+91${cleanDigits}`,
-            phone: cleanDigits,
-            email: '',
-          });
-          setActiveScreen('C07_OtpVerification');
-        } else {
-          setError(fbRes.message || 'Failed to send Firebase OTP. Please try again.');
-        }
-        return;
-      }
-      // Native EAS build with @react-native-firebase/auth (zero WebView, zero reCAPTCHA!)
-      if (isNativeFirebasePhoneAvailable()) {
-        setLoading(true);
-        const nativeRes = await sendNativeFirebaseOtp(cleanDigits);
-        setLoading(false);
-        if (nativeRes.success) {
-          setAuthVerificationId('NATIVE_FIREBASE_PHONE');
-          setUser({
-            ...user,
-            phoneNumber: `+91${cleanDigits}`,
-            phone: cleanDigits,
-            email: '',
-          });
-          setActiveScreen('C07_OtpVerification');
-        } else {
-          setError(nativeRes.message || 'Failed to send SMS OTP via Firebase.');
-        }
-        return;
-      }
-
-      // Fallback for Expo Go / older builds without native module linked
-      setShowNativeFirebaseOtp(true);
+      await startFirebasePhoneFlow(cleanDigits);
       return;
     } else {
       // EMAIL OTP REGISTRATION
@@ -572,7 +575,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
 
       <FirebasePhoneOtpModal
         visible={showNativeFirebaseOtp}
-        phoneNumber={registerPhone}
+        phoneNumber={firebaseModalPhone || registerPhone}
         onClose={() => setShowNativeFirebaseOtp(false)}
         onVerified={async ({ phoneNumber: verifiedPhone, idToken }) => {
           setShowNativeFirebaseOtp(false);

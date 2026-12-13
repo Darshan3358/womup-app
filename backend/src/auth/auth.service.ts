@@ -231,19 +231,8 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 mins per SRS Section 11
     const dualEmail = rawEmail && rawEmail.includes('@') ? rawEmail : '';
 
-    // ── Sinch Verification API (generates & sends SMS OTP directly) ──
-    const useSinchVerify = this.smsService.isSinchVerificationEnabled();
-    const otp = useSinchVerify ? '' : this.smsService.generateOtp();
-    const otpHash = useSinchVerify ? 'SINCH_VERIFY' : this.smsService.hashOtp(otp);
-
-    let smsSent = false;
-    if (useSinchVerify) {
-      const sinchRes = await this.smsService.startSinchVerification(fullNumber);
-      smsSent = sinchRes.ok;
-      if (!sinchRes.ok) {
-        throw new BadRequestException(sinchRes.error || 'Could not send SMS OTP. Please check the mobile number.');
-      }
-    }
+    const otp = this.smsService.generateOtp();
+    const otpHash = this.smsService.hashOtp(otp);
 
     await this.otpModel.create({
       phoneNumber: fullNumber,
@@ -252,8 +241,8 @@ export class AuthService {
       phoneCountryCode: countryCode,
       verificationId,
       otpHash,
-      otp: useSinchVerify ? 'SINCH' : otp,
-      plainOtp: useSinchVerify ? 'SINCH' : otp,
+      otp,
+      plainOtp: otp,
       status: 'PENDING',
       purpose,
       expiresAt,
@@ -262,13 +251,10 @@ export class AuthService {
       lastSentAt: new Date(),
     });
 
-    if (!useSinchVerify) {
-      // Dispatch SMS via Fast2SMS / Dev simulator
-      smsSent = await this.smsService.sendOtpSms(fullNumber, otp);
-    }
+    const smsSent = await this.smsService.sendOtpSms(fullNumber, otp);
 
-    // If email is ALSO provided (dual Email + Mobile registration OTP), send email OTP copy when using local OTP
-    if (dualEmail && !useSinchVerify) {
+    // If email is ALSO provided (dual Email + Mobile registration OTP), send email OTP copy
+    if (dualEmail) {
       this.emailService
         .sendOtpEmail(dualEmail, otp)
         .then((sent) => {
@@ -283,14 +269,14 @@ export class AuthService {
 
     return {
       success: true,
-      message: dualEmail && !useSinchVerify
+      message: dualEmail
         ? `Verification Code sent to both ${fullNumber} and ${dualEmail}`
         : `Verification Code sent successfully to ${fullNumber}`,
       verificationId,
       status: 'PENDING',
       smsSent,
-      emailSent: Boolean(dualEmail && !useSinchVerify),
-      provider: useSinchVerify ? 'SINCH_VERIFICATION' : 'DEFAULT',
+      emailSent: Boolean(dualEmail),
+      provider: 'DEFAULT',
       expiresInSeconds: 300,
       resendCooldownSeconds: 30,
     };
@@ -344,17 +330,10 @@ export class AuthService {
       throw new BadRequestException('Maximum verification attempts exceeded (5/5). Please request a new Verification Code.');
     }
 
-    // Verify OTP securely: Sinch Verification API or constant-time hash comparison
-    let isApproved = false;
-    if (record.otpHash === 'SINCH_VERIFY') {
-      const checkTarget = record.phoneNumber || record.phone || dto.phoneNumber || dto.phone || '';
-      const sinchCheck = await this.smsService.checkSinchVerification(checkTarget, otp);
-      isApproved = sinchCheck.verified;
-    } else {
-      isApproved =
-        this.smsService.verifyOtpHash(otp, record.otpHash || '') ||
-        this.emailService.verifyOtpHash(otp, record.otpHash || '');
-    }
+    // Verify OTP via constant-time hash comparison
+    const isApproved =
+      this.smsService.verifyOtpHash(otp, record.otpHash || '') ||
+      this.emailService.verifyOtpHash(otp, record.otpHash || '');
 
     if (!isApproved) {
       record.attemptCount = currentAttempts + 1;
