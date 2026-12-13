@@ -17,7 +17,7 @@ project.ext {
   set('react-native', [
     versions: [
       firebase: [
-        bom: '34.19.0',
+        bom: '34.12.0',
       ],
     ],
   ])
@@ -32,8 +32,8 @@ allprojects {
   configurations.all {
     resolutionStrategy.eachDependency { details ->
       if (details.requested.group == 'com.google.firebase' && details.requested.name == 'firebase-bom') {
-        details.useVersion '34.19.0'
-        details.because 'Expo SDK 57 / RN 0.86 uses Kotlin 2.1.20; Firebase BoM 35.x requires Kotlin 2.4+'
+        details.useVersion '34.12.0'
+        details.because 'Expo SDK 57 / RN 0.86 uses Kotlin 2.1.20; Firebase BoM 34.13.0+ ships firebase-auth with Kotlin 2.3.0+ metadata'
       }
     }
   }
