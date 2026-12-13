@@ -230,9 +230,12 @@ export class AuthService {
     const otp = this.smsService.generateOtp();
     const otpHash = this.smsService.hashOtp(otp);
 
+    const dualEmail = rawEmail && rawEmail.includes('@') ? rawEmail : '';
+
     await this.otpModel.create({
       phoneNumber: fullNumber,
       phone: tenDigit,
+      ...(dualEmail ? { email: dualEmail } : {}),
       phoneCountryCode: countryCode,
       verificationId,
       otpHash,
@@ -246,14 +249,32 @@ export class AuthService {
       lastSentAt: new Date(),
     });
 
-    // Dispatch SMS via configured provider (Fast2SMS / Dev simulator)
-    await this.smsService.sendOtpSms(fullNumber, otp);
+    // Dispatch SMS via configured provider (Sinch / Fast2SMS / Dev simulator)
+    const smsSent = await this.smsService.sendOtpSms(fullNumber, otp);
+
+    // If email is ALSO provided (dual Email + Mobile registration OTP), send same OTP to email too
+    if (dualEmail) {
+      this.emailService
+        .sendOtpEmail(dualEmail, otp)
+        .then((sent) => {
+          if (sent) {
+            this.logger.log(`[Dual OTP] Email copy dispatched to ${dualEmail} (Session: ${verificationId})`);
+          }
+        })
+        .catch((err) => {
+          this.logger.error(`[Dual OTP] Email copy failed for ${dualEmail}: ${err.message}`);
+        });
+    }
 
     return {
       success: true,
-      message: `Verification Code sent successfully to ${fullNumber}`,
+      message: dualEmail
+        ? `Verification Code sent to both ${fullNumber} and ${dualEmail}`
+        : `Verification Code sent successfully to ${fullNumber}`,
       verificationId,
       status: 'PENDING',
+      smsSent,
+      emailSent: Boolean(dualEmail),
       expiresInSeconds: 300,
       resendCooldownSeconds: 30,
     };

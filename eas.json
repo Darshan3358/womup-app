@@ -22,6 +22,7 @@
       "channel": "preview",
       "distribution": "internal",
       "ios": {
+        
         "simulator": true
       }
     },
@@ -32,7 +33,8 @@
         "autoIncrement": true
       },
       "ios": {
-        "simulator": false
+        "simulator": false,
+        "autoIncrement": true
       }
     },
     "production-apk": {

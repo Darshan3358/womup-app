@@ -102,10 +102,10 @@ export const EditCustomerModal: React.FC = () => {
       setZoneName(selectedCustomer.zoneName || 'Bopal');
       setPincode(selectedCustomer.pincode || '380015');
 
-      setSponsorId(selectedCustomer.sponsorId || selectedCustomer.sponsorCode || 'WOM5871');
-      setSponsorName(selectedCustomer.sponsorName || 'Darshan T.');
-      setReferralCode(selectedCustomer.sponsorCode || 'WOM5871');
-      setUserCode(selectedCustomer.referralCode || selectedCustomer.userCode || 'WOM1213');
+      setSponsorId(selectedCustomer.sponsorCode || selectedCustomer.sponsorId || '');
+      setSponsorName(selectedCustomer.sponsorName || '');
+      setReferralCode(selectedCustomer.sponsorCode || '');
+      setUserCode(selectedCustomer.referralCode || selectedCustomer.userCode || '');
 
       setBankName(selectedCustomer.bankName || '');
       setBranchName(selectedCustomer.branchName || '');
@@ -189,16 +189,29 @@ export const EditCustomerModal: React.FC = () => {
         isBlocked: contactStatus === 'Blocked' ? 1 : 0,
         isSuspended,
         adminNotes: adminNotes.trim(),
+        sponsorCode: sponsorId.trim().toUpperCase(),
       };
 
       // 1. Update in backend via CustomerService
-      await CustomerService.updateCustomer(selectedCustomer.id, payload);
+      const res = await CustomerService.updateCustomer(selectedCustomer.id, payload);
+      const serverUser = res?.data || res?.user || res?.customer || {};
 
       // 2. Update in AdminStateContext so all screens reflect instantly
-      updateCustomer(selectedCustomer.id, payload);
+      const syncedPayload: Partial<Customer> & Record<string, any> = {
+        ...payload,
+        ...(serverUser.sponsorId ? { sponsorId: String(serverUser.sponsorId) } : {}),
+        ...(serverUser.sponsorCode ? { sponsorCode: serverUser.sponsorCode } : {}),
+        ...(serverUser.sponsorName ? { sponsorName: serverUser.sponsorName } : {}),
+      };
+      updateCustomer(selectedCustomer.id, syncedPayload);
 
       setActiveModal('none');
-      Alert.alert('Success', 'Customer profile updated successfully.');
+      Alert.alert(
+        'Success',
+        serverUser.sponsorCode
+          ? `Customer updated! Sponsor: ${serverUser.sponsorCode}${serverUser.sponsorName ? ` (${serverUser.sponsorName})` : ''}`
+          : 'Customer profile updated successfully.'
+      );
     } catch (err: any) {
       console.error('[EditCustomerModal] save error:', err);
       Alert.alert('Error', err.message || 'Failed to save customer changes.');
@@ -434,37 +447,45 @@ export const EditCustomerModal: React.FC = () => {
             </View>
           </View>
 
-          {/* ════════════ SECTION 4: Sponsor & Referral (Read-only) ════════════ */}
-          <View style={[styles.sectionCard, styles.readOnlySectionCard]}>
+          {/* ════════════ SECTION 4: Sponsor & Referral (Admin Editable) ════════════ */}
+          <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <Users size={15} color={COLORS.purple} style={{ marginRight: 6 }} />
-              <Text style={styles.sectionTitle}>Sponsor & Referral (Read-only)</Text>
+              <Text style={styles.sectionTitle}>Sponsor & Referral (Admin Editable)</Text>
             </View>
 
             <View style={styles.row2Col}>
               <View style={styles.col}>
-                <Text style={styles.label}>Sponsor ID</Text>
-                <View style={styles.readOnlyInput}>
-                  <Lock size={12} color={COLORS.textMuted} style={{ marginRight: 6, flexShrink: 0 }} />
-                  <Text style={styles.readOnlyText} numberOfLines={1} ellipsizeMode="middle">{sponsorId || 'WOM5871'}</Text>
-                </View>
+                <Text style={styles.label}>Sponsor ID (Editable)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={sponsorId}
+                  onChangeText={(t) => setSponsorId(t.replace(/\s+/g, '').toUpperCase())}
+                  autoCapitalize="characters"
+                  placeholder="e.g. WMP041861"
+                  placeholderTextColor={COLORS.textMuted}
+                />
               </View>
 
               <View style={styles.col}>
-                <Text style={styles.label}>Sponsor Name</Text>
+                <Text style={styles.label}>Current Sponsor Name</Text>
                 <View style={styles.readOnlyInput}>
                   <Lock size={12} color={COLORS.textMuted} style={{ marginRight: 6, flexShrink: 0 }} />
-                  <Text style={styles.readOnlyText} numberOfLines={1}>{sponsorName || 'Darshan T.'}</Text>
+                  <Text style={styles.readOnlyText} numberOfLines={1}>{sponsorName || 'Auto-updates on save'}</Text>
                 </View>
               </View>
             </View>
 
+            <Text style={{ fontSize: 11, color: '#64748B', marginTop: -4, marginBottom: 10 }}>
+              Changing Sponsor ID immediately moves this user under the new sponsor&apos;s Level 1 downline.
+            </Text>
+
             <View style={styles.row2Col}>
               <View style={styles.col}>
-                <Text style={styles.label}>Referral Code (Used to Join)</Text>
+                <Text style={styles.label}>Previous Sponsor Code</Text>
                 <View style={styles.readOnlyInput}>
                   <Lock size={12} color={COLORS.textMuted} style={{ marginRight: 6, flexShrink: 0 }} />
-                  <Text style={styles.readOnlyText} numberOfLines={1}>{referralCode || 'WOM5871'}</Text>
+                  <Text style={styles.readOnlyText} numberOfLines={1}>{referralCode || '—'}</Text>
                 </View>
               </View>
 

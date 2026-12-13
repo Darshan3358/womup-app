@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,10 +6,9 @@ import {
   TouchableOpacity,
   ScrollView,
   Modal,
-  TextInput,
   Platform,
 } from 'react-native';
-import { Calendar, X, Check, ChevronDown } from 'lucide-react-native';
+import { Calendar, X, Check, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { COLORS, RADIUS, SPACING } from '../../theme';
 
 export type DatePreset = 'All Time' | 'Today' | 'Yesterday' | 'This Week' | 'This Month' | 'Custom';
@@ -26,6 +25,19 @@ interface DateRangeFilterProps {
   compact?: boolean;
 }
 
+const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+function formatYMD(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   currentPreset = 'All Time',
   onFilterChange,
@@ -35,40 +47,55 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   const [showCustomModal, setShowCustomModal] = useState(false);
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
+  const [viewYear, setViewYear] = useState(() => new Date().getFullYear());
+  const [viewMonth, setViewMonth] = useState(() => new Date().getMonth());
 
   const PRESETS: DatePreset[] = ['All Time', 'Today', 'Yesterday', 'This Week', 'This Month', 'Custom'];
+  const todayStr = useMemo(() => formatYMD(new Date()), []);
 
   const getRangeForPreset = (preset: DatePreset): DateFilterRange => {
     const now = new Date();
-    const todayStr = now.toISOString().split('T')[0];
+    const today = formatYMD(now);
 
     if (preset === 'All Time') {
       return { preset: 'All Time' };
     }
     if (preset === 'Today') {
-      return { preset: 'Today', startDate: todayStr, endDate: todayStr };
+      return { preset: 'Today', startDate: today, endDate: today };
     }
     if (preset === 'Yesterday') {
       const y = new Date(now);
       y.setDate(y.getDate() - 1);
-      const yStr = y.toISOString().split('T')[0];
+      const yStr = formatYMD(y);
       return { preset: 'Yesterday', startDate: yStr, endDate: yStr };
     }
     if (preset === 'This Week') {
-      const day = now.getDay();
-      const diff = now.getDate() - day + (day === 0 ? -6 : 1); // Monday
-      const monday = new Date(now.setDate(diff));
-      return { preset: 'This Week', startDate: monday.toISOString().split('T')[0], endDate: todayStr };
+      const monday = new Date(now);
+      const day = monday.getDay();
+      const diff = monday.getDate() - day + (day === 0 ? -6 : 1);
+      monday.setDate(diff);
+      return { preset: 'This Week', startDate: formatYMD(monday), endDate: today };
     }
     if (preset === 'This Month') {
       const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-      return { preset: 'This Month', startDate: firstDay.toISOString().split('T')[0], endDate: todayStr };
+      return { preset: 'This Month', startDate: formatYMD(firstDay), endDate: today };
     }
-    return { preset: 'Custom', startDate: customStart, endDate: customEnd };
+    return { preset: 'Custom', startDate: customStart, endDate: customEnd || customStart };
   };
 
   const handleSelectPreset = (preset: DatePreset) => {
     if (preset === 'Custom') {
+      if (customStart) {
+        const [y, m] = customStart.split('-').map(Number);
+        if (y && m) {
+          setViewYear(y);
+          setViewMonth(m - 1);
+        }
+      } else {
+        const now = new Date();
+        setViewYear(now.getFullYear());
+        setViewMonth(now.getMonth());
+      }
       setShowCustomModal(true);
       return;
     }
@@ -77,8 +104,45 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
     onFilterChange(range);
   };
 
+  const handlePrevMonth = () => {
+    if (viewMonth === 0) {
+      setViewMonth(11);
+      setViewYear((y) => y - 1);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (viewMonth === 11) {
+      setViewMonth(0);
+      setViewYear((y) => y + 1);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const handleDayPress = (dateStr: string) => {
+    if (!customStart || (customStart && customEnd)) {
+      setCustomStart(dateStr);
+      setCustomEnd('');
+      return;
+    }
+    if (dateStr < customStart) {
+      setCustomEnd(customStart);
+      setCustomStart(dateStr);
+    } else {
+      setCustomEnd(dateStr);
+    }
+  };
+
   const applyCustomDates = () => {
-    if (!customStart) return;
+    if (!customStart) {
+      setSelectedPreset('All Time');
+      setShowCustomModal(false);
+      onFilterChange({ preset: 'All Time' });
+      return;
+    }
     setSelectedPreset('Custom');
     setShowCustomModal(false);
     onFilterChange({
@@ -88,6 +152,26 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
     });
   };
 
+  const calendarCells = useMemo(() => {
+    const firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const cells: Array<{ key: string; day: number | null; dateStr: string }> = [];
+
+    for (let i = 0; i < firstDayOfWeek; i++) {
+      cells.push({ key: `empty-${i}`, day: null, dateStr: '' });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const mStr = String(viewMonth + 1).padStart(2, '0');
+      const dStr = String(d).padStart(2, '0');
+      const dateStr = `${viewYear}-${mStr}-${dStr}`;
+      cells.push({ key: dateStr, day: d, dateStr });
+    }
+    while (cells.length % 7 !== 0) {
+      cells.push({ key: `trail-${cells.length}`, day: null, dateStr: '' });
+    }
+    return cells;
+  }, [viewYear, viewMonth]);
+
   return (
     <View style={styles.container}>
       <ScrollView
@@ -95,10 +179,14 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <View style={styles.iconBox}>
+        <TouchableOpacity
+          style={styles.iconBox}
+          onPress={() => handleSelectPreset('Custom')}
+          activeOpacity={0.7}
+        >
           <Calendar size={13} color={COLORS.purple} />
           <Text style={styles.filterLabel}>Period:</Text>
-        </View>
+        </TouchableOpacity>
 
         {PRESETS.map((preset) => {
           const isSelected = selectedPreset === preset;
@@ -115,7 +203,9 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
             >
               <Text style={[styles.pillText, isSelected && styles.pillTextActive]}>
                 {preset === 'Custom' && selectedPreset === 'Custom' && customStart
-                  ? `${customStart.slice(5)} to ${(customEnd || customStart).slice(5)}`
+                  ? `${customStart.slice(5)} → ${(customEnd || customStart).slice(5)}`
+                  : preset === 'Custom'
+                  ? 'Calendar'
                   : preset}
               </Text>
             </TouchableOpacity>
@@ -123,7 +213,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
         })}
       </ScrollView>
 
-      {/* Modal for Custom Date Range */}
+      {/* Interactive Calendar Date Range Picker Modal */}
       <Modal
         visible={showCustomModal}
         transparent
@@ -135,63 +225,143 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Calendar size={18} color={COLORS.purple} />
-                <Text style={styles.modalTitle}>Custom Date Range</Text>
+                <Text style={styles.modalTitle}>Select Date Range</Text>
               </View>
               <TouchableOpacity onPress={() => setShowCustomModal(false)}>
                 <X size={20} color={COLORS.textMuted} />
               </TouchableOpacity>
             </View>
 
-            <View style={styles.modalBody}>
-              <Text style={styles.inputLabel}>Start Date (YYYY-MM-DD)</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="2026-11-01"
-                placeholderTextColor="#9CA3AF"
-                value={customStart}
-                onChangeText={setCustomStart}
-              />
-
-              <Text style={[styles.inputLabel, { marginTop: 12 }]}>End Date (YYYY-MM-DD)</Text>
-              <TextInput
-                style={styles.textInput}
-                placeholder="2026-11-20"
-                placeholderTextColor="#9CA3AF"
-                value={customEnd}
-                onChangeText={setCustomEnd}
-              />
-
-              <View style={styles.quickDateRow}>
-                <TouchableOpacity
-                  style={styles.quickDateBtn}
-                  onPress={() => {
-                    const d = new Date();
-                    d.setDate(d.getDate() - 7);
-                    setCustomStart(d.toISOString().split('T')[0]);
-                    setCustomEnd(new Date().toISOString().split('T')[0]);
-                  }}
-                >
-                  <Text style={styles.quickDateText}>Last 7 Days</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.quickDateBtn}
-                  onPress={() => {
-                    const d = new Date();
-                    d.setDate(d.getDate() - 30);
-                    setCustomStart(d.toISOString().split('T')[0]);
-                    setCustomEnd(new Date().toISOString().split('T')[0]);
-                  }}
-                >
-                  <Text style={styles.quickDateText}>Last 30 Days</Text>
-                </TouchableOpacity>
+            {/* Selected Range Preview */}
+            <View style={styles.rangePreviewRow}>
+              <View style={styles.rangeChip}>
+                <Text style={styles.rangeChipLabel}>FROM</Text>
+                <Text style={styles.rangeChipValue}>{customStart || 'Tap start'}</Text>
               </View>
+              <Text style={styles.rangeArrow}>→</Text>
+              <View style={styles.rangeChip}>
+                <Text style={styles.rangeChipLabel}>TO</Text>
+                <Text style={styles.rangeChipValue}>{customEnd || customStart || 'Tap end'}</Text>
+              </View>
+            </View>
 
-              <TouchableOpacity style={styles.applyBtn} onPress={applyCustomDates}>
-                <Check size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                <Text style={styles.applyBtnText}>Apply Date Filter</Text>
+            {/* Month Header */}
+            <View style={styles.monthHeader}>
+              <TouchableOpacity style={styles.monthNavBtn} onPress={handlePrevMonth}>
+                <ChevronLeft size={18} color={COLORS.navy} />
+              </TouchableOpacity>
+              <Text style={styles.monthTitle}>
+                {MONTHS[viewMonth]} {viewYear}
+              </Text>
+              <TouchableOpacity style={styles.monthNavBtn} onPress={handleNextMonth}>
+                <ChevronRight size={18} color={COLORS.navy} />
               </TouchableOpacity>
             </View>
+
+            {/* Weekday Row */}
+            <View style={styles.weekRow}>
+              {WEEKDAYS.map((day) => (
+                <Text key={day} style={styles.weekDayText}>
+                  {day}
+                </Text>
+              ))}
+            </View>
+
+            {/* Calendar Grid */}
+            <View style={styles.daysGrid}>
+              {calendarCells.map((cell) => {
+                if (!cell.day) {
+                  return <View key={cell.key} style={styles.dayCell} />;
+                }
+                const isStart = customStart === cell.dateStr;
+                const isEnd = (customEnd || customStart) === cell.dateStr && Boolean(customStart);
+                const isInRange =
+                  Boolean(customStart && customEnd) &&
+                  cell.dateStr > customStart &&
+                  cell.dateStr < customEnd;
+                const isToday = cell.dateStr === todayStr;
+
+                return (
+                  <TouchableOpacity
+                    key={cell.key}
+                    style={[
+                      styles.dayCell,
+                      isInRange && styles.dayCellInRange,
+                      (isStart || isEnd) && styles.dayCellSelected,
+                      isToday && !isStart && !isEnd && styles.dayCellToday,
+                    ]}
+                    onPress={() => handleDayPress(cell.dateStr)}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.dayText,
+                        isInRange && styles.dayTextInRange,
+                        (isStart || isEnd) && styles.dayTextSelected,
+                        isToday && !isStart && !isEnd && styles.dayTextToday,
+                      ]}
+                    >
+                      {cell.day}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Quick Presets */}
+            <View style={styles.quickDateRow}>
+              <TouchableOpacity
+                style={styles.quickDateBtn}
+                onPress={() => {
+                  const t = formatYMD(new Date());
+                  setCustomStart(t);
+                  setCustomEnd(t);
+                }}
+              >
+                <Text style={styles.quickDateText}>Today</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.quickDateBtn}
+                onPress={() => {
+                  const d = new Date();
+                  d.setDate(d.getDate() - 6);
+                  setCustomStart(formatYMD(d));
+                  setCustomEnd(formatYMD(new Date()));
+                }}
+              >
+                <Text style={styles.quickDateText}>Last 7 Days</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.quickDateBtn}
+                onPress={() => {
+                  const d = new Date();
+                  d.setDate(d.getDate() - 29);
+                  setCustomStart(formatYMD(d));
+                  setCustomEnd(formatYMD(new Date()));
+                }}
+              >
+                <Text style={styles.quickDateText}>Last 30 Days</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.quickDateBtn, { backgroundColor: '#F3F4F6' }]}
+                onPress={() => {
+                  setCustomStart('');
+                  setCustomEnd('');
+                }}
+              >
+                <Text style={[styles.quickDateText, { color: '#4B5563' }]}>Clear</Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity style={styles.applyBtn} onPress={applyCustomDates}>
+              <Check size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text style={styles.applyBtnText}>
+                {customStart ? 'Apply Date Filter' : 'Show All Dates'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
       </Modal>
@@ -248,10 +418,10 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(15,23,42,0.55)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: 16,
   },
   modalCard: {
     width: '100%',
@@ -260,43 +430,129 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     ...Platform.select({
-      web: { boxShadow: '0 10px 25px rgba(0,0,0,0.2)' },
-      default: { elevation: 6 },
+      web: { boxShadow: '0 16px 36px rgba(0,0,0,0.25)' },
+      default: { elevation: 8 },
     }),
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: SPACING.md,
+    marginBottom: 12,
   },
   modalTitle: {
     fontSize: 16,
     fontWeight: '800',
     color: COLORS.navy,
   },
-  modalBody: {
-    gap: 4,
+  rangePreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 12,
   },
-  inputLabel: {
-    fontSize: 12,
+  rangeChip: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: RADIUS.sm,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+  },
+  rangeChipLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 0.6,
+  },
+  rangeChipValue: {
+    fontSize: 13,
     fontWeight: '700',
-    color: '#374151',
+    color: COLORS.navy,
+    marginTop: 1,
+  },
+  rangeArrow: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.purple,
+  },
+  monthHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  monthNavBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.navy,
+  },
+  weekRow: {
+    flexDirection: 'row',
     marginBottom: 4,
   },
-  textInput: {
-    backgroundColor: '#F9FAFB',
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: RADIUS.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+  weekDayText: {
+    width: '14.285%',
+    textAlign: 'center',
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#94A3B8',
+    paddingVertical: 4,
+  },
+  daysGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  dayCell: {
+    width: '14.285%',
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    marginVertical: 1,
+  },
+  dayCellInRange: {
+    backgroundColor: '#EDE9FE',
+    borderRadius: 0,
+  },
+  dayCellSelected: {
+    backgroundColor: COLORS.purple,
+    borderRadius: 10,
+  },
+  dayCellToday: {
+    borderWidth: 1.5,
+    borderColor: COLORS.purple,
+  },
+  dayText: {
     fontSize: 13,
-    color: '#111827',
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  dayTextInRange: {
+    color: '#5B21B6',
+    fontWeight: '700',
+  },
+  dayTextSelected: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  dayTextToday: {
+    color: COLORS.purple,
+    fontWeight: '800',
   },
   quickDateRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
     marginTop: 12,
   },
   quickDateBtn: {
@@ -317,8 +573,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: COLORS.purple,
     borderRadius: RADIUS.md,
-    paddingVertical: 10,
-    marginTop: 16,
+    paddingVertical: 11,
+    marginTop: 12,
   },
   applyBtnText: {
     color: '#FFFFFF',

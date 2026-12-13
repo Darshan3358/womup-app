@@ -2099,6 +2099,49 @@ export class UsersService {
       customer.adminNotes = updateDto.adminNotes;
     }
 
+    // Admin Sponsor ID Reassignment (updates sponsorId, referredBy, sponsorCode, sponsorName in sync)
+    const rawNewSponsor = String(updateDto.sponsorCode || updateDto.newSponsorCode || '').trim().toUpperCase();
+    const currentSponsorCode = String(customer.sponsorCode || '').trim().toUpperCase();
+    if (rawNewSponsor && rawNewSponsor !== currentSponsorCode) {
+      if (
+        rawNewSponsor === String(customer.referralCode || '').trim().toUpperCase() ||
+        rawNewSponsor === String((customer as any).customerCode || '').trim().toUpperCase()
+      ) {
+        throw new BadRequestException('A user cannot be their own sponsor');
+      }
+
+      const newSponsor = await this.userModel
+        .findOne({
+          $or: [
+            { referralCode: rawNewSponsor },
+            { customerCode: rawNewSponsor },
+          ],
+        })
+        .select('_id name firstName referralCode customerCode')
+        .lean() as any;
+
+      if (!newSponsor) {
+        throw new BadRequestException(`Sponsor ID "${rawNewSponsor}" not found in database`);
+      }
+
+      if (String(newSponsor._id) === String(customer._id)) {
+        throw new BadRequestException('A user cannot be their own sponsor');
+      }
+
+      customer.sponsorId = newSponsor._id;
+      customer.referredBy = newSponsor._id;
+      customer.sponsorCode = newSponsor.referralCode || newSponsor.customerCode || rawNewSponsor;
+      customer.sponsorName = newSponsor.name || newSponsor.firstName || '';
+
+      // Clear team cache so old & new sponsor trees update immediately
+      if ((this as any).myTeamCache?.clear) {
+        (this as any).myTeamCache.clear();
+      }
+      this.logger.log(
+        `[ADMIN SPONSOR CHANGE] User ${customer.referralCode} moved from sponsor "${currentSponsorCode || 'NONE'}" -> "${customer.sponsorCode}" (${customer.sponsorName})`,
+      );
+    }
+
     await customer.save();
 
     this.trackingGateway.emitWalletUpdated(customer._id.toString(), {

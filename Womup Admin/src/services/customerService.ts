@@ -117,24 +117,22 @@ export const CustomerService = {
    * Update full customer details from Edit Modal
    */
   async updateCustomer(customerId: string, updateData: Partial<Customer> & Record<string, any>): Promise<any> {
-    try {
-      // First update via PATCH /api/v1/admin/customers/:id
-      const res = await fetch(`${BASE_URL}/admin/customers/${customerId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updateData),
-      });
-      const data = await res.json();
+    // First update via PATCH /api/v1/admin/customers/:id
+    const res = await fetch(`${BASE_URL}/admin/customers/${customerId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updateData),
+    });
+    const data = await res.json().catch(() => ({}));
 
-      // Also sync through ApiService to maintain store consistency
-      await ApiService.updateCustomer(customerId, updateData);
-
-      return data;
-    } catch (err: any) {
-      console.error('[CustomerService] updateCustomer error:', err);
-      const success = await ApiService.updateCustomer(customerId, updateData);
-      return { success, message: success ? 'Saved' : 'Failed to update' };
+    if (!res.ok || data?.success === false) {
+      throw new Error(data?.message || data?.error || `Failed to update customer (${res.status})`);
     }
+
+    // Also sync through ApiService to maintain store consistency (without swallowing validation errors above)
+    ApiService.updateCustomer(customerId, updateData).catch(() => {});
+
+    return data;
   },
 
   /**

@@ -154,20 +154,27 @@ export const S07_OtpVerificationScreen: React.FC = () => {
       {/* Main Form Info */}
       <View style={styles.content}>
         <Text style={styles.title}>
-          {isEmailAuth ? 'Email Verification' : 'Mobile Verification'}
+          {isEmailAuth ? 'Email Verification' : user.email ? 'Mobile & Email Verification' : 'Mobile Verification'}
         </Text>
         <Text style={styles.subtitle}>
           {isEmailAuth
             ? 'Enter the six-digit Verification Code sent to your registered email'
-            : 'Enter the six-digit Verification Code sent to your registered number'}
+            : user.email
+              ? 'Enter the six-digit Verification Code sent to your mobile number and email'
+              : 'Enter the six-digit Verification Code sent to your registered number'}
         </Text>
 
         {/* Verification Target Badge */}
         <View style={styles.sentBadge}>
           <Ionicons name={isEmailAuth ? 'mail' : 'chatbubble-ellipses'} size={16} color="#059669" />
           <Text style={styles.sentBadgeText}>
-            {isEmailAuth ? 'Verification Code sent via Email to ' : 'Verification Code sent via SMS to '}
+            {isEmailAuth
+              ? 'Verification Code sent via Email to '
+              : user.email
+                ? 'Verification Code sent via SMS & Email to '
+                : 'Verification Code sent via SMS to '}
             <Text style={styles.phoneBold}>{displayTarget}</Text>
+            {!isEmailAuth && user.email ? ` & ${user.email}` : ''}
           </Text>
         </View>
 

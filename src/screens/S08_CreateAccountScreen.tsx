@@ -488,20 +488,24 @@ export const S08_CreateAccountScreen: React.FC = () => {
         return;
       }
     } else {
-      // Send Email OTP directly so sponsor-link signups can fill form first, then verify email
+      // Send OTP to BOTH Mobile Number AND Email so user receives verification code on both
       const cleanEmail = email.trim();
-      if (!cleanEmail) {
-        Alert.alert('Email Required', 'Please enter a valid email address to receive your verification OTP.');
+      const cleanPhone = (user.phoneNumber || user.phone || phone || '').replace(/\D/g, '').slice(-10);
+      if (!cleanEmail && cleanPhone.length !== 10) {
+        Alert.alert('Contact Required', 'Please enter a valid mobile number and email address to receive your verification OTP.');
         return;
       }
       setIsSubmitting(true);
       try {
-        const otpRes = await AuthService.sendOtp(cleanEmail, 'SIGNUP');
+        const otpRes =
+          cleanPhone.length === 10
+            ? await AuthService.sendOtp(cleanPhone, 'SIGNUP', cleanEmail || undefined)
+            : await AuthService.sendOtp(cleanEmail, 'SIGNUP');
         setIsSubmitting(false);
         if (otpRes.success) {
           setActiveScreen('C07_OtpVerification');
         } else {
-          Alert.alert('OTP Failed', otpRes.message || 'Could not send verification OTP to this email. Please try again.');
+          Alert.alert('OTP Failed', otpRes.message || 'Could not send verification OTP. Please try again.');
         }
       } catch (e: any) {
         setIsSubmitting(false);

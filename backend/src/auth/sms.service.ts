@@ -7,18 +7,32 @@ import * as https from 'https';
 export class SmsService {
   private readonly logger = new Logger(SmsService.name);
   private readonly fast2smsKey?: string;
+  private readonly sinchProjectId?: string;
+  private readonly sinchAppId?: string;
+  private readonly sinchAccessKey?: string;
+  private readonly sinchKeySecret?: string;
+  private readonly sinchFromNumber?: string;
+  private readonly sinchRegion: string;
   private readonly isProduction: boolean;
   private readonly testOtp?: string;
 
   constructor(private readonly configService: ConfigService) {
     this.fast2smsKey = this.configService.get<string>('FAST2SMS_API_KEY');
+    this.sinchProjectId = this.configService.get<string>('SINCH_PROJECT_ID');
+    this.sinchAppId = this.configService.get<string>('SINCH_APP_ID');
+    this.sinchAccessKey = this.configService.get<string>('SINCH_ACCESS_KEY');
+    this.sinchKeySecret = this.configService.get<string>('SINCH_KEY_SECRET');
+    this.sinchFromNumber = this.configService.get<string>('SINCH_FROM_NUMBER') || '+447457431768';
+    this.sinchRegion = (this.configService.get<string>('SINCH_REGION') || 'us').toLowerCase();
     this.isProduction = this.configService.get<string>('NODE_ENV') === 'production';
     this.testOtp = !this.isProduction ? this.configService.get<string>('TEST_OTP') : undefined;
 
-    if (this.fast2smsKey) {
+    if (this.sinchProjectId && this.sinchAppId && this.sinchAccessKey && this.sinchKeySecret) {
+      this.logger.log(`SmsService initialized with Sinch Conversation API (region: ${this.sinchRegion})`);
+    } else if (this.fast2smsKey) {
       this.logger.log('SmsService initialized with Fast2SMS delivery gateway');
     } else {
-      this.logger.warn('FAST2SMS_API_KEY not configured — Running in DEV OTP logging mode (SMS printed in console)');
+      this.logger.warn('No SMS API key configured (SINCH_* or FAST2SMS_API_KEY) — Running in DEV OTP logging mode');
     }
   }
 
@@ -84,15 +98,84 @@ export class SmsService {
       return false;
     }
 
+    const hasSinch = Boolean(
+      this.sinchProjectId && this.sinchAppId && this.sinchAccessKey && this.sinchKeySecret,
+    );
+    const hasFast2Sms = Boolean(this.fast2smsKey);
+
     // Dev / Test mode or key missing
-    if (!this.fast2smsKey || !this.isProduction) {
+    if ((!hasSinch && !hasFast2Sms) || !this.isProduction) {
       this.logger.log(`\n========================================\n[DEV SMS SIMULATOR] 📱 Mobile OTP for ${fullNumber}: ${otp}\n========================================\n`);
       return true;
     }
 
+    const message = `Your WOMART verification code is: ${otp}. Valid for 5 minutes. Do not share with anyone.`;
+
+    // Prefer Sinch Conversation API v1 when configured
+    if (hasSinch) {
+      return new Promise((resolve) => {
+        const basicAuth = Buffer.from(`${this.sinchAccessKey}:${this.sinchKeySecret}`).toString('base64');
+        const postBody = JSON.stringify({
+          app_id: this.sinchAppId,
+          recipient: {
+            identified_by: {
+              channel_identities: [
+                {
+                  channel: 'SMS',
+                  identity: fullNumber,
+                },
+              ],
+            },
+          },
+          message: {
+            text_message: {
+              text: message,
+            },
+          },
+          channel_properties: {
+            SMS_SENDER: this.sinchFromNumber || '+447457431768',
+          },
+        });
+
+        const req = https.request(
+          {
+            hostname: `${this.sinchRegion}.conversation.api.sinch.com`,
+            port: 443,
+            path: `/v1/projects/${this.sinchProjectId}/messages:send`,
+            method: 'POST',
+            headers: {
+              Authorization: `Basic ${basicAuth}`,
+              'Content-Type': 'application/json',
+              'Content-Length': Buffer.byteLength(postBody),
+            },
+          },
+          (res) => {
+            let buffer = '';
+            res.on('data', (chunk) => (buffer += chunk));
+            res.on('end', () => {
+              if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+                this.logger.log(`[SmsService] Sinch Conversation SMS dispatched to ${fullNumber}`);
+                resolve(true);
+              } else {
+                this.logger.error(`[SmsService] Sinch API error (${res.statusCode}): ${buffer}`);
+                resolve(false);
+              }
+            });
+          },
+        );
+
+        req.on('error', (err) => {
+          this.logger.error(`[SmsService] Sinch network error: ${err.message}`);
+          resolve(false);
+        });
+
+        req.write(postBody);
+        req.end();
+      });
+    }
+
     // Real Fast2SMS Quick Route dispatch
     return new Promise((resolve) => {
-      const message = `Your WOMART verification code is: ${otp}. Valid for 5 minutes. Do not share with anyone.`;
       const postBody = JSON.stringify({
         route: 'q',
         numbers: tenDigit,

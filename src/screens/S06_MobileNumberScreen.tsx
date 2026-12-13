@@ -40,9 +40,8 @@ export const S06_MobileNumberScreen: React.FC = () => {
   const passwordInputRef = useRef<TextInput>(null);
 
   // Register Form States (Mobile OTP or Email OTP per user choice)
-  // Feature flag: SMS gateway is currently inactive; Mobile Number registration is hidden (preserved, not removed). Set to true to re-enable.
-  const ENABLE_PHONE_REGISTRATION = false;
-  const [registerMethod, setRegisterMethod] = useState<'PHONE' | 'EMAIL'>('EMAIL');
+  const ENABLE_PHONE_REGISTRATION = true;
+  const [registerMethod, setRegisterMethod] = useState<'PHONE' | 'EMAIL'>('PHONE');
   const [registerPhone, setRegisterPhone] = useState(
     user.phoneNumber ? user.phoneNumber.replace(/^\+91/, '').replace(/\D/g, '') : ''
   );

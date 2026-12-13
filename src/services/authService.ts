@@ -28,15 +28,25 @@ export const INITIAL_USER: UserProfile = {
 };
 
 export const AuthService = {
-  async sendOtp(phoneOrEmail: string, purpose: string = 'LOGIN'): Promise<{ success: boolean; verificationId?: string; message?: string }> {
+  async sendOtp(
+    phoneOrEmail: string,
+    purpose: string = 'LOGIN',
+    secondaryEmail?: string,
+  ): Promise<{ success: boolean; verificationId?: string; message?: string }> {
     const raw = (phoneOrEmail || '').trim();
     const isEmail = raw.includes('@');
     const cleanDigits = raw.replace(/\D/g, '');
     const cleanPhone = cleanDigits.length > 10 ? cleanDigits.slice(-10) : cleanDigits;
+    const cleanSecondaryEmail = (secondaryEmail || '').trim().toLowerCase();
 
     const payload: any = isEmail
       ? { email: raw.toLowerCase(), purpose }
-      : { phoneNumber: `+91${cleanPhone}`, phone: cleanPhone, purpose };
+      : {
+          phoneNumber: `+91${cleanPhone}`,
+          phone: cleanPhone,
+          ...(cleanSecondaryEmail.includes('@') ? { email: cleanSecondaryEmail } : {}),
+          purpose,
+        };
 
     let res = await api.post<any>('/auth/send-otp', payload);
     if (!res.success && (res.message?.includes('Cannot POST') || res.message?.includes('Not Found'))) {
