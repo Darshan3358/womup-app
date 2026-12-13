@@ -22,6 +22,8 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
+import { isFirebasePhoneAuthSupported, sendFirebasePhoneOtp } from '../services/firebasePhoneAuth';
+import { FirebasePhoneOtpModal } from '../components/auth/FirebasePhoneOtpModal';
 
 export const S06_MobileNumberScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -49,6 +51,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showNativeFirebaseOtp, setShowNativeFirebaseOtp] = useState(false);
 
   // Sync identifier if user comes from Success Screen with newly generated Sponsor ID
   useEffect(() => {
@@ -139,39 +142,27 @@ export const S06_MobileNumberScreen: React.FC = () => {
         return;
       }
       setError('');
-      setLoading(true);
-      const res = await AuthService.sendOtp(cleanDigits, 'SIGNUP');
-      setLoading(false);
-      if (res.success && res.verificationId) {
-        setAuthVerificationId(res.verificationId);
-        setUser({
-          ...user,
-          phoneNumber: `+91${cleanDigits}`,
-          phone: cleanDigits,
-          email: '',
-        });
-        setActiveScreen('C07_OtpVerification');
-      } else {
-        const isConflict = res.message?.includes('already registered') || res.message?.includes('already exists');
-        if (isConflict) {
-          Alert.alert(
-            'Account Already Exists',
-            res.message || 'This mobile number is already registered. Please login.',
-            [
-              {
-                text: 'Go to Sign In',
-                onPress: () => {
-                  setActiveTab('SIGN_IN');
-                  setIdentifier(cleanDigits);
-                },
-              },
-              { text: 'Cancel', style: 'cancel' },
-            ]
-          );
+      if (isFirebasePhoneAuthSupported()) {
+        setLoading(true);
+        const fbRes = await sendFirebasePhoneOtp(cleanDigits);
+        setLoading(false);
+        if (fbRes.success) {
+          setAuthVerificationId('FIREBASE_PHONE');
+          setUser({
+            ...user,
+            phoneNumber: `+91${cleanDigits}`,
+            phone: cleanDigits,
+            email: '',
+          });
+          setActiveScreen('C07_OtpVerification');
         } else {
-          setError(res.message || 'Failed to send Verification Code. Please try again.');
+          setError(fbRes.message || 'Failed to send Firebase OTP. Please try again.');
         }
+        return;
       }
+      // Native Android/iOS: open in-app Firebase Phone OTP modal (works via OTA, no rebuild needed)
+      setShowNativeFirebaseOtp(true);
+      return;
     } else {
       // EMAIL OTP REGISTRATION
       const cleanEmail = registerEmail.trim().toLowerCase();
@@ -557,6 +548,23 @@ export const S06_MobileNumberScreen: React.FC = () => {
           </Text>
         </View>
       </ScrollView>
+
+      <FirebasePhoneOtpModal
+        visible={showNativeFirebaseOtp}
+        phoneNumber={registerPhone}
+        onClose={() => setShowNativeFirebaseOtp(false)}
+        onVerified={({ phoneNumber: verifiedPhone }) => {
+          setShowNativeFirebaseOtp(false);
+          const cleanTen = verifiedPhone.replace(/^\+91/, '').replace(/\D/g, '').slice(-10);
+          setUser({
+            ...user,
+            phoneNumber: verifiedPhone,
+            phone: cleanTen,
+            isPhoneVerified: true,
+          } as any);
+          setActiveScreen('C08_CreateAccount');
+        }}
+      />
     </KeyboardAvoidingView>
   );
 };

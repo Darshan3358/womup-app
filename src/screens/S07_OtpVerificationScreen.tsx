@@ -14,6 +14,11 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
+import {
+  hasActiveFirebaseOtpSession,
+  sendFirebasePhoneOtp,
+  verifyFirebasePhoneOtp,
+} from '../services/firebasePhoneAuth';
 
 export const S07_OtpVerificationScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -78,6 +83,16 @@ export const S07_OtpVerificationScreen: React.FC = () => {
     setError('');
     setResendSuccess(false);
     const target = isEmailAuth ? user.email : (user.phoneNumber || user.phone || '');
+    if (authVerificationId === 'FIREBASE_PHONE' || hasActiveFirebaseOtpSession()) {
+      const fbRes = await sendFirebasePhoneOtp(target);
+      if (fbRes.success) {
+        setAuthVerificationId('FIREBASE_PHONE');
+        setResendSuccess(true);
+      } else {
+        setError(fbRes.message || 'Failed to resend Firebase OTP.');
+      }
+      return;
+    }
     if (target || authVerificationId) {
       const res = await AuthService.resendOtp(authVerificationId || undefined, target);
       if (res.success && res.verificationId) {
@@ -96,6 +111,25 @@ export const S07_OtpVerificationScreen: React.FC = () => {
       if (!authVerificationId) {
         setLoading(false);
         setError('Verification session expired. Please go back and request Verification Code again.');
+        return;
+      }
+
+      if (authVerificationId === 'FIREBASE_PHONE' || hasActiveFirebaseOtpSession()) {
+        const fbVerify = await verifyFirebasePhoneOtp(code);
+        setLoading(false);
+        if (fbVerify.success) {
+          const verifiedPhone = fbVerify.phoneNumber || user.phoneNumber || '';
+          const nextUser = {
+            ...user,
+            phoneNumber: verifiedPhone,
+            phone: verifiedPhone.replace(/^\+91/, '').replace(/\D/g, '').slice(-10),
+            isPhoneVerified: true,
+          };
+          setUser(nextUser);
+          setActiveScreen('C08_CreateAccount');
+        } else {
+          setError(fbVerify.message || 'Incorrect OTP code. Please try again.');
+        }
         return;
       }
 
