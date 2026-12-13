@@ -119,12 +119,32 @@ export const S07_OtpVerificationScreen: React.FC = () => {
         setLoading(false);
         if (fbVerify.success) {
           const verifiedPhone = fbVerify.phoneNumber || user.phoneNumber || '';
+          const cleanTen = verifiedPhone.replace(/^\+91/, '').replace(/\D/g, '').slice(-10);
+          if (fbVerify.idToken) {
+            const backendRes = await AuthService.verifyFirebaseToken(fbVerify.idToken).catch(() => null);
+            if (backendRes?.success && backendRes.isNewUser === false && backendRes.token && backendRes.user) {
+              await login(backendRes.token, backendRes.refreshToken, backendRes.user);
+              const mergedUser = {
+                ...user,
+                ...backendRes.user,
+                fullName: backendRes.user.name || user.fullName,
+                phoneNumber: backendRes.user.phoneNumber || verifiedPhone,
+                phone: backendRes.user.phone || cleanTen,
+                isPhoneVerified: true,
+              } as any;
+              setUser(mergedUser);
+              StorageService.saveItem(StorageService.KEYS.USER, mergedUser);
+              StorageService.saveItem(StorageService.KEYS.ACTIVE_SCREEN, 'Blinkit_Home');
+              setActiveScreen('Blinkit_Home');
+              return;
+            }
+          }
           const nextUser = {
             ...user,
             phoneNumber: verifiedPhone,
-            phone: verifiedPhone.replace(/^\+91/, '').replace(/\D/g, '').slice(-10),
+            phone: cleanTen,
             isPhoneVerified: true,
-          };
+          } as any;
           setUser(nextUser);
           setActiveScreen('C08_CreateAccount');
         } else {

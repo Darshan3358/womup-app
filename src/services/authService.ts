@@ -67,6 +67,38 @@ export const AuthService = {
     };
   },
 
+  async verifyFirebaseToken(idToken: string): Promise<{
+    success: boolean;
+    isNewUser?: boolean;
+    token?: string;
+    refreshToken?: string;
+    user?: any;
+    phone?: string;
+    phoneNumber?: string;
+    firebaseUid?: string;
+    message?: string;
+  }> {
+    const res = (await api.post<any>('/auth/firebase-phone', { idToken })) as any;
+    const data = res.data || res;
+    if (res.success) {
+      return {
+        success: true,
+        isNewUser: data?.isNewUser,
+        token: data?.accessToken || data?.token,
+        refreshToken: data?.refreshToken,
+        user: data?.user,
+        phone: data?.phone,
+        phoneNumber: data?.phoneNumber,
+        firebaseUid: data?.firebaseUid,
+        message: data?.message || res.message,
+      };
+    }
+    return {
+      success: false,
+      message: res.message || data?.message || 'Firebase token verification failed.',
+    };
+  },
+
   async resendOtp(verificationId?: string, phoneOrEmail?: string): Promise<{ success: boolean; verificationId?: string; message?: string }> {
     const payload: any = {};
     if (verificationId) payload.verificationId = verificationId;

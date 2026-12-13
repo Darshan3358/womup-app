@@ -112,6 +112,13 @@ export class AuthController {
     return this.authService.resendOtp(dto);
   }
 
+  @Post('firebase-phone')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify Firebase Phone Auth ID token via Firebase Admin SDK and login/prompt registration' })
+  async verifyFirebasePhone(@Body('idToken') idToken: string) {
+    return this.authService.verifyFirebasePhoneToken(idToken);
+  }
+
   @Post('phone/change/send')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send verification OTP to a new mobile number for account phone change' })

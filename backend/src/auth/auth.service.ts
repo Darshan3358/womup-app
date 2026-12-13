@@ -20,6 +20,7 @@ import { SendOtpDto, VerifyOtpDto, ResendOtpDto, ChangePhoneSendDto, ChangePhone
 import { CoinTransaction, CoinTransactionDocument } from '../coins/schemas/coin-transaction.schema';
 import { EmailService } from './email.service';
 import { SmsService } from './sms.service';
+import { FirebaseAdminService } from './firebase-admin.service';
 import { Role } from '../common/enums/role.enum';
 import { City, CityDocument } from '../areas/schemas/city.schema';
 import { Area, AreaDocument } from '../areas/schemas/area.schema';
@@ -62,6 +63,7 @@ export class AuthService {
     private configService: ConfigService,
     private emailService: EmailService,
     private smsService: SmsService,
+    private firebaseAdminService: FirebaseAdminService,
     @Optional() private readonly trackingGateway?: TrackingGateway,
   ) { }
 
@@ -513,6 +515,80 @@ export class AuthService {
       message: isEmailSession
         ? 'Email verified. Please complete account registration.'
         : 'Mobile number verified. Please complete account registration.',
+    };
+  }
+
+  /**
+   * Verifies a Firebase Phone Auth ID token via Firebase Admin SDK.
+   * No OTP is ever generated or stored in MongoDB.
+   * - Existing user: updates firebaseUid, returns dual JWT tokens (isNewUser: false)
+   * - New user: returns verified phone details to complete registration (isNewUser: true)
+   */
+  async verifyFirebasePhoneToken(idToken: string) {
+    const decoded = await this.firebaseAdminService.verifyIdToken(idToken);
+    if (!decoded.phoneNumber) {
+      throw new BadRequestException('Firebase token does not contain a verified phone number');
+    }
+
+    const { fullNumber, tenDigit } = this.smsService.normalizePhoneNumber(decoded.phoneNumber);
+    if (tenDigit.length !== 10) {
+      throw new BadRequestException('Invalid phone number in Firebase token');
+    }
+
+    const existingUser = await this.userModel.findOne({
+      $or: [
+        { phone: fullNumber },
+        { phone: tenDigit },
+        { phoneNumber: tenDigit },
+        { phoneNumber: fullNumber },
+      ],
+    });
+
+    if (existingUser) {
+      if ((existingUser as any).isDeleted) {
+        // Ignore deleted archive records when checking active ownership
+      } else {
+        (existingUser as any).firebaseUid = decoded.uid;
+        (existingUser as any).isPhoneVerified = true;
+        (existingUser as any).phoneVerified = true;
+        await existingUser.save();
+
+        const tokens = await this.generateTokens(existingUser);
+        return {
+          success: true,
+          isNewUser: false,
+          firebaseUid: decoded.uid,
+          message: 'Firebase phone authentication successful',
+          user: {
+            id: existingUser._id.toString(),
+            name: existingUser.name,
+            phone: existingUser.phone,
+            phoneNumber: (existingUser as any).phoneNumber || existingUser.phone,
+            email: existingUser.email,
+            role: existingUser.role,
+            shoppingCoins: existingUser.shoppingCoins ?? 0,
+            availableIncome: (existingUser as any).availableIncome ?? 0,
+            pendingIncome: (existingUser as any).pendingIncome ?? 0,
+            verificationStatus: existingUser.verificationStatus,
+            aadhaarVerified: existingUser.aadhaarVerified,
+            sponsorCode: existingUser.sponsorCode,
+            referralCode: existingUser.referralCode,
+            preferredCityId: (existingUser as any).preferredCityId?.toString(),
+            preferredCityName: (existingUser as any).preferredCityName,
+          },
+          ...tokens,
+        };
+      }
+    }
+
+    return {
+      success: true,
+      isNewUser: true,
+      firebaseUid: decoded.uid,
+      phone: tenDigit,
+      phoneNumber: fullNumber,
+      phoneVerified: true,
+      message: 'Mobile number verified via Firebase. Please complete account registration.',
     };
   }
 

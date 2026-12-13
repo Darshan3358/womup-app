@@ -553,9 +553,28 @@ export const S06_MobileNumberScreen: React.FC = () => {
         visible={showNativeFirebaseOtp}
         phoneNumber={registerPhone}
         onClose={() => setShowNativeFirebaseOtp(false)}
-        onVerified={({ phoneNumber: verifiedPhone }) => {
+        onVerified={async ({ phoneNumber: verifiedPhone, idToken }) => {
           setShowNativeFirebaseOtp(false);
           const cleanTen = verifiedPhone.replace(/^\+91/, '').replace(/\D/g, '').slice(-10);
+          if (idToken) {
+            const backendRes = await AuthService.verifyFirebaseToken(idToken).catch(() => null);
+            if (backendRes?.success && backendRes.isNewUser === false && backendRes.token && backendRes.user) {
+              await login(backendRes.token, backendRes.refreshToken, backendRes.user);
+              const mergedUser = {
+                ...user,
+                ...backendRes.user,
+                fullName: backendRes.user.name || user.fullName,
+                phoneNumber: backendRes.user.phoneNumber || verifiedPhone,
+                phone: backendRes.user.phone || cleanTen,
+                isPhoneVerified: true,
+              } as any;
+              setUser(mergedUser);
+              await StorageService.saveItem(StorageService.KEYS.USER, mergedUser);
+              await StorageService.saveItem(StorageService.KEYS.ACTIVE_SCREEN, 'Blinkit_Home');
+              setActiveScreen('Blinkit_Home');
+              return;
+            }
+          }
           setUser({
             ...user,
             phoneNumber: verifiedPhone,
