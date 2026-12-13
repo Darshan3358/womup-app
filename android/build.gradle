@@ -29,6 +29,14 @@ allprojects {
     mavenCentral()
     maven { url 'https://www.jitpack.io' }
   }
+  configurations.all {
+    resolutionStrategy.eachDependency { details ->
+      if (details.requested.group == 'com.google.firebase' && details.requested.name == 'firebase-bom') {
+        details.useVersion '34.19.0'
+        details.because 'Expo SDK 57 / RN 0.86 uses Kotlin 2.1.20; Firebase BoM 35.x requires Kotlin 2.4+'
+      }
+    }
+  }
 }
 
 apply plugin: "expo-root-project"
