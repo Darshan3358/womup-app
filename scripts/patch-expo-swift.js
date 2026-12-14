@@ -540,34 +540,55 @@ function ensureExpoModulesJSIStub(baseDir) {
   console.log(`[patch-expo-swift] Ensured headers and modulemaps for all ExpoModulesJSI slices.`);
 }
 
+function getXcodeMajorVersion() {
+  if (process.platform !== 'darwin') return null;
+  try {
+    const out = execSync('xcodebuild -version', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const match = out.match(/Xcode\s+(\d+)/);
+    return match ? parseInt(match[1], 10) : null;
+  } catch {
+    return null;
+  }
+}
+
 function patchAll(baseDir) {
   const nm = path.join(baseDir, 'node_modules');
   if (!fs.existsSync(nm)) return;
 
-  // 1. Patch known Package.swift files
-  const knownPackageSwifts = [
-    path.join(nm, 'expo-modules-jsi/apple/Package.swift'),
-    path.join(nm, 'react-native/Libraries/ReactNativeDependencies/Package.swift'),
-    path.join(nm, '@expo/expo-modules-macros-plugin/apple/Package.swift'),
-  ];
-  for (const pkg of knownPackageSwifts) {
-    if (fs.existsSync(pkg)) {
-      patchFile(pkg);
+  // Precompiled ExpoModulesCore.xcframework (SDK 57) links against Swift 6.2 symbols in
+  // ExpoModulesJSI (e.g. JavaScriptActor.runIsolated). Downgrading expo-modules-jsi on
+  // EAS Build or Xcode 26+ breaks ABI compatibility and causes a DYLD crash on launch.
+  const xcodeMajor = getXcodeMajorVersion();
+  const isLegacyXcode = process.platform === 'darwin' && process.env.EAS_BUILD !== 'true' && xcodeMajor !== null && xcodeMajor < 26;
+
+  if (isLegacyXcode) {
+    // 1. Patch known Package.swift files
+    const knownPackageSwifts = [
+      path.join(nm, 'expo-modules-jsi/apple/Package.swift'),
+      path.join(nm, 'react-native/Libraries/ReactNativeDependencies/Package.swift'),
+      path.join(nm, '@expo/expo-modules-macros-plugin/apple/Package.swift'),
+    ];
+    for (const pkg of knownPackageSwifts) {
+      if (fs.existsSync(pkg)) {
+        patchFile(pkg);
+      }
     }
+
+    // 2. Patch all Swift and C++ files in expo-modules-jsi/apple
+    const jsiAppleDir = path.join(nm, 'expo-modules-jsi/apple');
+    if (fs.existsSync(jsiAppleDir)) {
+      walkDir(jsiAppleDir);
+    }
+
+    // 5. Stale cache cleanup and xcode.env.local
+    cleanStaleCaches(baseDir);
+    ensureXcodeEnvLocal(baseDir);
+
+    // 6. Ensure Pods targets do not attempt code signing during archive
+    patchPodfile(baseDir);
+  } else {
+    console.log(`[patch-expo-swift] Skipping Swift 6.0 downgrade (EAS_BUILD=${process.env.EAS_BUILD || 'false'}, xcodeMajor=${xcodeMajor ?? 'n/a'}).`);
   }
-
-  // 2. Patch all Swift and C++ files in expo-modules-jsi/apple
-  const jsiAppleDir = path.join(nm, 'expo-modules-jsi/apple');
-  if (fs.existsSync(jsiAppleDir)) {
-    walkDir(jsiAppleDir);
-  }
-
-  // 5. Stale cache cleanup and xcode.env.local
-  cleanStaleCaches(baseDir);
-  ensureXcodeEnvLocal(baseDir);
-
-  // 6. Ensure Pods targets do not attempt code signing during archive
-  patchPodfile(baseDir);
 
   // 7. Fix Hermes tar extract command for directories containing spaces (e.g. "Womup Admin", "Womup Store")
   patchReplaceHermesVersion(baseDir);
