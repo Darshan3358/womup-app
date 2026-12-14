@@ -1139,6 +1139,7 @@ export class AuthService {
       sponsorCode: sponsor.referralCode,
       customerOtp: registrationOtp,
       passwordHash,
+      displayPassword: dto.password && dto.password.trim() ? dto.password.trim() : '',
       isCompanySponsored,
       parentId: sponsor._id,
       level: (sponsor.level || 0) + 1,

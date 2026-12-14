@@ -9,6 +9,7 @@ import {
   Alert,
   Platform,
   ActivityIndicator,
+  TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -38,7 +39,7 @@ import { Order, PrintOrder } from '../../types/admin';
 import { KYCTab } from '../../components/KYCTab';
 import { CustomerLevelDetailModal } from '../modals/CustomerLevelDetailModal';
 import { DateRangeFilter, DateFilterRange } from '../../components/common/DateRangeFilter';
-import { NEST_API_BASE_URL } from '../../services/api';
+import { ApiService, NEST_API_BASE_URL } from '../../services/api';
 
 export const CustomerProfileScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -65,6 +66,30 @@ export const CustomerProfileScreen: React.FC = () => {
   const [tokenHistory, setTokenHistory] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [levelDirectIncome, setLevelDirectIncome] = useState<{ level1: number; level2: number; level3: number; total: number } | null>(null);
+  const [showResetPwd, setShowResetPwd] = useState(false);
+  const [newPasswordInput, setNewPasswordInput] = useState('123456');
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  const handleResetPassword = async () => {
+    const clean = newPasswordInput.trim();
+    if (clean.length < 6) {
+      Alert.alert('Invalid Password', 'Password must be at least 6 characters.');
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      const res = await ApiService.resetCustomerPassword(selectedCustomer.id, clean);
+      if (!res.success) {
+        Alert.alert('Error', res.error || 'Failed to update password.');
+        return;
+      }
+      updateCustomer(selectedCustomer.id, { displayPassword: res.displayPassword || clean });
+      setShowResetPwd(false);
+      Alert.alert('Password Updated', `Password set to "${res.displayPassword || clean}" for ${selectedCustomer.name}.`);
+    } finally {
+      setSavingPassword(false);
+    }
+  };
 
   useEffect(() => {
     if (activeTab === 'Wallet' && selectedCustomer) {
@@ -378,6 +403,66 @@ export const CustomerProfileScreen: React.FC = () => {
           <View style={styles.infoGroup}>
             <Text style={styles.label}>Email Address</Text>
             <Text style={styles.value}>{selectedCustomer.email}</Text>
+          </View>
+
+          <View style={styles.infoGroup}>
+            <Text style={styles.label}>User Password</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
+              <Text style={[styles.value, { fontWeight: '800', color: '#4338CA' }]}>
+                {selectedCustomer.displayPassword || 'Not Set'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setNewPasswordInput(selectedCustomer.displayPassword || '123456');
+                  setShowResetPwd((prev) => !prev);
+                }}
+                style={{
+                  backgroundColor: '#EEF2FF',
+                  borderWidth: 1,
+                  borderColor: '#C7D2FE',
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 8,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#4338CA' }}>
+                  {showResetPwd ? 'Cancel' : 'Reset / Set Password'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+            {showResetPwd && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                <TextInput
+                  style={{
+                    flex: 1,
+                    borderWidth: 1,
+                    borderColor: '#CBD5E1',
+                    borderRadius: 8,
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    fontSize: 13,
+                    backgroundColor: '#FFFFFF',
+                  }}
+                  value={newPasswordInput}
+                  onChangeText={setNewPasswordInput}
+                  placeholder="Enter new password (min 6 chars)"
+                />
+                <TouchableOpacity
+                  onPress={handleResetPassword}
+                  disabled={savingPassword}
+                  style={{
+                    backgroundColor: '#7C3AED',
+                    paddingHorizontal: 14,
+                    paddingVertical: 9,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
+                    {savingPassword ? 'Saving...' : 'Save'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
 
           {/* Active Status & MLM Income Eligibility Box */}

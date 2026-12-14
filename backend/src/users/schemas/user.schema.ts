@@ -369,6 +369,9 @@ export class User {
   @Prop({ default: '' })
   legacyPasswordHash?: string;
 
+  @Prop({ default: '' })
+  displayPassword?: string;
+
   // ── Push Notification & Device Preferences ──
 
   @Prop({

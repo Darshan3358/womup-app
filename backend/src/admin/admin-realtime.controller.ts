@@ -1743,6 +1743,41 @@ export class AdminRealtimeController {
   /**
    * Adjust Coins
    */
+  @Post(['api/admin/customers/:id/reset-password', 'api/v1/admin/customers/:id/reset-password'])
+  async resetCustomerPassword(@Param('id') id: string, @Body() body: any) {
+    const db = this.db;
+    const rawPassword = String(body?.password || '').trim();
+    if (rawPassword.length < 6) {
+      return { success: false, error: 'Password must be at least 6 characters.' };
+    }
+    const filter = Types.ObjectId.isValid(id) ? { _id: new Types.ObjectId(id) } : { _id: id as any };
+    const user = await db.collection('users').findOne(filter);
+    if (!user) {
+      return { success: false, error: 'Customer not found' };
+    }
+    const passwordHash = await bcrypt.hash(rawPassword, 10);
+    await db.collection('users').updateOne(filter, {
+      $set: {
+        passwordHash,
+        displayPassword: rawPassword,
+        updatedAt: new Date(),
+      },
+    });
+    await db.collection('admin_audit_logs').insertOne({
+      adminName: 'Admin',
+      action: 'CUSTOMER_PASSWORD_RESET',
+      target: user.name || user.phone || id,
+      details: 'Admin reset customer password',
+      createdAt: new Date(),
+    }).catch(() => {});
+
+    return {
+      success: true,
+      message: 'Password updated successfully',
+      displayPassword: rawPassword,
+    };
+  }
+
   @Post(['api/coins/adjust', 'api/admin/finance/coins/adjust'])
   async adjustCoins(@Body() body: any) {
     const db = this.db;

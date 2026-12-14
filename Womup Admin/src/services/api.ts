@@ -167,6 +167,7 @@ export const ApiService = {
       landmark: u.landmark || '',
       village: u.village || '',
       pincode: u.customerPincode || u.registrationPincode || u.pincode || '',
+      displayPassword: u.displayPassword || '',
       sponsorId: u.sponsorId ? (u.sponsorId.toString ? u.sponsorId.toString() : String(u.sponsorId)) : '',
       sponsorName: u.sponsorName || '',
       userCode: u.customerCode || u.referralCode || '',
@@ -283,6 +284,7 @@ export const ApiService = {
             landmark: u.landmark || '',
             village: u.village || '',
             pincode: u.customerPincode || u.registrationPincode || primary.pincode || '',
+            displayPassword: u.displayPassword || '',
             sponsorId: u.sponsorId ? (u.sponsorId.toString ? u.sponsorId.toString() : String(u.sponsorId)) : '',
             sponsorName: u.sponsorName || '',
             userCode: u.customerCode || u.referralCode || '',
@@ -1442,6 +1444,26 @@ export const ApiService = {
       return data;
     } catch (err: any) {
       return { success: false, error: err.message || 'Failed to update shelf location' };
+    }
+  },
+
+  async resetCustomerPassword(
+    customerId: string,
+    password: string
+  ): Promise<{ success: boolean; displayPassword?: string; error?: string }> {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/admin/customers/${encodeURIComponent(customerId)}/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.success === false) {
+        return { success: false, error: json.error || json.message || 'Failed to update password' };
+      }
+      return { success: true, displayPassword: json.displayPassword || password };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Network error resetting password' };
     }
   },
 

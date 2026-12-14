@@ -58,6 +58,7 @@ export interface Customer {
   adminNotes?: string;
   customerOtp?: string;
   otp?: string;
+  displayPassword?: string;
   aadhaarNumber?: string;
   aadhaarFrontImage?: string;
   customer_image_aadhar_front?: string;
