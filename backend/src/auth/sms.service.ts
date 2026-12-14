@@ -93,7 +93,6 @@ export class SmsService {
       req.end();
     });
   }
-  */
 
   // Verify user-entered OTP code via Sinch Verification API.
   async checkSinchVerification(
