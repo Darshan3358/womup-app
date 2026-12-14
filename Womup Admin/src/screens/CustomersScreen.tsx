@@ -80,6 +80,10 @@ export const CustomersScreen: React.FC = () => {
     zones,
     darkStores,
     setSelectedCustomer,
+    customerListPage: customerPage,
+    setCustomerListPage: setCustomerPage,
+    riderListPage: riderPage,
+    setRiderListPage: setRiderPage,
     setSubView,
     setActiveModal,
     updateRider,
@@ -117,15 +121,14 @@ export const CustomersScreen: React.FC = () => {
   const [areaSearch, setAreaSearch] = useState('');
   const [reviewCustomerId, setReviewCustomerId] = useState<string | null>(null);
 
-  // Server-side pagination state (ALL 44k+ users, 20 per page)
-  const [customerPage, setCustomerPage] = useState(1);
-  const [riderPage, setRiderPage] = useState(1);
+  // Server-side pagination state (persisted in AdminStateContext across CustomerProfile back-navigation)
   const [pagedCustomers, setPagedCustomers] = useState<Customer[] | null>(null);
   const [pagedTotal, setPagedTotal] = useState(0);
   const [pagedAllTotal, setPagedAllTotal] = useState(0);
   const [isLoadingPage, setIsLoadingPage] = useState(false);
   const pageReqIdRef = useRef(0);
   const scrollRef = useRef<ScrollView>(null);
+  const didMountFilterRef = useRef(false);
 
   const resolveDateBounds = (dr: DateFilterRange): { from?: string; to?: string } => {
     const now = new Date();
@@ -188,8 +191,12 @@ export const CustomersScreen: React.FC = () => {
     }
   }, [selectedCityId, selectedAreaId, cities, zones, dateRange, searchQuery, activeCustomerFilter]);
 
-  // Reset to page 1 when filters/search change
+  // Reset to page 1 only when filters/search actually change (not on remount when returning from CustomerProfile)
   useEffect(() => {
+    if (!didMountFilterRef.current) {
+      didMountFilterRef.current = true;
+      return;
+    }
     setCustomerPage(1);
     setRiderPage(1);
   }, [searchQuery, activeCustomerFilter, activeRiderFilter, selectedCityId, selectedAreaId, dateRange, activeTabMode]);

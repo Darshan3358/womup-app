@@ -232,6 +232,11 @@ interface AdminStateContextType {
     reason: string,
     userId?: string
   ) => Promise<{ success: boolean; balance?: number; error?: string }>;
+
+  customerListPage: number;
+  setCustomerListPage: React.Dispatch<React.SetStateAction<number>>;
+  riderListPage: number;
+  setRiderListPage: React.Dispatch<React.SetStateAction<number>>;
 }
 
 const AdminStateContext = createContext<AdminStateContextType | undefined>(undefined);
@@ -488,6 +493,8 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [campaigns, setCampaigns] = useState<MarketingCampaign[]>([]);
   const [coinLedger, setCoinLedger] = useState<CoinLedgerItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [customerListPage, setCustomerListPage] = useState<number>(1);
+  const [riderListPage, setRiderListPage] = useState<number>(1);
 
   const logAudit = (action: string, target: string, details: string) => {
     const newLog: AuditLogItem = {
@@ -1984,6 +1991,10 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         totalShoppingCoins,
         selectedCustomer,
         setSelectedCustomer,
+        customerListPage,
+        setCustomerListPage,
+        riderListPage,
+        setRiderListPage,
         riders,
         selectedRider,
         setSelectedRider,
