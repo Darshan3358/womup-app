@@ -196,6 +196,16 @@ export const S07_OtpVerificationScreen: React.FC = () => {
           </Text>
         </TouchableOpacity>
 
+        {/* Default Mobile OTP Hint */}
+        {!isEmailAuth && (
+          <View style={styles.defaultOtpBanner}>
+            <Ionicons name="key-outline" size={15} color={COLORS.hotPink} />
+            <Text style={styles.defaultOtpText}>
+              OTP is <Text style={styles.defaultOtpCode}>123456</Text>
+            </Text>
+          </View>
+        )}
+
         {/* 6 OTP Digit Boxes */}
         <View style={styles.otpBoxesRow}>
           {otp.map((digit, index) => {

@@ -229,18 +229,21 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 mins per SRS Section 11
     const dualEmail = rawEmail && rawEmail.includes('@') ? rawEmail : '';
 
-    const useSinchVerify = this.smsService.isSinchVerificationEnabled();
-    const otp = useSinchVerify ? '' : this.smsService.generateOtp();
-    const otpHash = useSinchVerify ? 'SINCH_VERIFY' : this.smsService.hashOtp(otp);
-
-    if (useSinchVerify) {
-      const sinchRes = await this.smsService.startSinchVerification(fullNumber);
-      if (!sinchRes.ok) {
-        throw new BadRequestException(sinchRes.error || 'Could not send SMS OTP. Please check the mobile number.');
-      }
-    } else {
-      await this.smsService.sendOtpSms(fullNumber, otp);
-    }
+    // Sinch Verification API commented out — default 123456 OTP used for all mobile number OTP requests
+    // const useSinchVerify = this.smsService.isSinchVerificationEnabled();
+    // const otp = useSinchVerify ? '' : this.smsService.generateOtp();
+    // const otpHash = useSinchVerify ? 'SINCH_VERIFY' : this.smsService.hashOtp(otp);
+    //
+    // if (useSinchVerify) {
+    //   const sinchRes = await this.smsService.startSinchVerification(fullNumber);
+    //   if (!sinchRes.ok) {
+    //     throw new BadRequestException(sinchRes.error || 'Could not send SMS OTP. Please check the mobile number.');
+    //   }
+    // } else {
+    //   await this.smsService.sendOtpSms(fullNumber, otp);
+    // }
+    const otp = '123456';
+    const otpHash = this.smsService.hashOtp(otp);
 
     await this.otpModel.create({
       phoneNumber: fullNumber,
@@ -514,11 +517,12 @@ export class AuthService {
     submittedOtp: string,
     _fallbackPhone: string = '',
   ): Promise<boolean> {
-    if (record.otpHash === 'SINCH_VERIFY') {
-      const checkTarget = record.phoneNumber || record.phone || _fallbackPhone;
-      const sinchCheck = await this.smsService.checkSinchVerification(checkTarget, submittedOtp);
-      return sinchCheck.verified;
-    }
+    // Sinch Verification API check commented out while using default 123456 mobile OTP
+    // if (record.otpHash === 'SINCH_VERIFY') {
+    //   const checkTarget = record.phoneNumber || record.phone || _fallbackPhone;
+    //   const sinchCheck = await this.smsService.checkSinchVerification(checkTarget, submittedOtp);
+    //   return sinchCheck.verified;
+    // }
     return (
       this.smsService.verifyOtpHash(submittedOtp, record.otpHash || '') ||
       this.emailService.verifyOtpHash(submittedOtp, record.otpHash || '')
