@@ -249,10 +249,12 @@ export const AuthService = {
     aadhaarFrontImage?: string,
     aadhaarBackImage?: string,
     password?: string,
+    email?: string,
   ): Promise<{ success: boolean; user?: any; token?: string; message?: string }> {
     const res = await api.post<any>('/auth/register', {
       verificationId,
       name,
+      email: email?.trim().toLowerCase() || undefined,
       phone,
       referralCode: referralCode || sponsorCode,
       sponsorCode: sponsorCode || referralCode,

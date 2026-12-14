@@ -311,8 +311,9 @@ export const S08_CreateAccountScreen: React.FC = () => {
     if (!surname.trim()) newErrors.surname = 'Please enter your last name as per Aadhar card';
     const computedName = `${firstName.trim()} ${surname.trim()}`.trim();
 
-    // Email hidden in registration form for now (preserved, not removed)
-    // if (!email.trim() || !email.includes('@')) newErrors.email = 'Please enter a valid email address';
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      newErrors.email = 'Please enter a valid email address';
+    }
 
     const cleanPhone = phone.replace(/\D/g, '');
     if (!cleanPhone || !/^[6-9]\d{9}$/.test(cleanPhone)) {
@@ -417,6 +418,7 @@ export const S08_CreateAccountScreen: React.FC = () => {
           aadhaarFrontUrl || undefined,
           aadhaarBackUrl || undefined,
           password.trim(),
+          email.trim().toLowerCase(),
         );
         setIsSubmitting(false);
         if (res.success && res.user) {
@@ -639,28 +641,36 @@ export const S08_CreateAccountScreen: React.FC = () => {
           </View>
           {errors.surname ? <Text style={styles.errorText}>{errors.surname}</Text> : null}
 
-          {/* Verified Email Input (Hidden in registration form for now — preserved, not removed)
+          {/* Email Address Input */}
           <View style={styles.labelRow}>
-            <Text style={styles.label}>Email Address</Text>
-            <View style={styles.verifiedBadge}>
-              <Ionicons name="checkmark-circle" size={14} color={COLORS.success} />
-              <Text style={styles.verifiedText}>Verified</Text>
-            </View>
+            <Text style={styles.label}>
+              Email Address <Text style={styles.requiredAsterisk}>*</Text>
+            </Text>
+            {Boolean(user.email) && (
+              <View style={styles.verifiedBadge}>
+                <Ionicons name="checkmark-circle" size={14} color={COLORS.success} />
+                <Text style={styles.verifiedText}>Verified</Text>
+              </View>
+            )}
           </View>
-          <View style={[styles.inputContainer, styles.readOnlyContainer, errors.email ? styles.inputError : null]}>
-            <Ionicons name="mail-outline" size={18} color={COLORS.success} style={styles.inputIcon} />
+          <View style={[styles.inputContainer, user.email ? styles.readOnlyContainer : null, errors.email ? styles.inputError : null]}>
+            <Ionicons name="mail-outline" size={18} color={user.email ? COLORS.success : COLORS.textMuted} style={styles.inputIcon} />
             <TextInput
-              style={[styles.input, styles.readOnlyInput]}
-              placeholder="Enter your email"
+              style={[styles.input, user.email ? styles.readOnlyInput : null]}
+              placeholder="Enter your email address"
               placeholderTextColor={COLORS.secondaryText}
               keyboardType="email-address"
               autoCapitalize="none"
-              editable={false}
+              autoCorrect={false}
+              editable={!user.email}
               value={email}
+              onChangeText={(text) => {
+                setEmail(text);
+                if (errors.email) setErrors({ ...errors, email: undefined });
+              }}
             />
           </View>
           {errors.email ? <Text style={styles.errorText}>{errors.email}</Text> : null}
-          */}
 
           {/* Mobile Number Input */}
           <Text style={styles.label}>
