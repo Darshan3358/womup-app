@@ -6,14 +6,21 @@ release-apks/
 *.apk
 *.pptx
 *.docx
+*.pdf
+*.pages
+*.sql
 
-# Ignore sub-projects in workspace
+# Ignore sub-projects and large data dumps in workspace
 Womup Admin/
 Womup Rider/
 Womup Store/
 Womup Vendor/
 Z website womup/
 Z website womup /
+Z website womup
 backend/
 dist/
 docs/
+JSON DATA COMPARE/
+SQLDATA INTO JSON/
+womup_02_12_2026_json/

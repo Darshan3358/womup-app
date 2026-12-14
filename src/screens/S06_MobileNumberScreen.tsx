@@ -41,6 +41,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
 
   // Register Form States (Mobile OTP or Email OTP per user choice)
   const ENABLE_PHONE_REGISTRATION = true;
+  const ENABLE_EMAIL_REGISTRATION = false; // Hidden for now (preserved, not removed)
   const [registerMethod, setRegisterMethod] = useState<'PHONE' | 'EMAIL'>('PHONE');
   const [registerPhone, setRegisterPhone] = useState(
     user.phoneNumber ? user.phoneNumber.replace(/^\+91/, '').replace(/\D/g, '') : ''
@@ -296,8 +297,8 @@ export const S06_MobileNumberScreen: React.FC = () => {
             </Text>
           </View>
 
-          {activeTab === 'REGISTER' && ENABLE_PHONE_REGISTRATION && (
-            /* Method Switcher for Register: Mobile or Email (Preserved - hidden while SMS OTP gateway is inactive) */
+          {activeTab === 'REGISTER' && ENABLE_PHONE_REGISTRATION && ENABLE_EMAIL_REGISTRATION && (
+            /* Method Switcher for Register: Mobile or Email (Preserved - hidden while Email registration is disabled) */
             <View style={styles.methodSelectorContainer}>
               <TouchableOpacity
                 style={[

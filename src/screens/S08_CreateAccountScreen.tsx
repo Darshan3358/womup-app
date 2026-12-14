@@ -311,7 +311,8 @@ export const S08_CreateAccountScreen: React.FC = () => {
     if (!surname.trim()) newErrors.surname = 'Please enter your last name as per Aadhar card';
     const computedName = `${firstName.trim()} ${surname.trim()}`.trim();
 
-    if (!email.trim() || !email.includes('@')) newErrors.email = 'Please enter a valid email address';
+    // Email hidden in registration form for now (preserved, not removed)
+    // if (!email.trim() || !email.includes('@')) newErrors.email = 'Please enter a valid email address';
 
     const cleanPhone = phone.replace(/\D/g, '');
     if (!cleanPhone || !/^[6-9]\d{9}$/.test(cleanPhone)) {
@@ -638,7 +639,7 @@ export const S08_CreateAccountScreen: React.FC = () => {
           </View>
           {errors.surname ? <Text style={styles.errorText}>{errors.surname}</Text> : null}
 
-          {/* Verified Email Input */}
+          {/* Verified Email Input (Hidden in registration form for now — preserved, not removed)
           <View style={styles.labelRow}>
             <Text style={styles.label}>Email Address</Text>
             <View style={styles.verifiedBadge}>
@@ -659,6 +660,7 @@ export const S08_CreateAccountScreen: React.FC = () => {
             />
           </View>
           {errors.email ? <Text style={styles.errorText}>{errors.email}</Text> : null}
+          */}
 
           {/* Mobile Number Input */}
           <Text style={styles.label}>

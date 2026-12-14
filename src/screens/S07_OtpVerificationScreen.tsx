@@ -196,6 +196,16 @@ export const S07_OtpVerificationScreen: React.FC = () => {
           </Text>
         </TouchableOpacity>
 
+        {/* Default Mobile OTP Hint */}
+        {!isEmailAuth && (
+          <View style={styles.defaultOtpBanner}>
+            <Ionicons name="key-outline" size={15} color={COLORS.hotPink} />
+            <Text style={styles.defaultOtpText}>
+              OTP is <Text style={styles.defaultOtpCode}>123456</Text>
+            </Text>
+          </View>
+        )}
+
         {/* 6 OTP Digit Boxes */}
         <View style={styles.otpBoxesRow}>
           {otp.map((digit, index) => {
@@ -401,6 +411,29 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: COLORS.hotPink,
+  },
+  defaultOtpBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFF1F6',
+    borderColor: '#FBCFE8',
+    borderWidth: 1,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    marginBottom: 12,
+    gap: 6,
+  },
+  defaultOtpText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.navy,
+  },
+  defaultOtpCode: {
+    fontWeight: '800',
+    color: COLORS.hotPink,
+    letterSpacing: 1.5,
   },
   spamTipBadge: {
     flexDirection: 'row',
