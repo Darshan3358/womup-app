@@ -31,6 +31,7 @@ import { ZoneGmvShareCard, ZoneShareItem } from '../components/dashboard/ZoneGmv
 import { QuickActionsCard } from '../components/dashboard/QuickActionsCard';
 import { SystemStatusCard } from '../components/dashboard/SystemStatusCard';
 import { DashboardKpiSkeleton } from '../components/common/Skeleton';
+import { DateRangeFilter, DateFilterRange } from '../components/common/DateRangeFilter';
 import { ApiService } from '../services/api';
 
 export const DashboardScreen: React.FC = () => {
@@ -53,6 +54,8 @@ export const DashboardScreen: React.FC = () => {
   const [selectedCityId, setSelectedCityId] = useState<string>('ALL');
   const [selectedAreaId, setSelectedAreaId] = useState<string>('ALL');
   const [dateFilter, setDateFilter] = useState<'Today' | 'All Time'>('All Time');
+  const [usersDateRange, setUsersDateRange] = useState<DateFilterRange>({ preset: 'All Time' });
+  const [filteredDbCustomerCount, setFilteredDbCustomerCount] = useState<number | null>(null);
   const [vendorsList, setVendorsList] = useState<any[]>([]);
   const [liveDbCustomerCount, setLiveDbCustomerCount] = useState<number>(0);
 
@@ -65,7 +68,28 @@ export const DashboardScreen: React.FC = () => {
     }).catch(() => {});
   }, []);
 
-  const effectiveTotalCustomers = liveDbCustomerCount > 0 ? liveDbCustomerCount : (totalUsers > 0 ? totalUsers : customers.length);
+  useEffect(() => {
+    if (usersDateRange.preset === 'All Time' || (!usersDateRange.startDate && !usersDateRange.endDate)) {
+      setFilteredDbCustomerCount(null);
+      return;
+    }
+    const fromIso = usersDateRange.startDate ? `${usersDateRange.startDate}T00:00:00.000Z` : undefined;
+    const toIso = usersDateRange.endDate ? `${usersDateRange.endDate}T23:59:59.999Z` : undefined;
+    ApiService.fetchPaginatedCustomers({ page: 1, limit: 1, from: fromIso, to: toIso })
+      .then((res) => {
+        setFilteredDbCustomerCount(typeof res.total === 'number' ? res.total : 0);
+      })
+      .catch(() => {});
+  }, [usersDateRange]);
+
+  const effectiveTotalCustomers =
+    filteredDbCustomerCount !== null
+      ? filteredDbCustomerCount
+      : liveDbCustomerCount > 0
+      ? liveDbCustomerCount
+      : totalUsers > 0
+      ? totalUsers
+      : customers.length;
 
   // Modals for filters
   const [showCityPicker, setShowCityPicker] = useState(false);
@@ -364,6 +388,18 @@ export const DashboardScreen: React.FC = () => {
           setDateFilter((prev) => (prev === 'Today' ? 'All Time' : 'Today'))
         }
       />
+
+      {/* Total Users Date Customization */}
+      <View style={{ marginBottom: 8 }}>
+        <Text style={{ fontSize: 11, fontWeight: '700', color: '#64748B', marginBottom: 4, textTransform: 'uppercase' }}>
+          Total Users Date Filter ({usersDateRange.preset === 'Custom' && usersDateRange.startDate ? `${usersDateRange.startDate} → ${usersDateRange.endDate || usersDateRange.startDate}` : usersDateRange.preset})
+        </Text>
+        <DateRangeFilter
+          currentPreset={usersDateRange.preset}
+          onFilterChange={setUsersDateRange}
+          compact
+        />
+      </View>
 
       {/* 2. 2x2 KPI Metric Grid */}
       {isLoading ? (

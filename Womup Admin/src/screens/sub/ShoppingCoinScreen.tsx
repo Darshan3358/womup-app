@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -7,31 +7,89 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
-import { Coins, Plus, TrendingUp, ArrowDownRight, ArrowUpRight } from 'lucide-react-native';
+import { Coins, Plus, Search, ArrowDownRight, ArrowUpRight } from 'lucide-react-native';
 import { COLORS, RADIUS, SPACING } from '../../theme';
 import { useAdminState } from '../../context/AdminStateContext';
+import { ApiService } from '../../services/api';
 
 export const ShoppingCoinScreen: React.FC = () => {
   const { coinLedger, addShoppingCoinAdjustment } = useAdminState();
 
   const [userName, setUserName] = useState('');
+  const [selectedUser, setSelectedUser] = useState<{ id: string; name: string; phone?: string; balance?: number } | null>(null);
+  const [userSuggestions, setUserSuggestions] = useState<any[]>([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
   const [amountStr, setAmountStr] = useState('');
   const [reason, setReason] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [ledgerSearch, setLedgerSearch] = useState('');
 
   const totalIssued = coinLedger.filter((c) => c.amount > 0).reduce((sum, c) => sum + c.amount, 0);
   const totalRedeemed = Math.abs(coinLedger.filter((c) => c.amount < 0).reduce((sum, c) => sum + c.amount, 0));
 
-  const handleAdjustment = () => {
-    const amount = parseInt(amountStr, 10);
-    if (isNaN(amount) || !userName || !reason) {
-      Alert.alert('Validation Error', 'Please provide User Name, Amount, and Reason.');
+  const filteredLedger = useMemo(() => {
+    const q = ledgerSearch.trim().toLowerCase();
+    if (!q) return coinLedger;
+    return coinLedger.filter(
+      (c) =>
+        (c.userName || '').toLowerCase().includes(q) ||
+        (c.reason || '').toLowerCase().includes(q)
+    );
+  }, [coinLedger, ledgerSearch]);
+
+  const handleUserSearchChange = async (text: string) => {
+    setUserName(text);
+    setSelectedUser(null);
+    if (text.trim().length < 2) {
+      setUserSuggestions([]);
       return;
     }
-    addShoppingCoinAdjustment(userName, amount, reason);
-    setAmountStr('');
-    setReason('');
-    Alert.alert('Coins Adjusted', `${amount > 0 ? '+' : ''}${amount} Shopping Coins assigned to ${userName}.`);
+    try {
+      setSearchingUsers(true);
+      const res = await ApiService.fetchPaginatedCustomers({ search: text.trim(), limit: 5 });
+      setUserSuggestions(res.customers || []);
+    } catch {
+      setUserSuggestions([]);
+    } finally {
+      setSearchingUsers(false);
+    }
+  };
+
+  const handleAdjustment = async () => {
+    const amount = parseInt(amountStr, 10);
+    if (isNaN(amount) || amount === 0 || !userName.trim() || !reason.trim()) {
+      Alert.alert('Validation Error', 'Please select a Customer and enter a non-zero Amount and Reason.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await addShoppingCoinAdjustment(
+        selectedUser?.name || userName.trim(),
+        amount,
+        reason.trim(),
+        selectedUser?.id
+      );
+      if (!res.success) {
+        Alert.alert('Adjustment Failed', res.error || 'Could not adjust Shopping Coins.');
+        return;
+      }
+      setAmountStr('');
+      setReason('');
+      setUserSuggestions([]);
+      if (selectedUser && typeof res.balance === 'number') {
+        setSelectedUser({ ...selectedUser, balance: res.balance });
+      }
+      Alert.alert(
+        'Coins Adjusted',
+        `${amount > 0 ? '+' : ''}${amount} Shopping Coins applied to ${selectedUser?.name || userName}.${
+          typeof res.balance === 'number' ? `\nNew Balance: ${res.balance} SC` : ''
+        }`
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -56,20 +114,48 @@ export const ShoppingCoinScreen: React.FC = () => {
         <Text style={styles.cardSub}>Issue promotional coins or adjust user balances with full ledger trace</Text>
 
         <View style={styles.formGroup}>
-          <Text style={styles.label}>Customer Name</Text>
+          <Text style={styles.label}>Customer (Name, Phone, or Referral Code)</Text>
           <TextInput
             style={styles.input}
             value={userName}
-            onChangeText={setUserName}
-            placeholder="e.g. Rahul Sharma"
+            onChangeText={handleUserSearchChange}
+            placeholder="Search by name, phone, or WOM code"
           />
+          {searchingUsers && (
+            <ActivityIndicator size="small" color={COLORS.purple} style={{ marginTop: 6, alignSelf: 'flex-start' }} />
+          )}
+          {selectedUser && (
+            <Text style={{ fontSize: 12, color: COLORS.success, fontWeight: '700', marginTop: 4 }}>
+              Selected: {selectedUser.name} ({selectedUser.phone || 'N/A'}) • Balance: {selectedUser.balance ?? 0} SC
+            </Text>
+          )}
+          {userSuggestions.length > 0 && !selectedUser && (
+            <View style={{ marginTop: 6, borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, backgroundColor: '#F8FAFC' }}>
+              {userSuggestions.map((u) => (
+                <TouchableOpacity
+                  key={u.id}
+                  style={{ padding: 10, borderBottomWidth: 1, borderBottomColor: COLORS.border }}
+                  onPress={() => {
+                    setSelectedUser({ id: u.id, name: u.name, phone: u.phone, balance: u.shoppingCoinBalance });
+                    setUserName(u.name);
+                    setUserSuggestions([]);
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: COLORS.navy }}>{u.name}</Text>
+                  <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
+                    {u.phone || 'No phone'} • {u.referralCode || ''} • {u.shoppingCoinBalance ?? 0} SC
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
         </View>
 
         <View style={styles.formGroup}>
           <Text style={styles.label}>Coin Adjustment Amount (+ or -)</Text>
           <TextInput
             style={styles.input}
-            keyboardType="numeric"
+            keyboardType="numbers-and-punctuation"
             value={amountStr}
             onChangeText={setAmountStr}
             placeholder="100 or -50"
@@ -86,21 +172,36 @@ export const ShoppingCoinScreen: React.FC = () => {
           />
         </View>
 
-        <TouchableOpacity style={styles.adjustBtn} onPress={handleAdjustment}>
-          <Plus size={16} color={COLORS.white} style={{ marginRight: 6 }} />
-          <Text style={styles.adjustBtnText}>Confirm Coin Adjustment</Text>
+        <TouchableOpacity style={styles.adjustBtn} onPress={handleAdjustment} disabled={submitting}>
+          {submitting ? (
+            <ActivityIndicator size="small" color={COLORS.white} />
+          ) : (
+            <>
+              <Plus size={16} color={COLORS.white} style={{ marginRight: 6 }} />
+              <Text style={styles.adjustBtnText}>Confirm Coin Adjustment</Text>
+            </>
+          )}
         </TouchableOpacity>
       </View>
 
       {/* Coin Transaction Ledger */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Live Shopping Coin Ledger History</Text>
-        {coinLedger.length === 0 ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, paddingHorizontal: 10, marginBottom: 10 }}>
+          <Search size={15} color={COLORS.textMuted} style={{ marginRight: 6 }} />
+          <TextInput
+            style={[styles.input, { flex: 1, borderWidth: 0, paddingHorizontal: 0 }]}
+            value={ledgerSearch}
+            onChangeText={setLedgerSearch}
+            placeholder="Filter ledger by customer or reason..."
+          />
+        </View>
+        {filteredLedger.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyText}>No coin transactions recorded yet</Text>
           </View>
         ) : (
-          coinLedger.map((item) => (
+          filteredLedger.map((item) => (
             <View key={item.id} style={styles.ledgerRow}>
               <View style={[styles.typeIcon, item.amount >= 0 ? styles.earnedBg : styles.usedBg]}>
                 {item.amount >= 0 ? (

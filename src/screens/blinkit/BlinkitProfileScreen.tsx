@@ -849,7 +849,9 @@ export const BlinkitProfileScreen: React.FC = () => {
                   ? 'Verified'
                   : user.verificationStatus === 'PENDING' || user.customerKycStatus === 1
                   ? 'Under Review'
-                  : 'Add Details',
+                  : user.verificationStatus === 'REJECTED' || user.customerKycStatus === 3
+                  ? 'Rejected'
+                  : 'Pending KYC',
               onPress: () => setKycModalVisible(true),
             },
           ])}
@@ -886,6 +888,129 @@ export const BlinkitProfileScreen: React.FC = () => {
             },
           ])}
 
+
+          {/* Highlighted Refer & Earn Card with Separate iOS & Play Store Links */}
+          <View
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: 16,
+              padding: 14,
+              marginBottom: 14,
+              borderWidth: 1.5,
+              borderColor: '#E9D5FF',
+              shadowColor: '#7C3AED',
+              shadowOpacity: 0.06,
+              shadowRadius: 8,
+              elevation: 2,
+            }}
+          >
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <View>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: '#1E1B4B' }}>
+                  Refer & Earn ₹20 + 400 Coins
+                </Text>
+                <Text style={{ fontSize: 11, color: '#6B7280', marginTop: 2 }}>
+                  Share your code or download links separately
+                </Text>
+              </View>
+              {Boolean(myReferralCode) && (
+                <TouchableOpacity
+                  onPress={handleCopyReferralId}
+                  style={{
+                    backgroundColor: '#EEF2FF',
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 8,
+                    borderWidth: 1,
+                    borderColor: '#C7D2FE',
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#4338CA' }}>
+                    {copiedReferral ? 'Copied ✓' : myReferralCode}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={async () => {
+                  const refCode = myReferralCode.trim().toUpperCase();
+                  const androidUrl = refCode
+                    ? `https://play.google.com/store/apps/details?id=com.womup.customerapp&hl=en_IN&referrer=${encodeURIComponent(refCode)}`
+                    : 'https://play.google.com/store/apps/details?id=com.womup.customerapp&hl=en_IN';
+                  await Clipboard.setStringAsync(androidUrl).catch(() => {});
+                  Linking.openURL(androidUrl).catch(() => {});
+                }}
+                style={{
+                  flex: 1,
+                  backgroundColor: '#ECFDF5',
+                  borderWidth: 1.5,
+                  borderColor: '#10B981',
+                  borderRadius: 12,
+                  paddingVertical: 10,
+                  paddingHorizontal: 10,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <Ionicons name="logo-google-playstore" size={16} color="#047857" />
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#065F46' }}>
+                  Play Store Link
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={async () => {
+                  const iosUrl = 'https://apps.apple.com/in/app/womart/id6840282161';
+                  await Clipboard.setStringAsync(iosUrl).catch(() => {});
+                  Linking.openURL(iosUrl).catch(() => {});
+                }}
+                style={{
+                  flex: 1,
+                  backgroundColor: '#EFF6FF',
+                  borderWidth: 1.5,
+                  borderColor: '#3B82F6',
+                  borderRadius: 12,
+                  paddingVertical: 10,
+                  paddingHorizontal: 10,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                }}
+              >
+                <Ionicons name="logo-apple-appstore" size={16} color="#1D4ED8" />
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#1E40AF' }}>
+                  iOS App Store
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleShareApp}
+              style={{
+                marginTop: 10,
+                backgroundColor: '#7C3AED',
+                borderRadius: 10,
+                paddingVertical: 9,
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexDirection: 'row',
+                gap: 6,
+              }}
+            >
+              <Ionicons name="share-social-outline" size={15} color="#FFFFFF" />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
+                Share Smart Referral Link
+              </Text>
+            </TouchableOpacity>
+          </View>
 
           {/* Section 4: Other Information */}
           {renderSectionCard('Other Information', [

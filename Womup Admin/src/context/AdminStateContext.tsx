@@ -226,7 +226,12 @@ interface AdminStateContextType {
   cancelAndRefundOrder: (orderId: string, reason: string, isRefunded: boolean) => void;
 
   createOrUpdateCampaign: (campaign: Partial<MarketingCampaign>) => void;
-  addShoppingCoinAdjustment: (userName: string, amount: number, reason: string) => void;
+  addShoppingCoinAdjustment: (
+    userName: string,
+    amount: number,
+    reason: string,
+    userId?: string
+  ) => Promise<{ success: boolean; balance?: number; error?: string }>;
 }
 
 const AdminStateContext = createContext<AdminStateContextType | undefined>(undefined);
@@ -1796,22 +1801,71 @@ export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   };
 
-  const addShoppingCoinAdjustment = (userName: string, amount: number, reason: string) => {
+  const addShoppingCoinAdjustment = async (
+    userName: string,
+    amount: number,
+    reason: string,
+    explicitUserId?: string
+  ): Promise<{ success: boolean; balance?: number; error?: string }> => {
+    let targetId = explicitUserId;
+    let displayName = userName.trim();
+
+    if (!targetId) {
+      const q = displayName.toLowerCase();
+      const localMatch = customers.find(
+        (c) =>
+          c.name.toLowerCase() === q ||
+          (c.phone || '').toLowerCase() === q ||
+          (c.referralCode || '').toLowerCase() === q
+      );
+      if (localMatch) {
+        targetId = localMatch.id;
+        displayName = localMatch.name;
+      } else {
+        try {
+          const searchRes = await ApiService.fetchPaginatedCustomers({ search: displayName, limit: 5 });
+          const remoteMatch = searchRes.customers?.[0];
+          if (remoteMatch) {
+            targetId = remoteMatch.id;
+            displayName = remoteMatch.name;
+          }
+        } catch (_) {}
+      }
+    }
+
+    if (!targetId) {
+      return { success: false, error: `Customer "${userName}" not found in database.` };
+    }
+
+    const res = await ApiService.adjustCoins(
+      targetId,
+      amount >= 0 ? 'BONUS' : 'SPEND',
+      Math.abs(amount),
+      reason
+    );
+
+    if (!res.success) {
+      return { success: false, error: res.error || 'Failed to adjust coins.' };
+    }
+
     const newEntry: CoinLedgerItem = {
       id: 'cl_' + Date.now(),
-      userName,
-      type: 'Adjusted',
+      userName: displayName,
+      type: amount >= 0 ? 'Earned' : 'Used',
       amount,
       reason,
       timestamp: 'Just now',
     };
     setCoinLedger((prev) => [newEntry, ...prev]);
-    logAudit('Shopping Coin Adjusted', userName, `${amount > 0 ? '+' : ''}${amount} coins for "${reason}"`);
-    // Persist to live MongoDB
-    const user = customers.find(c => c.name.toLowerCase() === userName.toLowerCase());
-    if (user) {
-      ApiService.adjustCoins(user.id, amount >= 0 ? 'BONUS' : 'SPEND', Math.abs(amount), reason);
-    }
+    setCustomers((prev) =>
+      prev.map((c) =>
+        c.id === targetId && typeof res.balance === 'number'
+          ? { ...c, shoppingCoinBalance: res.balance }
+          : c
+      )
+    );
+    logAudit('Shopping Coin Adjusted', displayName, `${amount > 0 ? '+' : ''}${amount} coins for "${reason}"`);
+    return { success: true, balance: res.balance };
   };
 
   const updateRider = async (id: string, updates: Partial<DeliveryPartnerItem>): Promise<boolean> => {

@@ -38,6 +38,7 @@ import { DocumentViewerModal } from './DocumentViewerModal';
 import { ApproveModal } from './ApproveModal';
 import { RejectModal } from './RejectModal';
 import { VendorKycReviewModal } from '../../screens/modals/VendorKycReviewModal';
+import { DateRangeFilter, DateFilterRange } from '../common/DateRangeFilter';
 
 interface CategoryQueueViewProps {
   categoryKey: ApprovalCategoryKey;
@@ -57,6 +58,7 @@ export const CategoryQueueView: React.FC<CategoryQueueViewProps> = ({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filterPriority, setFilterPriority] = useState<'ALL' | 'HIGH'>('ALL');
   const [sortOrder, setSortOrder] = useState<'OLDEST' | 'NEWEST'>('OLDEST');
+  const [dateRange, setDateRange] = useState<DateFilterRange>({ preset: 'All Time' });
 
   // Modals state
   const [viewerDocs, setViewerDocs] = useState<ApprovalDocument[]>([]);
@@ -197,6 +199,20 @@ export const CategoryQueueView: React.FC<CategoryQueueViewProps> = ({
   const filteredItems = items
     .filter((i) => {
       if (filterPriority === 'HIGH' && i.priority !== 'HIGH') return false;
+      if (dateRange.preset !== 'All Time' && (dateRange.startDate || dateRange.endDate)) {
+        const rawDt = i.submittedAt;
+        if (!rawDt) return false;
+        const dt = new Date(rawDt);
+        if (isNaN(dt.getTime())) return false;
+        if (dateRange.startDate) {
+          const start = new Date(`${dateRange.startDate}T00:00:00`);
+          if (dt < start) return false;
+        }
+        if (dateRange.endDate) {
+          const end = new Date(`${dateRange.endDate}T23:59:59.999`);
+          if (dt > end) return false;
+        }
+      }
       return true;
     })
     .sort((a, b) => {
@@ -270,6 +286,14 @@ export const CategoryQueueView: React.FC<CategoryQueueViewProps> = ({
               Sort: {sortOrder === 'OLDEST' ? 'Oldest First' : 'Newest First'}
             </Text>
           </TouchableOpacity>
+        </View>
+
+        <View style={{ marginTop: 8 }}>
+          <DateRangeFilter
+            currentPreset={dateRange.preset}
+            onFilterChange={setDateRange}
+            compact
+          />
         </View>
       </View>
 

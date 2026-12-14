@@ -253,6 +253,7 @@ export class AdminRealtimeController {
       // Use a lean projection and cap at latest 500 records to prevent timeouts
       // with 44k+ migrated legacy users in Atlas.
       const userFilter = {
+        isDeleted: { $ne: true },
         role: { $nin: ['DELIVERY_PARTNER', 'delivery_partner', 'ADMIN', 'admin'] },
         _id: {
           $nin: partnerUserIds
@@ -395,7 +396,30 @@ export class AdminRealtimeController {
         stock: Math.max(0, Number(inv.stock ?? inv.availableQty ?? 0)),
         isHiddenInStore: Boolean(inv.isHiddenInStore),
       }));
-      const coinTransactions = await db.collection('coin_transactions').find({}).sort({ createdAt: -1 }).limit(500).toArray();
+      const rawCoinTransactions = await db.collection('coin_transactions').find({}).sort({ createdAt: -1 }).limit(500).toArray();
+      const coinUserMap = new Map<string, string>();
+      for (const u of users) {
+        if (u._id) coinUserMap.set(u._id.toString(), u.name || u.fullName || 'Customer');
+      }
+      const missingCoinUserIds = Array.from(
+        new Set(
+          rawCoinTransactions
+            .map((ct: any) => ct.userId?.toString?.())
+            .filter((id: string | undefined): id is string => Boolean(id) && !coinUserMap.has(id) && Types.ObjectId.isValid(id))
+        )
+      ).map((id) => new Types.ObjectId(id));
+      if (missingCoinUserIds.length > 0) {
+        const extraUsers = await db.collection('users')
+          .find({ _id: { $in: missingCoinUserIds } }, { projection: { name: 1, fullName: 1 } })
+          .toArray();
+        for (const eu of extraUsers) {
+          coinUserMap.set(eu._id.toString(), eu.name || eu.fullName || 'Customer');
+        }
+      }
+      const coinTransactions = rawCoinTransactions.map((ct: any) => ({
+        ...ct,
+        userName: ct.userName || coinUserMap.get(ct.userId?.toString?.() || '') || 'Customer',
+      }));
       const coupons = await db.collection('coupons').find({}).toArray();
       const orderHistory = await db.collection('order_status_history').find({}).sort({ timestamp: -1, createdAt: -1 }).limit(500).toArray();
       const addresses = await db.collection('addresses').find({}).toArray();
@@ -482,6 +506,7 @@ export class AdminRealtimeController {
       .filter(Boolean);
 
     const baseFilter: any = {
+      isDeleted: { $ne: true },
       role: { $nin: ['DELIVERY_PARTNER', 'delivery_partner', 'ADMIN', 'admin'] },
     };
     if (partnerObjectIds.length > 0) {
@@ -1722,15 +1747,21 @@ export class AdminRealtimeController {
   async adjustCoins(@Body() body: any) {
     const db = this.db;
     const { userId, amount, type, reason } = body;
-    const numAmount = Number(amount);
+    const numAmount = Math.abs(Number(amount) || 0);
+    if (!numAmount) {
+      return { success: false, error: 'Invalid coin amount' };
+    }
     const filter = Types.ObjectId.isValid(userId) ? { _id: new Types.ObjectId(userId) } : { _id: userId };
     const user = await db.collection('users').findOne(filter);
     if (!user) {
       return { success: false, error: 'User not found' };
     }
-    const current = (user.shoppingCoins !== undefined ? user.shoppingCoins : user.coins) || 0;
-    const delta = type === 'Debit' ? -Math.abs(numAmount) : Math.abs(numAmount);
+    const current = Number(user.shoppingCoins !== undefined ? user.shoppingCoins : user.coins) || 0;
+    const isDebit = type === 'Debit' || type === 'SPEND';
+    const delta = isDebit ? -numAmount : numAmount;
     const nextBalance = Math.max(0, current + delta);
+    const txType = isDebit ? 'SPEND' : 'EARN';
+    const txDesc = reason || 'Admin adjustment';
 
     await db.collection('users').updateOne(filter, {
       $set: {
@@ -1740,24 +1771,30 @@ export class AdminRealtimeController {
       },
     });
 
-    await db.collection('coin_transactions').insertOne({
+    const txDoc = {
       userId: user._id,
-      amount: Math.abs(numAmount),
-      type: type || 'Credit',
-      reason: reason || 'Admin adjustment',
+      userName: user.name || (user as any).fullName || 'Customer',
+      coins: numAmount,
+      amount: numAmount,
+      type: txType,
+      referenceType: 'ADMIN_ADJUSTMENT',
+      description: txDesc,
+      reason: txDesc,
       balanceBefore: current,
       balanceAfter: nextBalance,
+      status: 'COMPLETED',
       createdAt: new Date(),
-    });
+    };
+    const insertRes = await db.collection('coin_transactions').insertOne(txDoc);
 
     try {
       this.trackingGateway?.server?.emit('coins_updated', {
         userId: user._id.toString(),
         coins: nextBalance,
         shoppingCoins: nextBalance,
-        amount: Math.abs(numAmount),
-        type: type || 'Credit',
-        reason: reason || 'Admin adjustment',
+        amount: numAmount,
+        type: txType,
+        reason: txDesc,
         timestamp: new Date().toISOString(),
       });
       this.trackingGateway?.server?.emit('wallet_updated', {
@@ -1767,7 +1804,12 @@ export class AdminRealtimeController {
       });
     } catch (_) {}
 
-    return { success: true, message: 'Coins adjusted successfully', balance: nextBalance };
+    return {
+      success: true,
+      message: 'Coins adjusted successfully',
+      balance: nextBalance,
+      transaction: { ...txDoc, _id: insertRes.insertedId },
+    };
   }
 
   /**

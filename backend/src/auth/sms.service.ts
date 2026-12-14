@@ -7,29 +7,27 @@ import * as https from 'https';
 export class SmsService {
   private readonly logger = new Logger(SmsService.name);
   private readonly fast2smsKey?: string;
-  // private readonly sinchVerificationKey?: string;
-  // private readonly sinchVerificationSecret?: string;
+  private readonly sinchVerificationKey?: string;
+  private readonly sinchVerificationSecret?: string;
   private readonly isProduction: boolean;
   private readonly testOtp?: string;
 
   constructor(private readonly configService: ConfigService) {
     this.fast2smsKey = this.configService.get<string>('FAST2SMS_API_KEY');
-    // this.sinchVerificationKey = this.configService.get<string>('SINCH_VERIFICATION_KEY');
-    // this.sinchVerificationSecret = this.configService.get<string>('SINCH_VERIFICATION_SECRET');
+    this.sinchVerificationKey = this.configService.get<string>('SINCH_VERIFICATION_KEY');
+    this.sinchVerificationSecret = this.configService.get<string>('SINCH_VERIFICATION_SECRET');
     this.isProduction = this.configService.get<string>('NODE_ENV') === 'production';
     this.testOtp = !this.isProduction ? this.configService.get<string>('TEST_OTP') : undefined;
 
-    // if (this.isSinchVerificationEnabled()) {
-    //   this.logger.log('SmsService initialized with Sinch Verification API (OTP)');
-    // } else
-    if (this.fast2smsKey) {
+    if (this.isSinchVerificationEnabled()) {
+      this.logger.log('SmsService initialized with Sinch Verification API (OTP)');
+    } else if (this.fast2smsKey) {
       this.logger.log('SmsService initialized with Fast2SMS delivery gateway');
     } else {
-      this.logger.warn('Sinch SMS OTP disabled — using default mobile OTP (123456)');
+      this.logger.warn('No SMS gateway configured — using dev simulator OTP');
     }
   }
 
-  /*
   isSinchVerificationEnabled(): boolean {
     return Boolean(this.sinchVerificationKey && this.sinchVerificationSecret);
   }
@@ -148,7 +146,6 @@ export class SmsService {
       req.end();
     });
   }
-  */
 
   /**
    * Generate cryptographically secure random 6-digit OTP

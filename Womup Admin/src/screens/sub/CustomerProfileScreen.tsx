@@ -37,6 +37,7 @@ import { useAdminState } from '../../context/AdminStateContext';
 import { Order, PrintOrder } from '../../types/admin';
 import { KYCTab } from '../../components/KYCTab';
 import { CustomerLevelDetailModal } from '../modals/CustomerLevelDetailModal';
+import { DateRangeFilter, DateFilterRange } from '../../components/common/DateRangeFilter';
 import { NEST_API_BASE_URL } from '../../services/api';
 
 export const CustomerProfileScreen: React.FC = () => {
@@ -59,9 +60,24 @@ export const CustomerProfileScreen: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'Profile' | 'Orders' | 'Wallet' | 'KYC' | 'Token & Income History'>('Orders');
   const [ordersSubTab, setOrdersSubTab] = useState<'All' | 'Store Orders'>('All');
+  const [ordersDateRange, setOrdersDateRange] = useState<DateFilterRange>({ preset: 'All Time' });
   const [showLevelModal, setShowLevelModal] = useState(false);
   const [tokenHistory, setTokenHistory] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [levelDirectIncome, setLevelDirectIncome] = useState<{ level1: number; level2: number; level3: number; total: number } | null>(null);
+
+  useEffect(() => {
+    if (activeTab === 'Wallet' && selectedCustomer) {
+      const custId = selectedCustomer.id || (selectedCustomer as any)._id;
+      fetch(`${NEST_API_BASE_URL}/admin/customers/${custId}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((res) => {
+          const lvl = res?.data?.levelWiseDirectIncome;
+          if (lvl) setLevelDirectIncome(lvl);
+        })
+        .catch(() => {});
+    }
+  }, [activeTab, selectedCustomer]);
 
   useEffect(() => {
     if (activeTab === 'Token & Income History' && selectedCustomer) {
@@ -94,12 +110,22 @@ export const CustomerProfileScreen: React.FC = () => {
 
   const isBlocked = selectedCustomer.status === 'Blocked';
 
-  const customerStoreOrders = orders.filter(
-    (o: Order) =>
+  const customerStoreOrders = orders.filter((o: Order) => {
+    const matchesCustomer =
       o.customerId === selectedCustomer.id ||
       (o.customerName && o.customerName.toLowerCase() === selectedCustomer.name.toLowerCase()) ||
-      o.customerPhone === selectedCustomer.phone
-  );
+      o.customerPhone === selectedCustomer.phone;
+    if (!matchesCustomer) return false;
+    if (ordersDateRange.preset !== 'All Time' && (ordersDateRange.startDate || ordersDateRange.endDate)) {
+      const rawDt = (o as any).createdAt || o.timestamp;
+      if (!rawDt) return false;
+      const dt = new Date(rawDt);
+      if (isNaN(dt.getTime())) return false;
+      if (ordersDateRange.startDate && dt < new Date(`${ordersDateRange.startDate}T00:00:00`)) return false;
+      if (ordersDateRange.endDate && dt > new Date(`${ordersDateRange.endDate}T23:59:59.999`)) return false;
+    }
+    return true;
+  });
 
   const customerPrintOrders = printOrders.filter(
     (p: PrintOrder) =>
@@ -477,6 +503,15 @@ export const CustomerProfileScreen: React.FC = () => {
             </Text>
           </View>
 
+          {/* Date-wise Orders Filter */}
+          <View style={{ marginBottom: 8 }}>
+            <DateRangeFilter
+              currentPreset={ordersDateRange.preset}
+              onFilterChange={setOrdersDateRange}
+              compact
+            />
+          </View>
+
           {/* Sub Filters: All, Store Orders */}
           <View style={styles.orderFilterPills}>
             <TouchableOpacity
@@ -651,13 +686,35 @@ export const CustomerProfileScreen: React.FC = () => {
             <View style={[styles.metricBox, { backgroundColor: '#FEF3C7' }]}>
               <Text style={styles.metricLabel}>Direct App Income</Text>
               <Text style={[styles.metricValue, { color: '#B45309' }]}>
-                ₹{selectedCustomer.appDownloadIncome ?? 0}
+                ₹{levelDirectIncome ? levelDirectIncome.total : (selectedCustomer.appDownloadIncome ?? 0)}
               </Text>
             </View>
             <View style={[styles.metricBox, { backgroundColor: '#F3F4F6' }]}>
               <Text style={styles.metricLabel}>Pending Income</Text>
               <Text style={[styles.metricValue, { color: '#4B5563' }]}>
                 ₹{selectedCustomer.pendingIncome ?? 0}
+              </Text>
+            </View>
+          </View>
+
+          {/* Strict Level-Wise Direct Income Breakdown (L1 / L2 / L3 separated) */}
+          <View style={[styles.metricsRow, { marginTop: 8 }]}>
+            <View style={[styles.metricBox, { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0' }]}>
+              <Text style={[styles.metricLabel, { color: '#047857' }]}>Level 1 Direct Income</Text>
+              <Text style={[styles.metricValue, { color: '#065F46', fontSize: 15 }]}>
+                ₹{levelDirectIncome?.level1 ?? 0}
+              </Text>
+            </View>
+            <View style={[styles.metricBox, { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE' }]}>
+              <Text style={[styles.metricLabel, { color: '#1D4ED8' }]}>Level 2 Direct Income</Text>
+              <Text style={[styles.metricValue, { color: '#1E40AF', fontSize: 15 }]}>
+                ₹{levelDirectIncome?.level2 ?? 0}
+              </Text>
+            </View>
+            <View style={[styles.metricBox, { backgroundColor: '#F5F3FF', borderWidth: 1, borderColor: '#DDD6FE' }]}>
+              <Text style={[styles.metricLabel, { color: '#6D28D9' }]}>Level 3 Direct Income</Text>
+              <Text style={[styles.metricValue, { color: '#5B21B6', fontSize: 15 }]}>
+                ₹{levelDirectIncome?.level3 ?? 0}
               </Text>
             </View>
           </View>

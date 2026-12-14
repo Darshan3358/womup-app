@@ -591,6 +591,7 @@ export class UsersService {
       return {
         bannerType: 'INFO',
         kycStatus: 1,
+        statusLabel: 'Under Review',
         title: 'KYC Under Review',
         subtitle: 'Verification in 24 hours',
         ctaText: 'View Status',
@@ -607,6 +608,7 @@ export class UsersService {
       return {
         bannerType: 'ERROR',
         kycStatus: 3,
+        statusLabel: 'Rejected',
         title: 'KYC Rejected · Resubmit',
         subtitle: `Reason: ${user.kycRejectReason || (user as any).customerAadharRejectionReason || 'Document not clear'}`,
         ctaText: 'Resubmit',
@@ -623,8 +625,9 @@ export class UsersService {
     return {
       bannerType: 'WARNING',
       kycStatus: 0,
-      title: 'Complete KYC · Unlock ₹20 Bonus',
-      subtitle: 'Verify Aadhaar in 2 minutes',
+      statusLabel: 'Pending KYC',
+      title: 'Pending KYC · Unlock ₹20 Bonus',
+      subtitle: 'Verify Aadhaar & PAN in 2 minutes',
       ctaText: 'Verify Now',
       ctaAction: 'OPEN_KYC',
       icon: 'alert-circle',
@@ -824,10 +827,14 @@ export class UsersService {
         .lean()
         .exec();
 
+      const currentParentIdSet = new Set(currentLevelParentIds.map((id) => id.toString()));
       const downlineMembers: any[] = [];
       for (const m of rawMembers) {
         const idStr = m._id?.toString?.();
         if (!idStr || seenIds.has(idStr)) continue;
+        // Prevent Level 3+ members from leaking into Level 2 via stale sponsorId/parentId when referredBy is set
+        const primaryParentId = (m.referredBy || m.sponsorId || (m as any).parentId)?.toString?.();
+        if (!primaryParentId || !currentParentIdSet.has(primaryParentId)) continue;
         seenIds.add(idStr);
         downlineMembers.push(m);
       }
@@ -1479,8 +1486,20 @@ export class UsersService {
   }
 
   // ── Admin Customer & KYC Management Methods ──
-  async adminGetCustomers(query?: { search?: string; kycStatus?: number; isBlocked?: number; page?: number; limit?: number }) {
-    const filter: any = {};
+  async adminGetCustomers(query?: { search?: string; kycStatus?: number; isBlocked?: number; startDate?: string; endDate?: string; page?: number; limit?: number }) {
+    const filter: any = {
+      isDeleted: { $ne: true },
+      role: { $nin: ['DELIVERY_PARTNER', 'delivery_partner', 'ADMIN', 'admin'] },
+    };
+    if (query?.startDate || query?.endDate) {
+      filter.createdAt = {};
+      if (query.startDate) filter.createdAt.$gte = new Date(query.startDate);
+      if (query.endDate) {
+        const end = new Date(query.endDate);
+        end.setHours(23, 59, 59, 999);
+        filter.createdAt.$lte = end;
+      }
+    }
     if (query?.search) {
       const regex = new RegExp(query.search, 'i');
       filter.$or = [
@@ -1535,11 +1554,36 @@ export class UsersService {
     const downlineLevels = await this.get7LevelDownline(customer._id);
     const teamSize = downlineLevels.reduce((acc, lvl) => acc + lvl.length, 0);
 
+    // Compute strict level-wise App Download Direct Income (Level 1 / Level 2 / Level 3)
+    const appDownloadTxs = await this.incomeTxModel
+      .find({ userId: customer._id, type: 'APP_DOWNLOAD' })
+      .select('amount description level')
+      .lean()
+      .exec();
+
+    let level1DirectIncome = 0;
+    let level2DirectIncome = 0;
+    let level3DirectIncome = 0;
+    for (const tx of appDownloadTxs as any[]) {
+      const amt = Number(tx.amount) || 0;
+      const desc = String(tx.description || '');
+      const lvl = Number(tx.level) || (desc.includes('Level 1') ? 1 : desc.includes('Level 2') ? 2 : desc.includes('Level 3') ? 3 : 0);
+      if (lvl === 1) level1DirectIncome += amt;
+      else if (lvl === 2) level2DirectIncome += amt;
+      else if (lvl === 3) level3DirectIncome += amt;
+    }
+
     return {
       success: true,
       data: {
         ...customer,
         sponsor,
+        levelWiseDirectIncome: {
+          level1: Number(level1DirectIncome.toFixed(2)),
+          level2: Number(level2DirectIncome.toFixed(2)),
+          level3: Number(level3DirectIncome.toFixed(2)),
+          total: Number((level1DirectIncome + level2DirectIncome + level3DirectIncome).toFixed(2)),
+        },
         downlineSummary: {
           totalTeamSize: teamSize,
           level1Count: downlineLevels[0]?.length || 0,
@@ -1575,8 +1619,11 @@ export class UsersService {
 
       if (isVerifiedSponsor) {
         // 1. App Download Cash Income (₹20, ₹10, ₹5)
-        // Rule: ONLY eligible pincode users generate App Download Rs income for sponsors!
-        if (user.isIncomeEligible) {
+        // Rule: ONLY new registrations in eligible pincodes generate INR referral income (skip existing/migrated registrations)
+        const isExistingMigratedRegistration = Boolean(
+          user.isMigrated || user.legacyCustomerId || user.legacyPasswordHash
+        );
+        if (user.isIncomeEligible && !isExistingMigratedRegistration) {
           // Idempotency: avoid duplicate rewards for the same user & sponsor
           const existingTx = await this.incomeTxModel.findOne({
             userId: sponsor._id,
@@ -1981,8 +2028,10 @@ export class UsersService {
       ? `XXXX ${rawBankAcc.slice(-4)}`
       : (rawBankAcc ? 'XXXX XXXX' : 'XXXX 9182');
 
-    const kycStatusNum = customer.customerKycStatus || (customer.verificationStatus === 'VERIFIED' ? 2 : 1);
-    const statusLabel = kycStatusNum === 2 ? 'Verified' : (kycStatusNum === 3 ? 'Rejected' : 'Pending');
+    const kycStatusNum = customer.customerKycStatus ?? (
+      customer.verificationStatus === 'VERIFIED' ? 2 : customer.verificationStatus === 'PENDING' ? 1 : customer.verificationStatus === 'REJECTED' ? 3 : 0
+    );
+    const statusLabel = kycStatusNum === 2 ? 'Verified' : kycStatusNum === 3 ? 'Rejected' : kycStatusNum === 1 ? 'Under Review' : 'Pending KYC';
 
     const aadhaarFrontUrl = sanitizePublicDocUrl(customer.customer_image_aadhar_front || customer.aadharFrontImage || '');
     const aadhaarBackUrl = sanitizePublicDocUrl(customer.customer_image_aadhar_back || customer.aadharBackImage || '');

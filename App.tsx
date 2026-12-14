@@ -1,6 +1,7 @@
 import React from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
 import { AppProvider } from './src/context/AppContext';
@@ -49,16 +50,27 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
 import { OtaProvider } from './src/context/OtaContext';
 import { OtaUpdateBanner } from './src/components/common/OtaUpdateBanner';
-import { getAndCacheInstallReferrer } from './src/utils/installReferrer';
+import { extractReferralCode, getAndCacheInstallReferrer } from './src/utils/installReferrer';
 
 export default function App() {
   React.useEffect(() => {
     getAndCacheInstallReferrer().catch(() => {});
+    const handleDeepLinkUrl = (url?: string | null) => {
+      const code = extractReferralCode(url);
+      if (code) {
+        AsyncStorage.setItem('@wormup_install_referrer', code).catch(() => {});
+      }
+    };
+    Linking.getInitialURL().then(handleDeepLinkUrl).catch(() => {});
+    const sub = Linking.addEventListener('url', (event) => handleDeepLinkUrl(event?.url));
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       try {
         window.history.replaceState(null, '', '/');
       } catch (e) {}
     }
+    return () => {
+      sub.remove();
+    };
   }, []);
 
   return (

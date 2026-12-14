@@ -312,7 +312,7 @@ export const LocationManagementScreen: React.FC = () => {
     setTogglingPincodeKey(pinKey);
     setTogglingAreaId(item.areaId || item.id);
 
-    // 1. Optimistic state update in local state for 0ms delay
+    // 1. Optimistic state update in local state for 0ms delay (match strictly by pincode)
     setDbPincodes((prev) => {
       if (!prev || prev.length === 0) {
         return geojsonPincodes.map((p) =>
@@ -320,7 +320,7 @@ export const LocationManagementScreen: React.FC = () => {
         );
       }
       return prev.map((p) => {
-        if (p.pincode === item.pincode || (item.areaId && p.areaId === item.areaId)) {
+        if (item.pincode ? p.pincode === item.pincode : (item.areaId && p.areaId === item.areaId)) {
           return { ...p, isActive: setActive, isDeliveryAllowed: setActive };
         }
         return p;
@@ -347,7 +347,7 @@ export const LocationManagementScreen: React.FC = () => {
         // Rollback on failure
         setDbPincodes((prev) =>
           prev.map((p) => {
-            if (p.pincode === item.pincode || (item.areaId && p.areaId === item.areaId)) {
+            if (item.pincode ? p.pincode === item.pincode : (item.areaId && p.areaId === item.areaId)) {
               return { ...p, isActive: !setActive, isDeliveryAllowed: !setActive };
             }
             return p;

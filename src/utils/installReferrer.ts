@@ -19,8 +19,14 @@ export function extractReferralCode(rawReferrer?: string | null): string | null 
     return null;
   }
 
+  // Support ?referrer=CODE / /r/CODE / custom scheme deep links
+  const pathMatch = decoded.match(/\/r\/([A-Za-z0-9_-]{3,24})/i);
+  if (pathMatch?.[1]) {
+    return pathMatch[1].trim().toUpperCase();
+  }
+
   // Try key=value format first
-  const paramMatch = decoded.match(/(?:^|&)(?:referrer|code|sponsor|ref)=([A-Za-z0-9_-]{3,24})/i);
+  const paramMatch = decoded.match(/(?:^|[?&])(?:referrer|code|sponsor|ref)=([A-Za-z0-9_-]{3,24})/i);
   if (paramMatch?.[1]) {
     return paramMatch[1].trim().toUpperCase();
   }

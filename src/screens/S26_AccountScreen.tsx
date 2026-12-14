@@ -56,7 +56,7 @@ export const S26_AccountScreen: React.FC = () => {
       ? 'Under Review'
       : normKyc === 'REJECTED'
       ? 'Rejected'
-      : 'Verify';
+      : 'Pending KYC';
   const kycSubtitle =
     normKyc === 'VERIFIED'
       ? 'Aadhaar & Bank Account Verified'

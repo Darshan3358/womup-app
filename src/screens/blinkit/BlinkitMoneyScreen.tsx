@@ -813,7 +813,7 @@ export const BlinkitMoneyScreen: React.FC = () => {
                           isVerified ? styles.textVerified : isPending ? { color: '#B45309' } : styles.textUnverified,
                         ]}
                       >
-                        {isVerified ? 'VERIFIED ACCOUNT' : isPending ? 'UNDER REVIEW' : 'ACTION REQUIRED'}
+                        {isVerified ? 'VERIFIED ACCOUNT' : isPending ? 'UNDER REVIEW' : 'PENDING KYC'}
                       </Text>
                     </View>
                     <Text
@@ -826,7 +826,7 @@ export const BlinkitMoneyScreen: React.FC = () => {
                           : styles.labelActionRequired,
                       ]}
                     >
-                      {isVerified ? 'UIDAI & BANK VERIFIED' : isPending ? 'PENDING ADMIN APPROVAL' : 'ACTION REQUIRED'}
+                      {isVerified ? 'UIDAI & BANK VERIFIED' : isPending ? 'PENDING ADMIN APPROVAL' : 'PENDING KYC'}
                     </Text>
                   </View>
 

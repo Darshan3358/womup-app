@@ -211,6 +211,7 @@ async function bootstrap() {
 
     function openIOS() {
       if (refCode) {
+        fallbackCopy(refCode);
         copyText(refCode).finally(function() {
           window.location.href = iosUrl;
         });
@@ -220,11 +221,16 @@ async function bootstrap() {
     }
 
     if (isAndroid) {
-      document.getElementById('iosBtn').classList.add('hidden');
-      document.getElementById('statusText').innerText = 'Redirecting to Google Play Store...';
-      setTimeout(function() { window.location.href = androidUrl; }, 200);
+      document.getElementById('statusText').innerText = 'Opening WOMART / Google Play Store...';
+      if (refCode) {
+        fallbackCopy(refCode);
+        var schemeUrl = 'com.womup.customerapp://?referrer=' + encodeURIComponent(refCode);
+        window.location.href = schemeUrl;
+      }
+      setTimeout(function() { window.location.href = androidUrl; }, 650);
     } else if (isIOS) {
-      document.getElementById('androidBtn').classList.add('hidden');
+      if (refCode) fallbackCopy(refCode);
+      document.getElementById('statusText').innerText = 'Tap Continue to App Store — your referral code will be copied automatically.';
     }
   </script>
 </body>

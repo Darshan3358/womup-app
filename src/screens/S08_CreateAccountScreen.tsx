@@ -50,7 +50,7 @@ export const S08_CreateAccountScreen: React.FC = () => {
   const [surname, setSurname] = useState(user.surname || (user.fullName ? user.fullName.split(' ').slice(1).join(' ') : ''));
   const [fullName, setFullName] = useState(user.fullName || '');
   const [email, setEmail] = useState(user.email || '');
-  const [phone, setPhone] = useState(user.phoneNumber || '');
+  const [phone, setPhone] = useState(() => (user.phoneNumber || (user as any).phone || '').replace(/\D/g, '').slice(-10));
   const [pincode, setPincode] = useState(user.registrationPincode || '');
 
   // Password fields for Account Security

@@ -812,12 +812,16 @@ export const ApiService = {
           const user = (data.users || []).find(
             (u: any) => (u._id?.toString ? u._id.toString() : String(u._id)) === (ct.userId?.toString ? ct.userId.toString() : String(ct.userId))
           );
+          const rawType = String(ct.type || '').toUpperCase();
+          const isSpend = rawType === 'SPEND' || rawType === 'DEBIT';
+          const isEarn = rawType === 'BONUS' || rawType === 'EARN' || rawType === 'CREDIT';
+          const rawVal = Math.abs(Number(ct.coins ?? ct.amount) || 0);
           return {
             id: ct._id?.toString ? ct._id.toString() : String(ct._id),
-            userName: user ? user.name : 'Customer',
-            type: ct.type === 'BONUS' ? 'Earned' : ct.type === 'SPEND' ? 'Used' : 'Adjusted',
-            amount: Number(ct.coins) || 0,
-            reason: ct.description || ct.referenceType || 'Reward / Transaction',
+            userName: ct.userName || (user ? user.name : 'Customer'),
+            type: isSpend ? 'Used' : isEarn ? 'Earned' : 'Adjusted',
+            amount: isSpend ? -rawVal : rawVal,
+            reason: ct.description || ct.reason || ct.referenceType || 'Reward / Transaction',
             timestamp: ct.createdAt ? new Date(ct.createdAt).toLocaleString('en-US', {
               month: 'short',
               day: 'numeric',
@@ -1442,16 +1446,25 @@ export const ApiService = {
   },
 
   // 8. PERSIST SHOPPING COINS ADJUSTMENT TO LIVE MONGODB WITH AUDIT
-  async adjustCoins(userId: string, type: 'BONUS' | 'SPEND', coins: number, reason: string): Promise<boolean> {
+  async adjustCoins(
+    userId: string,
+    type: 'BONUS' | 'SPEND',
+    coins: number,
+    reason: string
+  ): Promise<{ success: boolean; balance?: number; error?: string }> {
     try {
       const res = await fetch(`${API_BASE_URL}/api/admin/finance/coins/adjust`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId, type, coins, reason }),
+        body: JSON.stringify({ userId, type, amount: coins, coins, reason }),
       });
-      return res.ok;
-    } catch {
-      return false;
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.success === false) {
+        return { success: false, error: json.error || json.message || 'Coin adjustment failed' };
+      }
+      return { success: true, balance: json.balance };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Network error adjusting coins' };
     }
   },
 
