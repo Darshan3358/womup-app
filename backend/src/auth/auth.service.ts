@@ -20,7 +20,6 @@ import { SendOtpDto, VerifyOtpDto, ResendOtpDto, ChangePhoneSendDto, ChangePhone
 import { CoinTransaction, CoinTransactionDocument } from '../coins/schemas/coin-transaction.schema';
 import { EmailService } from './email.service';
 import { SmsService } from './sms.service';
-import { FirebaseAdminService } from './firebase-admin.service';
 import { Role } from '../common/enums/role.enum';
 import { City, CityDocument } from '../areas/schemas/city.schema';
 import { Area, AreaDocument } from '../areas/schemas/area.schema';
@@ -63,7 +62,6 @@ export class AuthService {
     private configService: ConfigService,
     private emailService: EmailService,
     private smsService: SmsService,
-    private firebaseAdminService: FirebaseAdminService,
     @Optional() private readonly trackingGateway?: TrackingGateway,
   ) { }
 
@@ -231,8 +229,19 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 mins per SRS Section 11
     const dualEmail = rawEmail && rawEmail.includes('@') ? rawEmail : '';
 
-    const otp = this.smsService.generateOtp();
-    const otpHash = this.smsService.hashOtp(otp);
+    // Use Sinch Verification API when configured (Sinch generates and sends SMS OTP directly)
+    const useSinchVerify = this.smsService.isSinchVerificationEnabled();
+    const otp = useSinchVerify ? '' : this.smsService.generateOtp();
+    const otpHash = useSinchVerify ? 'SINCH_VERIFY' : this.smsService.hashOtp(otp);
+
+    let smsSent = false;
+    if (useSinchVerify) {
+      const sinchRes = await this.smsService.startSinchVerification(fullNumber);
+      smsSent = sinchRes.ok;
+      if (!sinchRes.ok) {
+        throw new BadRequestException(sinchRes.error || 'Could not send SMS OTP. Please check the mobile number.');
+      }
+    }
 
     await this.otpModel.create({
       phoneNumber: fullNumber,
@@ -241,8 +250,8 @@ export class AuthService {
       phoneCountryCode: countryCode,
       verificationId,
       otpHash,
-      otp,
-      plainOtp: otp,
+      otp: useSinchVerify ? 'SINCH' : otp,
+      plainOtp: useSinchVerify ? 'SINCH' : otp,
       status: 'PENDING',
       purpose,
       expiresAt,
@@ -251,10 +260,12 @@ export class AuthService {
       lastSentAt: new Date(),
     });
 
-    const smsSent = await this.smsService.sendOtpSms(fullNumber, otp);
+    if (!useSinchVerify) {
+      smsSent = await this.smsService.sendOtpSms(fullNumber, otp);
+    }
 
-    // If email is ALSO provided (dual Email + Mobile registration OTP), send email OTP copy
-    if (dualEmail) {
+    // Dual email copy only applies when backend generates the OTP locally
+    if (dualEmail && !useSinchVerify) {
       this.emailService
         .sendOtpEmail(dualEmail, otp)
         .then((sent) => {
@@ -269,14 +280,14 @@ export class AuthService {
 
     return {
       success: true,
-      message: dualEmail
+      message: dualEmail && !useSinchVerify
         ? `Verification Code sent to both ${fullNumber} and ${dualEmail}`
         : `Verification Code sent successfully to ${fullNumber}`,
       verificationId,
       status: 'PENDING',
       smsSent,
-      emailSent: Boolean(dualEmail),
-      provider: 'DEFAULT',
+      emailSent: Boolean(dualEmail && !useSinchVerify),
+      provider: useSinchVerify ? 'SINCH_VERIFICATION' : 'DEFAULT',
       expiresInSeconds: 300,
       resendCooldownSeconds: 30,
     };
@@ -330,10 +341,12 @@ export class AuthService {
       throw new BadRequestException('Maximum verification attempts exceeded (5/5). Please request a new Verification Code.');
     }
 
-    // Verify OTP via constant-time hash comparison
-    const isApproved =
-      this.smsService.verifyOtpHash(otp, record.otpHash || '') ||
-      this.emailService.verifyOtpHash(otp, record.otpHash || '');
+    // Verify OTP via Sinch Verification API or constant-time hash comparison
+    const isApproved = await this.verifyOtpCodeAgainstRecord(
+      record,
+      otp,
+      dto.phoneNumber || dto.phone || '',
+    );
 
     if (!isApproved) {
       record.attemptCount = currentAttempts + 1;
@@ -498,77 +511,22 @@ export class AuthService {
   }
 
   /**
-   * Verifies a Firebase Phone Auth ID token via Firebase Admin SDK.
-   * No OTP is ever generated or stored in MongoDB.
-   * - Existing user: updates firebaseUid, returns dual JWT tokens (isNewUser: false)
-   * - New user: returns verified phone details to complete registration (isNewUser: true)
+   * Verifies a submitted OTP against either Sinch Verification API or local SHA-256 hash.
    */
-  async verifyFirebasePhoneToken(idToken: string) {
-    const decoded = await this.firebaseAdminService.verifyIdToken(idToken);
-    if (!decoded.phoneNumber) {
-      throw new BadRequestException('Firebase token does not contain a verified phone number');
+  private async verifyOtpCodeAgainstRecord(
+    record: OtpVerificationDocument,
+    submittedOtp: string,
+    fallbackPhone: string = '',
+  ): Promise<boolean> {
+    if (record.otpHash === 'SINCH_VERIFY') {
+      const checkTarget = record.phoneNumber || record.phone || fallbackPhone;
+      const sinchCheck = await this.smsService.checkSinchVerification(checkTarget, submittedOtp);
+      return sinchCheck.verified;
     }
-
-    const { fullNumber, tenDigit } = this.smsService.normalizePhoneNumber(decoded.phoneNumber);
-    if (tenDigit.length !== 10) {
-      throw new BadRequestException('Invalid phone number in Firebase token');
-    }
-
-    const existingUser = await this.userModel.findOne({
-      $or: [
-        { phone: fullNumber },
-        { phone: tenDigit },
-        { phoneNumber: tenDigit },
-        { phoneNumber: fullNumber },
-      ],
-    });
-
-    if (existingUser) {
-      if ((existingUser as any).isDeleted) {
-        // Ignore deleted archive records when checking active ownership
-      } else {
-        (existingUser as any).firebaseUid = decoded.uid;
-        (existingUser as any).isPhoneVerified = true;
-        (existingUser as any).phoneVerified = true;
-        await existingUser.save();
-
-        const tokens = await this.generateTokens(existingUser);
-        return {
-          success: true,
-          isNewUser: false,
-          firebaseUid: decoded.uid,
-          message: 'Firebase phone authentication successful',
-          user: {
-            id: existingUser._id.toString(),
-            name: existingUser.name,
-            phone: existingUser.phone,
-            phoneNumber: (existingUser as any).phoneNumber || existingUser.phone,
-            email: existingUser.email,
-            role: existingUser.role,
-            shoppingCoins: existingUser.shoppingCoins ?? 0,
-            availableIncome: (existingUser as any).availableIncome ?? 0,
-            pendingIncome: (existingUser as any).pendingIncome ?? 0,
-            verificationStatus: existingUser.verificationStatus,
-            aadhaarVerified: existingUser.aadhaarVerified,
-            sponsorCode: existingUser.sponsorCode,
-            referralCode: existingUser.referralCode,
-            preferredCityId: (existingUser as any).preferredCityId?.toString(),
-            preferredCityName: (existingUser as any).preferredCityName,
-          },
-          ...tokens,
-        };
-      }
-    }
-
-    return {
-      success: true,
-      isNewUser: true,
-      firebaseUid: decoded.uid,
-      phone: tenDigit,
-      phoneNumber: fullNumber,
-      phoneVerified: true,
-      message: 'Mobile number verified via Firebase. Please complete account registration.',
-    };
+    return (
+      this.smsService.verifyOtpHash(submittedOtp, record.otpHash || '') ||
+      this.emailService.verifyOtpHash(submittedOtp, record.otpHash || '')
+    );
   }
 
   async resendOtp(dto: ResendOtpDto) {
@@ -630,7 +588,7 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired phone change verification session');
     }
 
-    const isApproved = this.smsService.verifyOtpHash(otp, record.otpHash || '');
+    const isApproved = await this.verifyOtpCodeAgainstRecord(record, otp, fullNumber);
 
     if (!isApproved) {
       throw new BadRequestException('Incorrect OTP for mobile number change');
@@ -1867,9 +1825,11 @@ export class AuthService {
       throw new BadRequestException('Maximum verification attempts exceeded. Please request a new code.');
     }
 
-    const otpValid =
-      this.smsService.verifyOtpHash(dto.otp, record.otpHash || '') ||
-      this.emailService.verifyOtpHash(dto.otp, record.otpHash || '');
+    const otpValid = await this.verifyOtpCodeAgainstRecord(
+      record,
+      dto.otp,
+      dto.phoneNumber || dto.phone || '',
+    );
     if (!otpValid) {
       record.attemptCount = attempts + 1;
       record.attempts = attempts + 1;

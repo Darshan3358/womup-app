@@ -14,16 +14,6 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
-import {
-  hasActiveFirebaseOtpSession,
-  sendFirebasePhoneOtp,
-  verifyFirebasePhoneOtp,
-} from '../services/firebasePhoneAuth';
-import {
-  hasActiveNativeFirebaseSession,
-  sendNativeFirebaseOtp,
-  verifyNativeFirebaseOtp,
-} from '../services/nativeFirebaseAuth';
 
 export const S07_OtpVerificationScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -41,6 +31,7 @@ export const S07_OtpVerificationScreen: React.FC = () => {
   const [timer, setTimer] = useState(30);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const [resendSuccess, setResendSuccess] = useState(false);
 
   useEffect(() => {
@@ -51,6 +42,7 @@ export const S07_OtpVerificationScreen: React.FC = () => {
   }, [timer]);
 
   const handleKeyPress = (num: string) => {
+    if (loading) return;
     setError('');
     const emptyIndex = otp.findIndex((val) => val === '');
     if (emptyIndex !== -1) {
@@ -66,6 +58,7 @@ export const S07_OtpVerificationScreen: React.FC = () => {
   };
 
   const handleDelete = () => {
+    if (loading) return;
     setError('');
     const filledIndices = otp
       .map((val, idx) => (val !== '' ? idx : -1))
@@ -84,125 +77,35 @@ export const S07_OtpVerificationScreen: React.FC = () => {
     : user.phoneNumber || (user.phone ? `+91 ${user.phone}` : '+91 Mobile Number');
 
   const handleResend = async () => {
-    setTimer(30);
+    if (resending || loading || timer > 0) return;
+    setResending(true);
     setError('');
     setResendSuccess(false);
     const target = isEmailAuth ? user.email : (user.phoneNumber || user.phone || '');
-    if (authVerificationId === 'NATIVE_FIREBASE_PHONE' || hasActiveNativeFirebaseSession()) {
-      const nativeRes = await sendNativeFirebaseOtp(target);
-      if (nativeRes.success) {
-        setAuthVerificationId('NATIVE_FIREBASE_PHONE');
-        setResendSuccess(true);
-      } else {
-        setError(nativeRes.message || 'Failed to resend Firebase OTP.');
+    try {
+      if (target || authVerificationId) {
+        const res = await AuthService.resendOtp(authVerificationId || undefined, target);
+        if (res.success && res.verificationId) {
+          setAuthVerificationId(res.verificationId);
+          setTimer(30);
+          setResendSuccess(true);
+        } else {
+          setError(res.message || 'Failed to resend Verification Code');
+        }
       }
-      return;
-    }
-    if (authVerificationId === 'FIREBASE_PHONE' || hasActiveFirebaseOtpSession()) {
-      const fbRes = await sendFirebasePhoneOtp(target);
-      if (fbRes.success) {
-        setAuthVerificationId('FIREBASE_PHONE');
-        setResendSuccess(true);
-      } else {
-        setError(fbRes.message || 'Failed to resend Firebase OTP.');
-      }
-      return;
-    }
-    if (target || authVerificationId) {
-      const res = await AuthService.resendOtp(authVerificationId || undefined, target);
-      if (res.success && res.verificationId) {
-        setAuthVerificationId(res.verificationId);
-        setResendSuccess(true);
-      } else {
-        setError(res.message || 'Failed to resend Verification Code');
-      }
+    } finally {
+      setResending(false);
     }
   };
 
   const verifyOtp = async (code: string) => {
+    if (loading) return;
     if (code.length >= 4) {
       setLoading(true);
       setError('');
       if (!authVerificationId) {
         setLoading(false);
         setError('Verification session expired. Please go back and request Verification Code again.');
-        return;
-      }
-
-      if (authVerificationId === 'NATIVE_FIREBASE_PHONE' || hasActiveNativeFirebaseSession()) {
-        const nativeVerify = await verifyNativeFirebaseOtp(code);
-        setLoading(false);
-        if (nativeVerify.success) {
-          const verifiedPhone = nativeVerify.phoneNumber || user.phoneNumber || '';
-          const cleanTen = verifiedPhone.replace(/^\+91/, '').replace(/\D/g, '').slice(-10);
-          if (nativeVerify.idToken) {
-            const backendRes = await AuthService.verifyFirebaseToken(nativeVerify.idToken).catch(() => null);
-            if (backendRes?.success && backendRes.isNewUser === false && backendRes.token && backendRes.user) {
-              await login(backendRes.token, backendRes.refreshToken, backendRes.user);
-              const mergedUser = {
-                ...user,
-                ...backendRes.user,
-                fullName: backendRes.user.name || user.fullName,
-                phoneNumber: backendRes.user.phoneNumber || verifiedPhone,
-                phone: backendRes.user.phone || cleanTen,
-                isPhoneVerified: true,
-              } as any;
-              setUser(mergedUser);
-              StorageService.saveItem(StorageService.KEYS.USER, mergedUser);
-              StorageService.saveItem(StorageService.KEYS.ACTIVE_SCREEN, 'Blinkit_Home');
-              setActiveScreen('Blinkit_Home');
-              return;
-            }
-          }
-          setUser({
-            ...user,
-            phoneNumber: verifiedPhone,
-            phone: cleanTen,
-            isPhoneVerified: true,
-          } as any);
-          setActiveScreen('C08_CreateAccount');
-        } else {
-          setError(nativeVerify.message || 'Incorrect OTP code. Please try again.');
-        }
-        return;
-      }
-
-      if (authVerificationId === 'FIREBASE_PHONE' || hasActiveFirebaseOtpSession()) {
-        const fbVerify = await verifyFirebasePhoneOtp(code);
-        setLoading(false);
-        if (fbVerify.success) {
-          const verifiedPhone = fbVerify.phoneNumber || user.phoneNumber || '';
-          const cleanTen = verifiedPhone.replace(/^\+91/, '').replace(/\D/g, '').slice(-10);
-          if (fbVerify.idToken) {
-            const backendRes = await AuthService.verifyFirebaseToken(fbVerify.idToken).catch(() => null);
-            if (backendRes?.success && backendRes.isNewUser === false && backendRes.token && backendRes.user) {
-              await login(backendRes.token, backendRes.refreshToken, backendRes.user);
-              const mergedUser = {
-                ...user,
-                ...backendRes.user,
-                fullName: backendRes.user.name || user.fullName,
-                phoneNumber: backendRes.user.phoneNumber || verifiedPhone,
-                phone: backendRes.user.phone || cleanTen,
-                isPhoneVerified: true,
-              } as any;
-              setUser(mergedUser);
-              StorageService.saveItem(StorageService.KEYS.USER, mergedUser);
-              StorageService.saveItem(StorageService.KEYS.ACTIVE_SCREEN, 'Blinkit_Home');
-              setActiveScreen('Blinkit_Home');
-              return;
-            }
-          }
-          const nextUser = {
-            ...user,
-            phoneNumber: verifiedPhone,
-            phone: cleanTen,
-            isPhoneVerified: true,
-          } as any;
-          setUser(nextUser);
-          setActiveScreen('C08_CreateAccount');
-        } else {
-          setError(fbVerify.message || 'Incorrect OTP code. Please try again.');
-        }
         return;
       }
 
@@ -321,8 +224,10 @@ export const S07_OtpVerificationScreen: React.FC = () => {
               Resend Code in <Text style={styles.timerBold}>00:{timer < 10 ? `0${timer}` : timer}</Text>
             </Text>
           ) : (
-            <TouchableOpacity onPress={handleResend}>
-              <Text style={styles.resendAction}>Resend Verification Code</Text>
+            <TouchableOpacity onPress={handleResend} disabled={resending || loading}>
+              <Text style={styles.resendAction}>
+                {resending ? 'Sending Verification Code...' : 'Resend Verification Code'}
+              </Text>
             </TouchableOpacity>
           )}
         </View>

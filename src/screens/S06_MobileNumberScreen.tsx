@@ -22,9 +22,6 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
-import { isFirebasePhoneAuthSupported, sendFirebasePhoneOtp } from '../services/firebasePhoneAuth';
-import { isNativeFirebasePhoneAvailable, sendNativeFirebaseOtp } from '../services/nativeFirebaseAuth';
-import { FirebasePhoneOtpModal } from '../components/auth/FirebasePhoneOtpModal';
 
 export const S06_MobileNumberScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -52,8 +49,6 @@ export const S06_MobileNumberScreen: React.FC = () => {
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showNativeFirebaseOtp, setShowNativeFirebaseOtp] = useState(false);
-  const [firebaseModalPhone, setFirebaseModalPhone] = useState('');
 
   // Sync identifier if user comes from Success Screen with newly generated Sponsor ID
   useEffect(() => {
@@ -106,55 +101,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
     }
   };
 
-  // Shared Firebase Phone OTP dispatcher (Web SDK on web, native @react-native-firebase/auth on EAS builds, WebView modal in Expo Go)
-  const startFirebasePhoneFlow = async (cleanDigits: string) => {
-    if (cleanDigits.length !== 10 || !/^[6-9]\d{9}$/.test(cleanDigits)) {
-      setError('Please enter a valid 10-digit Indian mobile number');
-      return;
-    }
-    setError('');
-    if (isFirebasePhoneAuthSupported()) {
-      setLoading(true);
-      const fbRes = await sendFirebasePhoneOtp(cleanDigits);
-      setLoading(false);
-      if (fbRes.success) {
-        setAuthVerificationId('FIREBASE_PHONE');
-        setUser({
-          ...user,
-          phoneNumber: `+91${cleanDigits}`,
-          phone: cleanDigits,
-          email: '',
-        });
-        setActiveScreen('C07_OtpVerification');
-      } else {
-        setError(fbRes.message || 'Failed to send Firebase OTP. Please try again.');
-      }
-      return;
-    }
-    if (isNativeFirebasePhoneAvailable()) {
-      setLoading(true);
-      const nativeRes = await sendNativeFirebaseOtp(cleanDigits);
-      setLoading(false);
-      if (nativeRes.success) {
-        setAuthVerificationId('NATIVE_FIREBASE_PHONE');
-        setUser({
-          ...user,
-          phoneNumber: `+91${cleanDigits}`,
-          phone: cleanDigits,
-          email: '',
-        });
-        setActiveScreen('C07_OtpVerification');
-      } else {
-        setError(nativeRes.message || 'Failed to send SMS OTP via Firebase.');
-      }
-      return;
-    }
-    // Fallback for Expo Go / builds without native Firebase Auth module linked
-    setFirebaseModalPhone(cleanDigits);
-    setShowNativeFirebaseOtp(true);
-  };
-
-  // Handle Login via OTP fallback (Email OTP via backend, Mobile OTP via Firebase)
+  // Handle Login via OTP fallback (Mobile or Email OTP)
   const handleOtpLogin = async () => {
     const cleanId = identifier.trim();
     if (!cleanId) {
@@ -162,31 +109,69 @@ export const S06_MobileNumberScreen: React.FC = () => {
       return;
     }
     const isEmail = cleanId.includes('@');
-    if (!isEmail) {
-      const cleanDigits = cleanId.replace(/\D/g, '').slice(-10);
-      await startFirebasePhoneFlow(cleanDigits);
-      return;
-    }
+    const cleanDigits = cleanId.replace(/\D/g, '').slice(-10);
+    const target = isEmail ? cleanId.toLowerCase() : (cleanDigits.length === 10 ? cleanDigits : cleanId);
 
     setError('');
     setLoading(true);
-    const res = await AuthService.sendOtp(cleanId.toLowerCase(), 'LOGIN');
+    const res = await AuthService.sendOtp(target, 'LOGIN');
     setLoading(false);
     if (res.success && res.verificationId) {
       setAuthVerificationId(res.verificationId);
-      setUser({ ...user, email: cleanId.toLowerCase(), phoneNumber: '', phone: '' });
+      if (isEmail) {
+        setUser({ ...user, email: cleanId.toLowerCase(), phoneNumber: '', phone: '' });
+      } else {
+        const formattedPhone = cleanDigits.length === 10 ? `+91${cleanDigits}` : cleanId;
+        setUser({ ...user, phoneNumber: formattedPhone, phone: cleanDigits, email: '' });
+      }
       setActiveScreen('C07_OtpVerification');
     } else {
       setError(res.message || 'Failed to send Verification Code. Please check your credentials.');
     }
   };
 
-  // Handle New Registration OTP verification (Mobile via Firebase, Email via backend)
+  // Handle New Registration OTP verification (Mobile or Email OTP)
   const handleRegisterOtp = async () => {
     if (registerMethod === 'PHONE') {
       const cleanDigits = registerPhone.replace(/\D/g, '').slice(-10);
-      await startFirebasePhoneFlow(cleanDigits);
-      return;
+      if (cleanDigits.length !== 10 || !/^[6-9]\d{9}$/.test(cleanDigits)) {
+        setError('Please enter a valid 10-digit Indian mobile number');
+        return;
+      }
+      setError('');
+      setLoading(true);
+      const res = await AuthService.sendOtp(cleanDigits, 'SIGNUP');
+      setLoading(false);
+      if (res.success && res.verificationId) {
+        setAuthVerificationId(res.verificationId);
+        setUser({
+          ...user,
+          phoneNumber: `+91${cleanDigits}`,
+          phone: cleanDigits,
+          email: '',
+        });
+        setActiveScreen('C07_OtpVerification');
+      } else {
+        const isConflict = res.message?.includes('already registered') || res.message?.includes('already exists');
+        if (isConflict) {
+          Alert.alert(
+            'Account Already Exists',
+            res.message || 'This mobile number is already registered. Please login.',
+            [
+              {
+                text: 'Go to Sign In',
+                onPress: () => {
+                  setActiveTab('SIGN_IN');
+                  setIdentifier(cleanDigits);
+                },
+              },
+              { text: 'Cancel', style: 'cancel' },
+            ]
+          );
+        } else {
+          setError(res.message || 'Failed to send Verification Code. Please try again.');
+        }
+      }
     } else {
       // EMAIL OTP REGISTRATION
       const cleanEmail = registerEmail.trim().toLowerCase();
@@ -572,42 +557,6 @@ export const S06_MobileNumberScreen: React.FC = () => {
           </Text>
         </View>
       </ScrollView>
-
-      <FirebasePhoneOtpModal
-        visible={showNativeFirebaseOtp}
-        phoneNumber={firebaseModalPhone || registerPhone}
-        onClose={() => setShowNativeFirebaseOtp(false)}
-        onVerified={async ({ phoneNumber: verifiedPhone, idToken }) => {
-          setShowNativeFirebaseOtp(false);
-          const cleanTen = verifiedPhone.replace(/^\+91/, '').replace(/\D/g, '').slice(-10);
-          if (idToken) {
-            const backendRes = await AuthService.verifyFirebaseToken(idToken).catch(() => null);
-            if (backendRes?.success && backendRes.isNewUser === false && backendRes.token && backendRes.user) {
-              await login(backendRes.token, backendRes.refreshToken, backendRes.user);
-              const mergedUser = {
-                ...user,
-                ...backendRes.user,
-                fullName: backendRes.user.name || user.fullName,
-                phoneNumber: backendRes.user.phoneNumber || verifiedPhone,
-                phone: backendRes.user.phone || cleanTen,
-                isPhoneVerified: true,
-              } as any;
-              setUser(mergedUser);
-              await StorageService.saveItem(StorageService.KEYS.USER, mergedUser);
-              await StorageService.saveItem(StorageService.KEYS.ACTIVE_SCREEN, 'Blinkit_Home');
-              setActiveScreen('Blinkit_Home');
-              return;
-            }
-          }
-          setUser({
-            ...user,
-            phoneNumber: verifiedPhone,
-            phone: cleanTen,
-            isPhoneVerified: true,
-          } as any);
-          setActiveScreen('C08_CreateAccount');
-        }}
-      />
     </KeyboardAvoidingView>
   );
 };

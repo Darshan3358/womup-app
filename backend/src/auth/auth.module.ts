@@ -8,7 +8,6 @@ import { AuthController } from './auth.controller';
 import { JwtStrategy } from './jwt.strategy';
 import { EmailService } from './email.service';
 import { SmsService } from './sms.service';
-import { FirebaseAdminService } from './firebase-admin.service';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { OtpVerification, OtpVerificationSchema } from './schemas/otp.schema';
 import { RefreshToken, RefreshTokenSchema } from './schemas/refresh-token.schema';
@@ -43,7 +42,7 @@ import { TrackingModule } from '../tracking/tracking.module';
     ]),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, EmailService, SmsService, FirebaseAdminService],
-  exports: [AuthService, JwtStrategy, EmailService, SmsService, FirebaseAdminService, PassportModule],
+  providers: [AuthService, JwtStrategy, EmailService, SmsService],
+  exports: [AuthService, JwtStrategy, EmailService, SmsService, PassportModule],
 })
 export class AuthModule {}
