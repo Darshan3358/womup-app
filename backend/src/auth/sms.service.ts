@@ -7,34 +7,34 @@ import * as https from 'https';
 export class SmsService {
   private readonly logger = new Logger(SmsService.name);
   private readonly fast2smsKey?: string;
-  private readonly sinchVerificationKey?: string;
-  private readonly sinchVerificationSecret?: string;
+  // private readonly sinchVerificationKey?: string;
+  // private readonly sinchVerificationSecret?: string;
   private readonly isProduction: boolean;
   private readonly testOtp?: string;
 
   constructor(private readonly configService: ConfigService) {
     this.fast2smsKey = this.configService.get<string>('FAST2SMS_API_KEY');
-    this.sinchVerificationKey = this.configService.get<string>('SINCH_VERIFICATION_KEY');
-    this.sinchVerificationSecret = this.configService.get<string>('SINCH_VERIFICATION_SECRET');
+    // this.sinchVerificationKey = this.configService.get<string>('SINCH_VERIFICATION_KEY');
+    // this.sinchVerificationSecret = this.configService.get<string>('SINCH_VERIFICATION_SECRET');
     this.isProduction = this.configService.get<string>('NODE_ENV') === 'production';
     this.testOtp = !this.isProduction ? this.configService.get<string>('TEST_OTP') : undefined;
 
-    if (this.isSinchVerificationEnabled()) {
-      this.logger.log('SmsService initialized with Sinch Verification API (OTP)');
-    } else if (this.fast2smsKey) {
+    // if (this.isSinchVerificationEnabled()) {
+    //   this.logger.log('SmsService initialized with Sinch Verification API (OTP)');
+    // } else
+    if (this.fast2smsKey) {
       this.logger.log('SmsService initialized with Fast2SMS delivery gateway');
     } else {
-      this.logger.warn('No SMS API key configured (SINCH_VERIFICATION_* or FAST2SMS_API_KEY) — Running in DEV OTP logging mode');
+      this.logger.warn('Sinch SMS OTP disabled — using default mobile OTP (123456)');
     }
   }
 
+  /*
   isSinchVerificationEnabled(): boolean {
     return Boolean(this.sinchVerificationKey && this.sinchVerificationSecret);
   }
 
-  /**
-   * Start Sinch Verification API SMS OTP (Sinch generates & dispatches the OTP).
-   */
+  // Start Sinch Verification API SMS OTP (Sinch generates & dispatches the OTP).
   async startSinchVerification(phoneNumber: string): Promise<{ ok: boolean; id?: string; error?: string }> {
     const { fullNumber, tenDigit } = this.normalizePhoneNumber(phoneNumber);
     if (tenDigit.length !== 10) {
@@ -94,9 +94,7 @@ export class SmsService {
     });
   }
 
-  /**
-   * Verify user-entered OTP code via Sinch Verification API.
-   */
+  // Verify user-entered OTP code via Sinch Verification API.
   async checkSinchVerification(
     phoneNumber: string,
     code: string,
@@ -150,6 +148,7 @@ export class SmsService {
       req.end();
     });
   }
+  */
 
   /**
    * Generate cryptographically secure random 6-digit OTP

@@ -229,19 +229,21 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 mins per SRS Section 11
     const dualEmail = rawEmail && rawEmail.includes('@') ? rawEmail : '';
 
-    // Use Sinch Verification API when configured (Sinch generates and sends SMS OTP directly)
-    const useSinchVerify = this.smsService.isSinchVerificationEnabled();
-    const otp = useSinchVerify ? '' : this.smsService.generateOtp();
-    const otpHash = useSinchVerify ? 'SINCH_VERIFY' : this.smsService.hashOtp(otp);
-
-    let smsSent = false;
-    if (useSinchVerify) {
-      const sinchRes = await this.smsService.startSinchVerification(fullNumber);
-      smsSent = sinchRes.ok;
-      if (!sinchRes.ok) {
-        throw new BadRequestException(sinchRes.error || 'Could not send SMS OTP. Please check the mobile number.');
-      }
-    }
+    // Sinch Verification API commented out — default 123456 OTP used for all mobile number OTP requests
+    // const useSinchVerify = this.smsService.isSinchVerificationEnabled();
+    // const otp = useSinchVerify ? '' : this.smsService.generateOtp();
+    // const otpHash = useSinchVerify ? 'SINCH_VERIFY' : this.smsService.hashOtp(otp);
+    //
+    // let smsSent = false;
+    // if (useSinchVerify) {
+    //   const sinchRes = await this.smsService.startSinchVerification(fullNumber);
+    //   smsSent = sinchRes.ok;
+    //   if (!sinchRes.ok) {
+    //     throw new BadRequestException(sinchRes.error || 'Could not send SMS OTP. Please check the mobile number.');
+    //   }
+    // }
+    const otp = '123456';
+    const otpHash = this.smsService.hashOtp(otp);
 
     await this.otpModel.create({
       phoneNumber: fullNumber,
@@ -250,8 +252,8 @@ export class AuthService {
       phoneCountryCode: countryCode,
       verificationId,
       otpHash,
-      otp: useSinchVerify ? 'SINCH' : otp,
-      plainOtp: useSinchVerify ? 'SINCH' : otp,
+      otp,
+      plainOtp: otp,
       status: 'PENDING',
       purpose,
       expiresAt,
@@ -260,12 +262,9 @@ export class AuthService {
       lastSentAt: new Date(),
     });
 
-    if (!useSinchVerify) {
-      smsSent = await this.smsService.sendOtpSms(fullNumber, otp);
-    }
+    const smsSent = await this.smsService.sendOtpSms(fullNumber, otp);
 
-    // Dual email copy only applies when backend generates the OTP locally
-    if (dualEmail && !useSinchVerify) {
+    if (dualEmail) {
       this.emailService
         .sendOtpEmail(dualEmail, otp)
         .then((sent) => {
@@ -280,14 +279,14 @@ export class AuthService {
 
     return {
       success: true,
-      message: dualEmail && !useSinchVerify
+      message: dualEmail
         ? `Verification Code sent to both ${fullNumber} and ${dualEmail}`
         : `Verification Code sent successfully to ${fullNumber}`,
       verificationId,
       status: 'PENDING',
       smsSent,
-      emailSent: Boolean(dualEmail && !useSinchVerify),
-      provider: useSinchVerify ? 'SINCH_VERIFICATION' : 'DEFAULT',
+      emailSent: Boolean(dualEmail),
+      provider: 'DEFAULT',
       expiresInSeconds: 300,
       resendCooldownSeconds: 30,
     };
@@ -516,13 +515,14 @@ export class AuthService {
   private async verifyOtpCodeAgainstRecord(
     record: OtpVerificationDocument,
     submittedOtp: string,
-    fallbackPhone: string = '',
+    _fallbackPhone: string = '',
   ): Promise<boolean> {
-    if (record.otpHash === 'SINCH_VERIFY') {
-      const checkTarget = record.phoneNumber || record.phone || fallbackPhone;
-      const sinchCheck = await this.smsService.checkSinchVerification(checkTarget, submittedOtp);
-      return sinchCheck.verified;
-    }
+    // Sinch Verification API check commented out while using default 123456 mobile OTP
+    // if (record.otpHash === 'SINCH_VERIFY') {
+    //   const checkTarget = record.phoneNumber || record.phone || fallbackPhone;
+    //   const sinchCheck = await this.smsService.checkSinchVerification(checkTarget, submittedOtp);
+    //   return sinchCheck.verified;
+    // }
     return (
       this.smsService.verifyOtpHash(submittedOtp, record.otpHash || '') ||
       this.emailService.verifyOtpHash(submittedOtp, record.otpHash || '')
