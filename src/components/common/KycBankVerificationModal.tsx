@@ -262,25 +262,13 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
       setErrorMsg('Please select your Gender');
       return;
     }
-    if (!bankName.trim()) {
-      setErrorMsg('Please enter Bank Name');
-      return;
-    }
-    if (!branchName.trim()) {
-      setErrorMsg('Please enter Bank Branch Name');
-      return;
-    }
-    if (!accountNumber.trim() || accountNumber.trim().length < 6) {
+    if (accountNumber.trim() && accountNumber.trim().length < 6) {
       setErrorMsg('Please enter a valid Account Number');
       return;
     }
     const cleanIfsc = ifscCode.trim().toUpperCase();
-    if (!cleanIfsc || cleanIfsc.length < 9) {
+    if (cleanIfsc && cleanIfsc.length < 9) {
       setErrorMsg('Please enter a valid IFSC Code (e.g. SBIN0001234)');
-      return;
-    }
-    if (!accountHolderName.trim()) {
-      setErrorMsg('Please enter Account Holder Name');
       return;
     }
 
@@ -840,7 +828,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
             <View style={[styles.sectionHeader, { marginTop: 22 }]}>
               <Ionicons name="business-outline" size={18} color="#059669" />
               <Text style={[styles.sectionTitle, { color: '#065F46' }]}>
-                Bank Account Details (Payout Destination)
+                Bank Account Details (Optional)
               </Text>
             </View>
 
@@ -853,7 +841,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                     fieldYRef.current.bankName = e.nativeEvent.layout.y;
                   }}
                 >
-                  <Text style={styles.label}>Bank Name *</Text>
+                  <Text style={styles.label}>Bank Name (Optional)</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="business-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
                     <TextInput
@@ -874,7 +862,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                     fieldYRef.current.branchName = e.nativeEvent.layout.y;
                   }}
                 >
-                  <Text style={styles.label}>Branch Name *</Text>
+                  <Text style={styles.label}>Branch Name (Optional)</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="git-branch-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
                     <TextInput
@@ -895,7 +883,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                     fieldYRef.current.accountNumber = e.nativeEvent.layout.y;
                   }}
                 >
-                  <Text style={styles.label}>Account Number *</Text>
+                  <Text style={styles.label}>Account Number (Optional)</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="wallet-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
                     <TextInput
@@ -917,7 +905,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                     fieldYRef.current.ifscCode = e.nativeEvent.layout.y;
                   }}
                 >
-                  <Text style={styles.label}>IFSC Code *</Text>
+                  <Text style={styles.label}>IFSC Code (Optional)</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="qr-code-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
                     <TextInput
@@ -939,7 +927,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                     fieldYRef.current.accountHolderName = e.nativeEvent.layout.y;
                   }}
                 >
-                  <Text style={styles.label}>Account Holder Name *</Text>
+                  <Text style={styles.label}>Account Holder Name (Optional)</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="person-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
                     <TextInput

@@ -383,20 +383,12 @@ export const BlinkitMoneyScreen: React.FC = () => {
       setAadhaarError('Please enter full name as per Aadhaar');
       return;
     }
-    if (!bankNameInput.trim()) {
-      setAadhaarError('Please enter Bank Name');
-      return;
-    }
-    if (!accountNumberInput.trim() || accountNumberInput.trim().length < 8) {
+    if (accountNumberInput.trim() && accountNumberInput.trim().length < 8) {
       setAadhaarError('Please enter a valid Account Number (minimum 8 digits)');
       return;
     }
-    if (!ifscCodeInput.trim() || ifscCodeInput.trim().length < 9) {
+    if (ifscCodeInput.trim() && ifscCodeInput.trim().length < 9) {
       setAadhaarError('Please enter a valid IFSC Code (e.g. SBIN0001234)');
-      return;
-    }
-    if (!accountHolderNameInput.trim()) {
-      setAadhaarError('Please enter Account Holder Name');
       return;
     }
 
@@ -1349,14 +1341,14 @@ export const BlinkitMoneyScreen: React.FC = () => {
               {/* ──────────────────────────────────────────────────────────── */}
               <View style={[styles.kycSectionHeader, { marginTop: 20 }]}>
                 <Ionicons name="business-outline" size={18} color="#059669" />
-                <Text style={[styles.kycSectionTitle, { color: '#065F46' }]}>Bank Account Details (Payout Destination)</Text>
+                <Text style={[styles.kycSectionTitle, { color: '#065F46' }]}>Bank Account Details (Optional)</Text>
               </View>
 
               {isEditingKyc ? (
                 <>
                   {/* Bank Name */}
                   <View style={styles.aadhaarInputGroup}>
-                    <Text style={styles.aadhaarLabel}>Bank Name *</Text>
+                    <Text style={styles.aadhaarLabel}>Bank Name (Optional)</Text>
                     <View style={styles.aadhaarInputContainer}>
                       <Ionicons name="business-outline" size={18} color={COLORS.textMuted} style={{ marginRight: 10 }} />
                       <TextInput
@@ -1374,7 +1366,7 @@ export const BlinkitMoneyScreen: React.FC = () => {
 
                   {/* Account Number */}
                   <View style={styles.aadhaarInputGroup}>
-                    <Text style={styles.aadhaarLabel}>Account Number *</Text>
+                    <Text style={styles.aadhaarLabel}>Account Number (Optional)</Text>
                     <View style={styles.aadhaarInputContainer}>
                       <Ionicons name="wallet-outline" size={18} color={COLORS.textMuted} style={{ marginRight: 10 }} />
                       <TextInput
@@ -1393,7 +1385,7 @@ export const BlinkitMoneyScreen: React.FC = () => {
 
                   {/* IFSC Code */}
                   <View style={styles.aadhaarInputGroup}>
-                    <Text style={styles.aadhaarLabel}>IFSC Code *</Text>
+                    <Text style={styles.aadhaarLabel}>IFSC Code (Optional)</Text>
                     <View style={styles.aadhaarInputContainer}>
                       <Ionicons name="qr-code-outline" size={18} color={COLORS.textMuted} style={{ marginRight: 10 }} />
                       <TextInput
@@ -1412,7 +1404,7 @@ export const BlinkitMoneyScreen: React.FC = () => {
 
                   {/* Account Holder Name */}
                   <View style={styles.aadhaarInputGroup}>
-                    <Text style={styles.aadhaarLabel}>Account Holder Name *</Text>
+                    <Text style={styles.aadhaarLabel}>Account Holder Name (Optional)</Text>
                     <View style={styles.aadhaarInputContainer}>
                       <Ionicons name="person-outline" size={18} color={COLORS.textMuted} style={{ marginRight: 10 }} />
                       <TextInput
