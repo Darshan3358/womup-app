@@ -246,12 +246,8 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
       return;
     }
     const cleanPan = panNumber.trim().toUpperCase().replace(/\s+/g, '');
-    if (!cleanPan || !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanPan)) {
+    if (cleanPan && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(cleanPan)) {
       setErrorMsg('Please enter a valid 10-character PAN number (e.g. ABCDE1234F)');
-      return;
-    }
-    if (!panCardImageUrl.trim()) {
-      setErrorMsg('Please upload your PAN Card photo');
       return;
     }
     if (!birthDate.trim()) {
@@ -630,7 +626,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                     fieldYRef.current.panNumber = e.nativeEvent.layout.y;
                   }}
                 >
-                  <Text style={styles.label}>PAN Card Number *</Text>
+                  <Text style={styles.label}>PAN Card Number (Optional)</Text>
                   <View style={styles.inputRow}>
                     <Ionicons name="id-card-outline" size={18} color={COLORS.textMuted} style={styles.inputIcon} />
                     <TextInput
@@ -650,8 +646,8 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
 
                 {/* PAN Card Image Upload (Cloudinary) */}
                 <FileUploadField
-                  label="PAN Card Image"
-                  required={true}
+                  label="PAN Card Image (Optional)"
+                  required={false}
                   value={panCardImageUrl}
                   folder="womup/customer/kyc/pan-card"
                   entityType="customer"
