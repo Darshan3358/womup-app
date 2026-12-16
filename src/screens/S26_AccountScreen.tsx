@@ -21,6 +21,7 @@ import { useApp } from '../context/AppContext';
 import { normalizeKycStatus } from '../services/kycService';
 import { api, LEGAL_URLS } from '../services/api';
 import { AuthService } from '../services/authService';
+import { StorageService } from '../services/storageService';
 import { Linking } from 'react-native';
 
 export const S26_AccountScreen: React.FC = () => {
@@ -41,22 +42,23 @@ export const S26_AccountScreen: React.FC = () => {
         mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.6,
-        base64: true,
+        quality: 0.7,
       });
 
-      if (result.canceled || !result.assets?.[0]) return;
-
-      const asset = result.assets[0];
-      const avatarUri = asset.base64
-        ? `data:image/jpeg;base64,${asset.base64}`
-        : asset.uri;
+      if (result.canceled || !result.assets?.[0]?.uri) return;
 
       setIsUpdatingAvatar(true);
-      setUser((prev) => ({ ...prev, avatar: avatarUri }));
-      await api.post('/auth/profile', { avatar: avatarUri }).catch(() => {});
-    } catch {
-      Alert.alert('Error', 'Could not update profile picture. Please try again.');
+      const avatarUrl = await AuthService.updateAvatar(
+        result.assets[0].uri,
+        user.id || (user as any)._id,
+      );
+      setUser((prev) => {
+        const next = { ...prev, avatar: avatarUrl };
+        StorageService.saveItem(StorageService.KEYS.USER, next);
+        return next;
+      });
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Could not update profile picture. Please try again.');
     } finally {
       setIsUpdatingAvatar(false);
     }

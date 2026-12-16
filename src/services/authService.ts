@@ -1,6 +1,7 @@
 import { UserProfile, Address } from '../types';
 import { api } from './api';
 import { StorageService } from './storageService';
+import { uploadService } from './uploadService';
 
 export const INITIAL_ADDRESS: Address = {
   id: '',
@@ -539,6 +540,21 @@ export const AuthService = {
     })();
 
     return this._profilePromise;
+  },
+
+  async updateAvatar(localUri: string, entityId?: string): Promise<string> {
+    const uploadRes = await uploadService.uploadMedia(localUri, {
+      folder: 'womup/customer/avatar',
+      entityType: 'customer',
+      entityId,
+      fieldName: 'avatar',
+      resourceType: 'AVATAR',
+    });
+    if (!uploadRes?.url) {
+      throw new Error('Failed to upload profile photo to Cloudinary');
+    }
+    await api.patch('/users/me', { avatar: uploadRes.url });
+    return uploadRes.url;
   },
 
   async logout(): Promise<void> {

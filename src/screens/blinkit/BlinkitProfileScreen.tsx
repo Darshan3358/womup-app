@@ -13,7 +13,9 @@ import {
   Platform,
   Linking,
   ActivityIndicator,
+  Image,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -53,6 +55,42 @@ export const BlinkitProfileScreen: React.FC = () => {
   } = useApp();
   const ota = useOta();
   const { showSuccess, showWarning, showInfo } = useToast();
+  const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
+
+  const handleChangeAvatar = async () => {
+    try {
+      if (Platform.OS !== 'web') {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('Permission Required', 'Please allow photo library access to change your profile picture.');
+          return;
+        }
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.7,
+      });
+      if (result.canceled || !result.assets?.[0]?.uri) return;
+
+      setIsUpdatingAvatar(true);
+      const avatarUrl = await AuthService.updateAvatar(
+        result.assets[0].uri,
+        user.id || (user as any)._id,
+      );
+      setUser((prev) => {
+        const next = { ...prev, avatar: avatarUrl };
+        StorageService.saveItem(StorageService.KEYS.USER, next);
+        return next;
+      });
+      showSuccess('Profile photo updated!');
+    } catch (err: any) {
+      Alert.alert('Upload Failed', err?.message || 'Could not update profile picture. Please try again.');
+    } finally {
+      setIsUpdatingAvatar(false);
+    }
+  };
 
   // Sync live profile and settings data directly from MongoDB Atlas when Profile screen opens
   useEffect(() => {
@@ -709,9 +747,26 @@ export const BlinkitProfileScreen: React.FC = () => {
 
           {/* Centered Avatar and User Header */}
           <View style={styles.avatarSection}>
-            <View style={styles.avatarCircle}>
-              <AppIcon name="user" size={40} color={COLORS.primary} />
-            </View>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleChangeAvatar}
+              disabled={isUpdatingAvatar}
+              style={styles.avatarWrapper}
+              accessibilityLabel="Change profile photo"
+            >
+              <View style={styles.avatarCircle}>
+                {isUpdatingAvatar ? (
+                  <ActivityIndicator size="small" color={COLORS.primary} />
+                ) : user.avatar ? (
+                  <Image source={{ uri: user.avatar }} style={styles.avatarImage} />
+                ) : (
+                  <AppIcon name="user" size={40} color={COLORS.primary} />
+                )}
+              </View>
+              <View style={styles.avatarEditBadge}>
+                <Ionicons name="camera" size={14} color={COLORS.white} />
+              </View>
+            </TouchableOpacity>
             <Text style={styles.accountHeading}>{user.fullName || 'Ayushi Thanki'}</Text>
             {user.email ? (
               <Text style={styles.emailText}>{user.email}</Text>
@@ -2202,6 +2257,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 8,
   },
+  avatarWrapper: {
+    position: 'relative',
+    marginBottom: 10,
+  },
   avatarCircle: {
     width: 76,
     height: 76,
@@ -2209,7 +2268,24 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.lightBlueLavender,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    borderWidth: 2,
+    borderColor: COLORS.white,
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+  },
+  avatarEditBadge: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 2,
     borderColor: COLORS.white,
   },
