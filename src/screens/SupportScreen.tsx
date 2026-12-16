@@ -331,15 +331,15 @@ export const SupportScreen: React.FC = () => {
 
         {/* 3 Quick Action Contact Cards */}
         <View style={styles.quickActionsRow}>
-          {/* 1. Phone Call */}
-          <TouchableOpacity activeOpacity={0.85} onPress={handleCall} style={styles.quickCard}>
+          {/* 1. Phone Call (disabled as of now) */}
+          <View style={styles.quickCard}>
             <View style={[styles.quickIconCircle, { backgroundColor: '#DCFCE7' }]}>
               <Ionicons name="call" size={22} color="#16A34A" />
             </View>
             <Text style={styles.quickCardTitle}>Call Us</Text>
             <Text style={styles.quickCardSub}>Toll Free Helpline</Text>
-            <Text style={styles.quickCardNumber}>+91 98250 00099</Text>
-          </TouchableOpacity>
+            <Text style={styles.quickCardNumber}>+91 98250 0XXXX</Text>
+          </View>
 
           {/* 2. WhatsApp */}
           <TouchableOpacity activeOpacity={0.85} onPress={handleWhatsApp} style={styles.quickCard}>

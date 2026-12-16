@@ -50,13 +50,17 @@ export const VendorsManagementScreen: React.FC = () => {
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedState, setSelectedState] = useState('All States');
   const [selectedCity, setSelectedCity] = useState('All Cities');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
+  const [startDate, setStartDate] = useState('');
+  const [filterVendorCode, setFilterVendorCode] = useState('');
+  const [filterMobileNumber, setFilterMobileNumber] = useState('');
   const [vendorPage, setVendorPage] = useState(1);
 
   useEffect(() => {
     setVendorPage(1);
-  }, [searchQuery, selectedCity, selectedCategory]);
+  }, [searchQuery, selectedState, selectedCity, selectedCategory, startDate, filterVendorCode, filterMobileNumber]);
 
   // Add / Edit Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -379,6 +383,97 @@ export const VendorsManagementScreen: React.FC = () => {
                   <X size={16} color={COLORS.textMuted} />
                 </TouchableOpacity>
               )}
+            </View>
+
+            {/* Structured Multi-Field Vendor Filter Grid */}
+            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12, marginTop: 10, borderWidth: 1, borderColor: '#E2E8F0', gap: 10 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                <View style={{ flex: 1, minWidth: 140 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569', marginBottom: 4 }}>State</Text>
+                  <TextInput
+                    style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, fontSize: 12, color: '#0F172A', backgroundColor: '#F8FAFC' }}
+                    placeholder="All States"
+                    placeholderTextColor="#94A3B8"
+                    value={selectedState === 'All States' ? '' : selectedState}
+                    onChangeText={(t) => setSelectedState(t.trim() ? t : 'All States')}
+                  />
+                </View>
+                <View style={{ flex: 1, minWidth: 140 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569', marginBottom: 4 }}>City</Text>
+                  <TextInput
+                    style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, fontSize: 12, color: '#0F172A', backgroundColor: '#F8FAFC' }}
+                    placeholder="All Cities"
+                    placeholderTextColor="#94A3B8"
+                    value={selectedCity === 'All Cities' ? '' : selectedCity}
+                    onChangeText={(t) => setSelectedCity(t.trim() ? t : 'All Cities')}
+                  />
+                </View>
+                <View style={{ flex: 1, minWidth: 140 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569', marginBottom: 4 }}>Business Category</Text>
+                  <TextInput
+                    style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, fontSize: 12, color: '#0F172A', backgroundColor: '#F8FAFC' }}
+                    placeholder="All Categories"
+                    placeholderTextColor="#94A3B8"
+                    value={selectedCategory === 'All Categories' ? '' : selectedCategory}
+                    onChangeText={(t) => setSelectedCategory(t.trim() ? t : 'All Categories')}
+                  />
+                </View>
+                <View style={{ flex: 1, minWidth: 140 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569', marginBottom: 4 }}>Start Date</Text>
+                  <TextInput
+                    style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, fontSize: 12, color: '#0F172A', backgroundColor: '#F8FAFC' }}
+                    placeholder="DD-MM-YYYY"
+                    placeholderTextColor="#94A3B8"
+                    value={startDate}
+                    onChangeText={setStartDate}
+                  />
+                </View>
+              </View>
+
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end' }}>
+                <View style={{ flex: 1, minWidth: 150 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569', marginBottom: 4 }}>Vendor Code</Text>
+                  <TextInput
+                    style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, fontSize: 12, color: '#0F172A', backgroundColor: '#F8FAFC' }}
+                    placeholder="Enter vendor code"
+                    placeholderTextColor="#94A3B8"
+                    value={filterVendorCode}
+                    onChangeText={setFilterVendorCode}
+                  />
+                </View>
+                <View style={{ flex: 1, minWidth: 150 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569', marginBottom: 4 }}>Mobile Number</Text>
+                  <TextInput
+                    style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, fontSize: 12, color: '#0F172A', backgroundColor: '#F8FAFC' }}
+                    placeholder="Enter mobile number"
+                    placeholderTextColor="#94A3B8"
+                    keyboardType="number-pad"
+                    value={filterMobileNumber}
+                    onChangeText={setFilterMobileNumber}
+                  />
+                </View>
+                <TouchableOpacity
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#2563EB', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 8 }}
+                  onPress={fetchVendorsData}
+                >
+                  <Search size={14} color="#FFFFFF" />
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Search</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#F3E8FF', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 8 }}
+                  onPress={() => {
+                    setSelectedState('All States');
+                    setSelectedCity('All Cities');
+                    setSelectedCategory('All Categories');
+                    setStartDate('');
+                    setFilterVendorCode('');
+                    setFilterMobileNumber('');
+                    setSearchQuery('');
+                  }}
+                >
+                  <Text style={{ color: '#7E22CE', fontSize: 12, fontWeight: '700' }}>Reset</Text>
+                </TouchableOpacity>
+              </View>
             </View>
 
             {/* Quick Category Filter Chips */}

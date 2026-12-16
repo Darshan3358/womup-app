@@ -45,6 +45,9 @@ export type ActiveTab =
   | 'Support'
   | 'ReferralTree'
   | 'VendorCollections'
+  | 'OfflinePurchaseHistory'
+  | 'BlueTick'
+  | 'TransactionReport'
   | 'More';
 
 export type ActiveSubView =

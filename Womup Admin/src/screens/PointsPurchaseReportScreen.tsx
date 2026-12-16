@@ -297,6 +297,59 @@ export const PointsPurchaseReportScreen: React.FC = () => {
             ))
           )}
         </View>
+
+        {/* Point Purchase Report Dashboard Sections */}
+        <View style={{ marginTop: 18, gap: 12 }}>
+          {/* Today's Performance */}
+          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E2E8F0' }}>
+            <Text style={{ fontSize: 15, fontWeight: '800', color: '#0F172A', marginBottom: 10 }}>
+              Today's Performance
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              <View style={{ flex: 1, minWidth: 140, backgroundColor: '#EFF6FF', borderRadius: 10, padding: 12 }}>
+                <Text style={{ fontSize: 11, color: '#64748B', fontWeight: '600' }}>Today's Revenue</Text>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#1E40AF', marginTop: 4 }}>₹0.00</Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 140, backgroundColor: '#F0FDF4', borderRadius: 10, padding: 12 }}>
+                <Text style={{ fontSize: 11, color: '#64748B', fontWeight: '600' }}>Transactions Today</Text>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#15803D', marginTop: 4 }}>0</Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 140, backgroundColor: '#FFF7ED', borderRadius: 10, padding: 12 }}>
+                <Text style={{ fontSize: 11, color: '#64748B', fontWeight: '600' }}>Average Order Value</Text>
+                <Text style={{ fontSize: 16, fontWeight: '800', color: '#C2410C', marginTop: 4 }}>₹0.00</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Analytics & Distribution Cards */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+            {[
+              'Monthly Points Purchase Trend (2026)',
+              'Purchase Status Distribution',
+              'Daily Points Purchase',
+              'Hourly Purchase Pattern (Today)',
+              'Recent Points Purchases',
+              'Payment Method Distribution',
+              'Pending & Failed Transactions Summary',
+            ].map((title) => (
+              <View
+                key={title}
+                style={{
+                  flex: 1,
+                  minWidth: 260,
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 12,
+                  padding: 14,
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A', marginBottom: 6 }}>{title}</Text>
+                <Text style={{ fontSize: 12, color: '#64748B' }}>No data available for selected period</Text>
+              </View>
+            ))}
+          </View>
+        </View>
       </ScrollView>
 
       {/* Manual Purchase / Credit Points Modal */}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -7,22 +7,60 @@ import {
   StyleSheet,
   Alert,
   Platform,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as ImagePicker from 'expo-image-picker';
 import { COLORS, GRADIENTS } from '../theme/colors';
 import { SPACING, RADIUS } from '../theme/spacing';
 import { Header } from '../components/common/Header';
 import { useApp } from '../context/AppContext';
 import { normalizeKycStatus } from '../services/kycService';
-import { LEGAL_URLS } from '../services/api';
+import { api, LEGAL_URLS } from '../services/api';
 import { AuthService } from '../services/authService';
 import { Linking } from 'react-native';
 
 export const S26_AccountScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const { user, logout, setActiveScreen } = useApp();
+  const { user, setUser, logout, setActiveScreen } = useApp();
+  const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
+
+  const handleChangeProfilePicture = async () => {
+    try {
+      if (Platform.OS !== 'web') {
+        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('Permission Required', 'Please allow photo library access to change your profile picture.');
+          return;
+        }
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.6,
+        base64: true,
+      });
+
+      if (result.canceled || !result.assets?.[0]) return;
+
+      const asset = result.assets[0];
+      const avatarUri = asset.base64
+        ? `data:image/jpeg;base64,${asset.base64}`
+        : asset.uri;
+
+      setIsUpdatingAvatar(true);
+      setUser((prev) => ({ ...prev, avatar: avatarUri }));
+      await api.post('/auth/profile', { avatar: avatarUri }).catch(() => {});
+    } catch {
+      Alert.alert('Error', 'Could not update profile picture. Please try again.');
+    } finally {
+      setIsUpdatingAvatar(false);
+    }
+  };
 
   const handleLogout = async () => {
     if (Platform.OS === 'web') {
@@ -197,9 +235,23 @@ export const S26_AccountScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Profile Card */}
         <View style={styles.profileCard}>
-          <View style={styles.avatarCircle}>
-            <Ionicons name="person" size={28} color={COLORS.white} />
-          </View>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleChangeProfilePicture}
+            disabled={isUpdatingAvatar}
+            style={styles.avatarCircle}
+          >
+            {isUpdatingAvatar ? (
+              <ActivityIndicator size="small" color={COLORS.white} />
+            ) : user.avatar ? (
+              <Image source={{ uri: user.avatar }} style={styles.avatarImage} />
+            ) : (
+              <Ionicons name="person" size={28} color={COLORS.white} />
+            )}
+            <View style={styles.avatarEditBadge}>
+              <Ionicons name="camera" size={11} color={COLORS.white} />
+            </View>
+          </TouchableOpacity>
           <View style={styles.profileInfo}>
             <Text style={styles.profileName}>{user.fullName || 'Valued Customer'}</Text>
             {user.email ? <Text style={styles.profileEmail}>{user.email}</Text> : null}
@@ -336,6 +388,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SPACING.compact,
+    position: 'relative',
+  },
+  avatarImage: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+  },
+  avatarEditBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: COLORS.hotPink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: COLORS.white,
   },
   profileInfo: {
     flex: 1,

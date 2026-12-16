@@ -30,6 +30,9 @@ import { PointsPurchaseReportScreen } from './src/screens/PointsPurchaseReportSc
 import { SupportRequestsScreen } from './src/screens/SupportRequestsScreen';
 import { ReferralTreeScreen } from './src/screens/ReferralTreeScreen';
 import { VendorCollectionsScreen } from './src/screens/VendorCollectionsScreen';
+import { OfflinePurchaseHistoryScreen } from './src/screens/OfflinePurchaseHistoryScreen';
+import { BlueTickScreen } from './src/screens/BlueTickScreen';
+import { TransactionReportScreen } from './src/screens/TransactionReportScreen';
 
 // Sub Views
 import { CustomerProfileScreen } from './src/screens/sub/CustomerProfileScreen';
@@ -145,6 +148,12 @@ const MainApp: React.FC = () => {
         return <ReferralTreeScreen />;
       case 'VendorCollections':
         return <VendorCollectionsScreen />;
+      case 'OfflinePurchaseHistory':
+        return <OfflinePurchaseHistoryScreen />;
+      case 'BlueTick':
+        return <BlueTickScreen />;
+      case 'TransactionReport':
+        return <TransactionReportScreen />;
       default:
         return <DashboardScreen />;
     }

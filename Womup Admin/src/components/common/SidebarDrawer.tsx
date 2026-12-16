@@ -702,6 +702,108 @@ export const SidebarDrawer: React.FC = () => {
                   <ChevronRight size={16} color={COLORS.secondaryText} />
                 </TouchableOpacity>
 
+                <TouchableOpacity
+                  style={[
+                    styles.menuItem,
+                    activeTab === 'OfflinePurchaseHistory' && subView === 'none' && styles.menuItemActive,
+                  ]}
+                  onPress={() => handleNavigateTab('OfflinePurchaseHistory')}
+                  activeOpacity={0.7}
+                >
+                  <View
+                    style={[
+                      styles.iconContainer,
+                      activeTab === 'OfflinePurchaseHistory' && subView === 'none' && styles.iconActive,
+                    ]}
+                  >
+                    <Store
+                      size={18}
+                      color={
+                        activeTab === 'OfflinePurchaseHistory' && subView === 'none'
+                          ? COLORS.white
+                          : COLORS.secondary
+                      }
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      styles.menuLabel,
+                      activeTab === 'OfflinePurchaseHistory' && subView === 'none' && styles.menuLabelActive,
+                    ]}
+                  >
+                    Offline Purchase History
+                  </Text>
+                  <ChevronRight size={16} color={COLORS.secondaryText} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.menuItem,
+                    activeTab === 'BlueTick' && subView === 'none' && styles.menuItemActive,
+                  ]}
+                  onPress={() => handleNavigateTab('BlueTick')}
+                  activeOpacity={0.7}
+                >
+                  <View
+                    style={[
+                      styles.iconContainer,
+                      activeTab === 'BlueTick' && subView === 'none' && styles.iconActive,
+                    ]}
+                  >
+                    <Store
+                      size={18}
+                      color={
+                        activeTab === 'BlueTick' && subView === 'none'
+                          ? COLORS.white
+                          : COLORS.secondary
+                      }
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      styles.menuLabel,
+                      activeTab === 'BlueTick' && subView === 'none' && styles.menuLabelActive,
+                    ]}
+                  >
+                    Blue Tick
+                  </Text>
+                  <ChevronRight size={16} color={COLORS.secondaryText} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.menuItem,
+                    activeTab === 'TransactionReport' && subView === 'none' && styles.menuItemActive,
+                  ]}
+                  onPress={() => handleNavigateTab('TransactionReport')}
+                  activeOpacity={0.7}
+                >
+                  <View
+                    style={[
+                      styles.iconContainer,
+                      activeTab === 'TransactionReport' && subView === 'none' && styles.iconActive,
+                    ]}
+                  >
+                    <Store
+                      size={18}
+                      color={
+                        activeTab === 'TransactionReport' && subView === 'none'
+                          ? COLORS.white
+                          : COLORS.secondary
+                      }
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      styles.menuLabel,
+                      activeTab === 'TransactionReport' && subView === 'none' && styles.menuLabelActive,
+                    ]}
+                  >
+                    Transaction Report
+                  </Text>
+                  <ChevronRight size={16} color={COLORS.secondaryText} />
+                </TouchableOpacity>
+
                 {/* 11. Cities & Operational Areas */}
                 <TouchableOpacity
                   style={[

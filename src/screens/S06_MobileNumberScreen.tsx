@@ -11,8 +11,9 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
+  Modal,
 } from 'react-native';
-import { LEGAL_URLS } from '../services/api';
+import { api, LEGAL_URLS } from '../services/api';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
@@ -50,6 +51,66 @@ export const S06_MobileNumberScreen: React.FC = () => {
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // Forgot Password (using Old Password + User ID like WPM1212 / WOM1212)
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [resetUserId, setResetUserId] = useState('');
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [resetError, setResetError] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
+
+  const openForgotModal = () => {
+    setResetUserId(identifier.trim());
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setResetError('');
+    setShowForgotModal(true);
+  };
+
+  const handleResetWithOldPassword = async () => {
+    const cleanUserId = resetUserId.trim().toUpperCase();
+    if (!cleanUserId) {
+      setResetError('Please enter your User ID (e.g. WPM1212 or WOM1212)');
+      return;
+    }
+    if (!oldPassword.trim()) {
+      setResetError('Please enter your old password');
+      return;
+    }
+    if (!newPassword.trim() || newPassword.length < 6) {
+      setResetError('New password must be at least 6 characters');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setResetError('New passwords do not match');
+      return;
+    }
+
+    setResetError('');
+    setResetLoading(true);
+    try {
+      const res: any = await api.post('/auth/reset-password-old', {
+        userId: cleanUserId,
+        oldPassword,
+        newPassword,
+      });
+      if (res?.success === false) {
+        setResetError(res?.message || 'Could not reset password. Please check your User ID and old password.');
+        return;
+      }
+      setShowForgotModal(false);
+      setIdentifier(cleanUserId);
+      setPassword('');
+      Alert.alert('Password Updated', 'Your password has been updated. Please sign in with your new password.');
+    } catch (err: any) {
+      setResetError(err?.message || 'Failed to update password. Please verify your User ID and old password.');
+    } finally {
+      setResetLoading(false);
+    }
+  };
 
   // Sync identifier if user comes from Success Screen with newly generated Sponsor ID
   useEffect(() => {
@@ -438,6 +499,18 @@ export const S06_MobileNumberScreen: React.FC = () => {
                 style={styles.button}
               />
 
+              {/* Forgot Password with Old Password */}
+              <TouchableOpacity
+                onPress={openForgotModal}
+                style={styles.fallbackOtpBtn}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="key-outline" size={16} color={COLORS.navy} />
+                <Text style={[styles.fallbackOtpText, { color: COLORS.navy }]}>
+                  Forgot Password? Reset using Old Password
+                </Text>
+              </TouchableOpacity>
+
               {/* Quick OTP Fallback Link */}
               <TouchableOpacity
                 onPress={handleOtpLogin}
@@ -558,6 +631,70 @@ export const S06_MobileNumberScreen: React.FC = () => {
           </Text>
         </View>
       </ScrollView>
+
+      {/* Forgot Password Modal (Old Password + User ID) */}
+      <Modal
+        visible={showForgotModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowForgotModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Reset Password</Text>
+              <TouchableOpacity onPress={() => setShowForgotModal(false)}>
+                <Ionicons name="close" size={22} color={COLORS.textMuted} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.modalSub}>
+              Enter your User ID (e.g. WPM1212 or WOM1212) and your old password to set a new password.
+            </Text>
+
+            <TextInput
+              style={styles.modalInput}
+              placeholder="User ID (e.g. WPM1212 or WOM1212)"
+              placeholderTextColor={COLORS.secondaryText}
+              autoCapitalize="characters"
+              value={resetUserId}
+              onChangeText={setResetUserId}
+            />
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Old Password"
+              placeholderTextColor={COLORS.secondaryText}
+              secureTextEntry
+              value={oldPassword}
+              onChangeText={setOldPassword}
+            />
+            <TextInput
+              style={styles.modalInput}
+              placeholder="New Password (min 6 characters)"
+              placeholderTextColor={COLORS.secondaryText}
+              secureTextEntry
+              value={newPassword}
+              onChangeText={setNewPassword}
+            />
+            <TextInput
+              style={styles.modalInput}
+              placeholder="Confirm New Password"
+              placeholderTextColor={COLORS.secondaryText}
+              secureTextEntry
+              value={confirmNewPassword}
+              onChangeText={setConfirmNewPassword}
+            />
+
+            {resetError ? <Text style={styles.errorText}>{resetError}</Text> : null}
+
+            <GradientButton
+              title="Update Password"
+              onPress={handleResetWithOldPassword}
+              loading={resetLoading}
+              style={{ marginTop: 8 }}
+            />
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 };
@@ -808,5 +945,43 @@ const styles = StyleSheet.create({
   linkText: {
     color: COLORS.blue,
     fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.lg,
+  },
+  modalCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 18,
+    padding: SPACING.lg,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.navy,
+  },
+  modalSub: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+    marginBottom: 14,
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.input,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+    marginBottom: 10,
+    backgroundColor: '#F8FAFC',
   },
 });

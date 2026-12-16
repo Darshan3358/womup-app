@@ -344,6 +344,13 @@ export const CustomerProfileScreen: React.FC = () => {
               </View>
             ) : null}
 
+            <View style={[styles.refPill, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}>
+              <Text style={[styles.refPillLabel, { color: '#1D4ED8' }]}>SPONSOR: </Text>
+              <Text style={[styles.refPillCode, { color: '#1E40AF' }]}>
+                {selectedCustomer.sponsorCode || 'WOMUP001'}
+              </Text>
+            </View>
+
             {Boolean(selectedCustomer.customerOtp || selectedCustomer.otp) && (
               <View style={[styles.refPill, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}>
                 <Text style={[styles.refPillLabel, { color: '#4F46E5' }]}>OTP: </Text>

@@ -7,6 +7,7 @@ import {
   ScrollView,
   Modal,
   Platform,
+  TextInput,
 } from 'react-native';
 import { Calendar, X, Check, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { COLORS, RADIUS, SPACING } from '../../theme';
@@ -23,6 +24,7 @@ interface DateRangeFilterProps {
   currentPreset?: DatePreset;
   onFilterChange: (range: DateFilterRange) => void;
   compact?: boolean;
+  inlineDateInputs?: boolean;
 }
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -42,6 +44,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   currentPreset = 'All Time',
   onFilterChange,
   compact = false,
+  inlineDateInputs = false,
 }) => {
   const [selectedPreset, setSelectedPreset] = useState<DatePreset>(currentPreset);
   const [showCustomModal, setShowCustomModal] = useState(false);
@@ -188,7 +191,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
           <Text style={styles.filterLabel}>Period:</Text>
         </TouchableOpacity>
 
-        {PRESETS.map((preset) => {
+        {PRESETS.filter((p) => !(inlineDateInputs && p === 'Custom')).map((preset) => {
           const isSelected = selectedPreset === preset;
           return (
             <TouchableOpacity
@@ -211,6 +214,66 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
             </TouchableOpacity>
           );
         })}
+
+        {inlineDateInputs && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 4 }}>
+            <TextInput
+              style={{
+                borderWidth: 1,
+                borderColor: '#CBD5E1',
+                borderRadius: 14,
+                paddingHorizontal: 10,
+                paddingVertical: compact ? 4 : 5,
+                fontSize: 12,
+                color: '#0F172A',
+                backgroundColor: '#FFFFFF',
+                minWidth: 122,
+              }}
+              placeholder="From (YYYY-MM-DD)"
+              placeholderTextColor="#94A3B8"
+              value={customStart}
+              onChangeText={(val: string) => {
+                setCustomStart(val);
+                if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+                  setSelectedPreset('Custom');
+                  onFilterChange({
+                    preset: 'Custom',
+                    startDate: val,
+                    endDate: /^\d{4}-\d{2}-\d{2}$/.test(customEnd) ? customEnd : val,
+                  });
+                }
+              }}
+            />
+            <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '600' }}>to</Text>
+            <TextInput
+              style={{
+                borderWidth: 1,
+                borderColor: '#CBD5E1',
+                borderRadius: 14,
+                paddingHorizontal: 10,
+                paddingVertical: compact ? 4 : 5,
+                fontSize: 12,
+                color: '#0F172A',
+                backgroundColor: '#FFFFFF',
+                minWidth: 122,
+              }}
+              placeholder="To (YYYY-MM-DD)"
+              placeholderTextColor="#94A3B8"
+              value={customEnd}
+              onChangeText={(val: string) => {
+                setCustomEnd(val);
+                if (/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+                  setSelectedPreset('Custom');
+                  onFilterChange({
+                    preset: 'Custom',
+                    startDate: /^\d{4}-\d{2}-\d{2}$/.test(customStart) ? customStart : val,
+                    endDate: val,
+                  });
+                }
+              }}
+            />
+          </View>
+        )}
       </ScrollView>
 
       {/* Interactive Calendar Date Range Picker Modal */}

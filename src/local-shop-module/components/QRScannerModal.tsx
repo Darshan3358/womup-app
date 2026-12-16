@@ -10,8 +10,11 @@ import {
   Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LocalVendor } from '../types/localShop.types';
 import { LocalShopApi } from '../api/localShopApi';
+
+const PAYMENT_PIN_STORAGE_KEY = 'womup_offline_payment_pin';
 
 interface QRScannerModalProps {
   visible: boolean;
@@ -35,6 +38,12 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
     amount: number;
   } | null>(null);
 
+  // 4-Digit Payment PIN States
+  const [pinStep, setPinStep] = useState<'none' | 'setup' | 'verify'>('none');
+  const [pinInput, setPinInput] = useState('');
+  const [confirmPinInput, setConfirmPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+
   const selectedVendor = vendor || {
     id: 'VND001',
     name: 'Gokul Vegetables',
@@ -53,7 +62,7 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
   const coinsDeducted = Math.min(coinBalance, maxCoinsToUse);
   const cashRemaining = Math.max(0, numAmount - coinsDeducted);
 
-  const handlePayNow = async () => {
+  const executePayment = async () => {
     if (!numAmount || numAmount <= 0) return;
 
     setIsProcessing(true);
@@ -82,6 +91,46 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
     }
   };
 
+  const handlePayNow = async () => {
+    if (!numAmount || numAmount <= 0) return;
+    setPinInput('');
+    setConfirmPinInput('');
+    setPinError('');
+    try {
+      const savedPin = await AsyncStorage.getItem(PAYMENT_PIN_STORAGE_KEY);
+      setPinStep(savedPin ? 'verify' : 'setup');
+    } catch {
+      setPinStep('setup');
+    }
+  };
+
+  const handlePinSubmit = async () => {
+    if (!/^\d{4}$/.test(pinInput)) {
+      setPinError('Please enter a valid 4-digit numeric PIN');
+      return;
+    }
+
+    if (pinStep === 'setup') {
+      if (pinInput !== confirmPinInput) {
+        setPinError('PINs do not match');
+        return;
+      }
+      await AsyncStorage.setItem(PAYMENT_PIN_STORAGE_KEY, pinInput);
+      setPinStep('none');
+      await executePayment();
+      return;
+    }
+
+    const savedPin = await AsyncStorage.getItem(PAYMENT_PIN_STORAGE_KEY);
+    if (pinInput !== savedPin) {
+      setPinError('Incorrect 4-digit PIN. Please try again.');
+      return;
+    }
+
+    setPinStep('none');
+    await executePayment();
+  };
+
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <View style={styles.modalOverlay}>
@@ -98,7 +147,70 @@ export const QRScannerModal: React.FC<QRScannerModalProps> = ({
           </View>
 
           {/* Success Screen Animation Overlay */}
-          {paymentSuccessData ? (
+          {pinStep !== 'none' ? (
+            <View style={styles.pinContainer}>
+              <View style={styles.pinIconWrap}>
+                <Ionicons name="lock-closed" size={28} color="#16A34A" />
+              </View>
+              <Text style={styles.pinTitle}>
+                {pinStep === 'setup' ? 'Set Up 4-Digit Payment PIN' : 'Enter 4-Digit Payment PIN'}
+              </Text>
+              <Text style={styles.pinSub}>
+                {pinStep === 'setup'
+                  ? 'Create a 4-digit PIN to secure your offline store QR payments.'
+                  : 'Enter your 4-digit PIN to authorize this payment.'}
+              </Text>
+
+              <TextInput
+                style={styles.pinInput}
+                placeholder="Enter 4-digit PIN"
+                placeholderTextColor="#94A3B8"
+                keyboardType="number-pad"
+                maxLength={4}
+                secureTextEntry
+                value={pinInput}
+                onChangeText={(t) => {
+                  setPinInput(t.replace(/\D/g, ''));
+                  setPinError('');
+                }}
+              />
+
+              {pinStep === 'setup' && (
+                <TextInput
+                  style={styles.pinInput}
+                  placeholder="Confirm 4-digit PIN"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  secureTextEntry
+                  value={confirmPinInput}
+                  onChangeText={(t) => {
+                    setConfirmPinInput(t.replace(/\D/g, ''));
+                    setPinError('');
+                  }}
+                />
+              )}
+
+              {pinError ? <Text style={styles.pinErrorText}>{pinError}</Text> : null}
+
+              <View style={styles.pinActionsRow}>
+                <TouchableOpacity
+                  style={styles.pinCancelBtn}
+                  onPress={() => setPinStep('none')}
+                >
+                  <Text style={styles.pinCancelText}>Back</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.pinConfirmBtn}
+                  onPress={handlePinSubmit}
+                >
+                  <Text style={styles.pinConfirmText}>
+                    {pinStep === 'setup' ? 'Save PIN & Pay' : 'Verify & Pay'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : paymentSuccessData ? (
             <View style={styles.successContainer}>
               <View style={styles.successIconCircle}>
                 <Ionicons name="checkmark-sharp" size={40} color="#FFFFFF" />
@@ -470,5 +582,83 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0F172A',
     textAlign: 'center',
+  },
+  pinContainer: {
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  pinIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  pinTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 6,
+  },
+  pinSub: {
+    fontSize: 13,
+    color: '#64748B',
+    textAlign: 'center',
+    marginBottom: 16,
+    paddingHorizontal: 12,
+  },
+  pinInput: {
+    width: '100%',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: 8,
+    textAlign: 'center',
+    color: '#0F172A',
+    backgroundColor: '#F8FAFC',
+    marginBottom: 10,
+  },
+  pinErrorText: {
+    fontSize: 12,
+    color: '#DC2626',
+    fontWeight: '600',
+    marginBottom: 10,
+  },
+  pinActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+    marginTop: 6,
+  },
+  pinCancelBtn: {
+    flex: 1,
+    paddingVertical: 13,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+  },
+  pinCancelText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  pinConfirmBtn: {
+    flex: 2,
+    paddingVertical: 13,
+    borderRadius: 12,
+    backgroundColor: '#16A34A',
+    alignItems: 'center',
+  },
+  pinConfirmText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

@@ -1,4 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { GeneralDashboardSection } from '../components/dashboard/GeneralDashboardSection';
+import { FinancialReportSection } from '../components/dashboard/FinancialReportSection';
 import {
   View,
   Text,
@@ -819,6 +821,8 @@ export const DashboardScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+      <GeneralDashboardSection />
+      <FinancialReportSection />
     </ScrollView>
   );
 };

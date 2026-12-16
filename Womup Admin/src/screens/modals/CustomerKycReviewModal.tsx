@@ -396,10 +396,27 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
                 <View style={[styles.docsRow, { marginTop: 12 }]}>
                   <DocBox
                     title="PAN Card Image"
-                    url={customer?.documents?.panImage || customer?.customer_image_pan || customer?.panCardImage}
+                    url={
+                      customer?.documents?.panImage ||
+                      customer?.documents?.panCardImage ||
+                      customer?.documents?.panCardUrl ||
+                      customer?.customer_image_pan ||
+                      customer?.panCardImage ||
+                      customer?.panCardUrl ||
+                      customer?.pan_card_image ||
+                      customer?.panImage
+                    }
                     onZoom={() =>
                       setZoomImage({
-                        url: customer?.documents?.panImage || customer?.customer_image_pan || customer?.panCardImage,
+                        url:
+                          customer?.documents?.panImage ||
+                          customer?.documents?.panCardImage ||
+                          customer?.documents?.panCardUrl ||
+                          customer?.customer_image_pan ||
+                          customer?.panCardImage ||
+                          customer?.panCardUrl ||
+                          customer?.pan_card_image ||
+                          customer?.panImage,
                         title: 'PAN Card Image',
                       })
                     }

@@ -750,6 +750,7 @@ export const CustomersScreen: React.FC = () => {
           currentPreset={dateRange.preset}
           onFilterChange={setDateRange}
           compact
+          inlineDateInputs
         />
       </View>
 
@@ -775,6 +776,17 @@ export const CustomersScreen: React.FC = () => {
             }
             return (
               <>
+                <PaginationBar
+                  page={customerPage}
+                  totalItems={totalCustomerCount}
+                  pageSize={PAGE_SIZE}
+                  isLoading={isLoadingPage}
+                  label="customers"
+                  onPageChange={(p) => {
+                    setCustomerPage(p);
+                    scrollRef.current?.scrollTo({ y: 0, animated: true });
+                  }}
+                />
                 {visibleCustomers.map((c) => (
               <TouchableOpacity
                 key={c.id}
@@ -827,10 +839,13 @@ export const CustomersScreen: React.FC = () => {
                     })()}
                   </View>
 
-                  {/* Item 7: Active Tag with Monthly Spend in User Card */}
+                  {/* Item 7: Active Tag with Monthly Spend / KYC Verified in User Card */}
                   {(() => {
                     const currentMonthlySpend = c.spend || (c as any).currentMonthShoppingGmv || 0;
-                    const isSpendActive = (c as any).personalStatus === 'ACTIVE' || currentMonthlySpend >= 2000;
+                    const isSpendActive =
+                      c.kycStatus === 'Verified' ||
+                      (c as any).personalStatus === 'ACTIVE' ||
+                      currentMonthlySpend >= 2000;
                     return (
                       <View style={[styles.activeStatusCardTag, isSpendActive ? styles.activeStatusCardTagGreen : styles.activeStatusCardTagGray]}>
                         <Text style={[styles.activeStatusCardTagText, isSpendActive ? styles.activeStatusCardTagTextGreen : styles.activeStatusCardTagTextGray]}>
@@ -846,6 +861,14 @@ export const CustomersScreen: React.FC = () => {
                     <Phone size={11} color={COLORS.textMuted} style={{ marginRight: 4, flexShrink: 0 }} />
                     <Text style={styles.phoneText} numberOfLines={1}>{c.phone}</Text>
                   </View>
+
+                  <Text style={styles.phoneText} numberOfLines={1}>
+                    ID: {c.referralCode || c.id} • Sponsor: {(c as any).sponsorName ? `${(c as any).sponsorName} (${c.sponsorCode || 'WOMUP001'})` : (c.sponsorCode || 'WOMUP001')}
+                  </Text>
+
+                  <Text style={styles.phoneText} numberOfLines={1}>
+                    Joined: {(c as any).joinDate || ((c as any).createdAt ? new Date((c as any).createdAt).toLocaleDateString('en-IN') : 'N/A')}
+                  </Text>
 
                   <View style={styles.statusRow}>
                     <View
@@ -864,7 +887,11 @@ export const CustomersScreen: React.FC = () => {
                     </Text>
                     <Text style={styles.dotSeparator}>•</Text>
                     <Text style={styles.zoneText} numberOfLines={1} ellipsizeMode="tail">
-                      🏙️ {resolveCustomerHierarchy(c).cityName} • 📍 {resolveCustomerHierarchy(c).areaName}
+                      {(() => {
+                        const exactCity = (c as any).city || (c as any).location || resolveCustomerHierarchy(c).cityName || 'N/A';
+                        const exactState = (c as any).state || (c as any).region || '';
+                        return `🏙️ ${exactState ? `${exactCity}, ${exactState}` : exactCity}`;
+                      })()}
                     </Text>
                   </View>
                 </View>

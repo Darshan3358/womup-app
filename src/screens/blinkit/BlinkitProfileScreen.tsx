@@ -454,7 +454,9 @@ export const BlinkitProfileScreen: React.FC = () => {
     const androidUrl = refCode
       ? `https://play.google.com/store/apps/details?id=com.womup.customerapp&hl=en_IN&referrer=${encodeURIComponent(refCode)}`
       : 'https://play.google.com/store/apps/details?id=com.womup.customerapp&hl=en_IN';
-    const iosUrl = 'https://apps.apple.com/in/app/womart/id6840282161';
+    const iosUrl = refCode
+      ? `https://apps.apple.com/in/app/womart/id6840282161?referrer=${encodeURIComponent(refCode)}`
+      : 'https://apps.apple.com/in/app/womart/id6840282161';
 
     const shareMessage = [
       'Hi! 😊',
@@ -463,9 +465,6 @@ export const BlinkitProfileScreen: React.FC = () => {
       'Sign up and start earning Shopping Coins right away!',
       ...(refCode ? ['', `Referral Code : ${refCode}`] : []),
       '',
-      'Download (Auto-detects referral):',
-      smartUrl,
-      '',
       'Direct Store Links:',
       `Android: ${androidUrl}`,
       `iOS: ${iosUrl}`,
@@ -473,13 +472,9 @@ export const BlinkitProfileScreen: React.FC = () => {
       'Give it a try and enjoy the rewards! 🎉',
     ].join('\n');
     try {
-      if (Platform.OS === 'web') {
-        if (typeof navigator !== 'undefined' && navigator.clipboard) {
-          await navigator.clipboard.writeText(shareMessage);
-          Alert.alert('Referral Copied! 📋', 'Referral code & download links copied to clipboard. Share with your friends!');
-        } else {
-          Alert.alert('Referral Code', `Your referral code is: ${refCode || 'WORMUP50'}\nShare with friends to earn coins!`);
-        }
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(shareMessage);
+        Alert.alert('Link Copied! 📋', 'Referral code & direct store links copied to clipboard.');
       } else {
         await Share.share({ message: shareMessage });
       }
@@ -1007,7 +1002,7 @@ export const BlinkitProfileScreen: React.FC = () => {
             >
               <Ionicons name="share-social-outline" size={15} color="#FFFFFF" />
               <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
-                Share Smart Referral Link
+                Copy Link
               </Text>
             </TouchableOpacity>
           </View>
