@@ -356,6 +356,7 @@ export const LocalShopHomeScreen: React.FC = () => {
           userName={user?.fullName || 'Customer'}
           userId={user?.referralCode || 'WOM5871'}
           coinBalance={coinBalance}
+          userAvatar={user?.avatar}
           onPressProfile={() => {
             setActiveTab('My Profile');
           }}

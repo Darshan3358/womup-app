@@ -59,12 +59,13 @@ export const MyProfileScreen: React.FC<MyProfileScreenProps> = ({
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {/* User Card */}
         <View style={styles.userCard}>
-          <Image
-            source={{
-              uri: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&q=80',
-            }}
-            style={styles.avatar}
-          />
+          {user?.avatar ? (
+            <Image source={{ uri: user.avatar }} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatar, styles.avatarPlaceholder]}>
+              <Ionicons name="person" size={30} color="#DB2777" />
+            </View>
+          )}
 
           <View style={styles.userInfo}>
             <Text style={styles.userName}>{user?.fullName || 'Manish Shah'}</Text>
@@ -247,6 +248,11 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     borderWidth: 3,
     borderColor: '#FCE7F3',
+  },
+  avatarPlaceholder: {
+    backgroundColor: '#FDF2F8',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   userInfo: {
     flex: 1,

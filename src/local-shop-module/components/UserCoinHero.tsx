@@ -16,7 +16,7 @@ export const UserCoinHero: React.FC<UserCoinHeroProps> = ({
   userName = 'Manish Shah',
   userId = 'WM100258',
   coinBalance = 2000,
-  userAvatar = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80',
+  userAvatar = '',
   onPressProfile,
   onPressCoins,
 }) => {
@@ -35,7 +35,13 @@ export const UserCoinHero: React.FC<UserCoinHeroProps> = ({
           onPress={onPressProfile}
         >
           <View style={styles.avatarBorder}>
-            <Image source={{ uri: userAvatar }} style={styles.avatarImage} />
+            {userAvatar ? (
+              <Image source={{ uri: userAvatar }} style={styles.avatarImage} />
+            ) : (
+              <View style={styles.avatarFallback}>
+                <Ionicons name="person" size={22} color="#DB2777" />
+              </View>
+            )}
           </View>
           <View style={styles.userTextContainer}>
             <Text style={styles.welcomeLabel}>Welcome,</Text>
@@ -120,6 +126,13 @@ const styles = StyleSheet.create({
   avatarImage: {
     width: '100%',
     height: '100%',
+  },
+  avatarFallback: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#FDF2F8',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   userTextContainer: {
     marginLeft: 10,
