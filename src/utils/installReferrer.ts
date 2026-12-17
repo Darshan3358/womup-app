@@ -1,4 +1,4 @@
-import { NativeModules, Platform } from 'react-native';
+import { NativeModules, Platform, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 
@@ -92,15 +92,32 @@ export async function getAndCacheInstallReferrer(): Promise<string | null> {
     if (Platform.OS !== 'android') return null;
 
     const nativeModule = NativeModules?.InstallReferrerModule;
-    if (!nativeModule || typeof nativeModule.getInstallReferrer !== 'function') {
-      return null;
+    if (nativeModule && typeof nativeModule.getInstallReferrer === 'function') {
+      const raw: string | null = await nativeModule.getInstallReferrer();
+      const code = extractReferralCode(raw);
+      if (code) {
+        await AsyncStorage.setItem(INSTALL_REFERRER_KEY, code);
+        return code;
+      }
     }
 
-    const raw: string | null = await nativeModule.getInstallReferrer();
-    const code = extractReferralCode(raw);
-    if (code) {
-      await AsyncStorage.setItem(INSTALL_REFERRER_KEY, code);
-      return code;
+    // Fallback 1: check initial deep link URL
+    const initialUrl = await Linking.getInitialURL().catch(() => null);
+    const urlCode = extractReferralCode(initialUrl);
+    if (urlCode) {
+      await AsyncStorage.setItem(INSTALL_REFERRER_KEY, urlCode);
+      return urlCode;
+    }
+
+    // Fallback 2: check clipboard for copied referral link or code
+    const hasString = await Clipboard.hasStringAsync().catch(() => false);
+    if (hasString) {
+      const clipText = await Clipboard.getStringAsync().catch(() => '');
+      const clipCode = extractClipboardReferralCode(clipText);
+      if (clipCode) {
+        await AsyncStorage.setItem(INSTALL_REFERRER_KEY, clipCode);
+        return clipCode;
+      }
     }
     return null;
   } catch {
