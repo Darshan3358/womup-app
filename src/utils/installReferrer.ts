@@ -3,6 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 
 const INSTALL_REFERRER_KEY = '@wormup_install_referrer';
+let inFlightReferrerPromise: Promise<string | null> | null = null;
+
+export async function clearCachedReferralCode(): Promise<void> {
+  await AsyncStorage.removeItem(INSTALL_REFERRER_KEY).catch(() => {});
+}
 
 export async function cacheReferralCode(rawText?: string | null): Promise<string | null> {
   const code = extractReferralCode(rawText);
@@ -91,57 +96,67 @@ function extractClipboardReferralCode(rawText?: string | null): string | null {
  * - iOS: One-time clipboard check (pairs with smart /r/:code landing page)
  * Caches result in AsyncStorage so it's only read once.
  */
-export async function getAndCacheInstallReferrer(): Promise<string | null> {
-  try {
-    // 1. Always check initial deep link URL first so a fresh referral link overrides any stale cache
-    const initialUrl = await Linking.getInitialURL().catch((err) => {
-      console.warn('[REFERRAL] Linking.getInitialURL error:', err);
-      return null;
-    });
-    const urlCode = extractReferralCode(initialUrl);
-    if (urlCode) {
-      console.log('[REFERRAL] Deep link sponsor:', urlCode);
-      await AsyncStorage.setItem(INSTALL_REFERRER_KEY, urlCode);
-      return urlCode;
-    }
+export function getAndCacheInstallReferrer(): Promise<string | null> {
+  if (inFlightReferrerPromise) {
+    return inFlightReferrerPromise;
+  }
 
-    // 2. On Android, read authoritative Google Play Install Referrer API BEFORE cache
-    if (Platform.OS === 'android') {
-      const nativeModule = NativeModules?.InstallReferrerModule;
-      console.log('[REFERRAL] Native module available:', !!nativeModule);
-      if (nativeModule && typeof nativeModule.getInstallReferrer === 'function') {
-        const raw: string | null = await nativeModule.getInstallReferrer();
-        console.log('[REFERRAL] Raw Play response:', raw);
-        const code = extractReferralCode(raw);
-        console.log('[REFERRAL] Extracted sponsor:', code);
-        if (code) {
-          await AsyncStorage.setItem(INSTALL_REFERRER_KEY, code);
-          return code;
+  inFlightReferrerPromise = (async () => {
+    try {
+      // 1. Always check initial deep link URL first so a fresh referral link overrides any stale cache
+      const initialUrl = await Linking.getInitialURL().catch((err) => {
+        console.warn('[REFERRAL] Linking.getInitialURL error:', err);
+        return null;
+      });
+      const urlCode = extractReferralCode(initialUrl);
+      if (urlCode) {
+        console.log('[REFERRAL] Deep link sponsor:', urlCode);
+        await AsyncStorage.setItem(INSTALL_REFERRER_KEY, urlCode);
+        return urlCode;
+      }
+
+      // 2. On Android, read authoritative Google Play Install Referrer API BEFORE cache
+      if (Platform.OS === 'android') {
+        const nativeModule = NativeModules?.InstallReferrerModule;
+        console.log('[REFERRAL] Native module available:', !!nativeModule);
+        if (nativeModule && typeof nativeModule.getInstallReferrer === 'function') {
+          const raw: string | null = await nativeModule.getInstallReferrer();
+          console.log('[REFERRAL] Raw Play response:', raw);
+          const code = extractReferralCode(raw);
+          console.log('[REFERRAL] Extracted sponsor:', code);
+          if (code) {
+            await AsyncStorage.setItem(INSTALL_REFERRER_KEY, code);
+            return code;
+          }
         }
       }
-    }
 
-    // 3. Fallback to cached referral code
-    const cached = await AsyncStorage.getItem(INSTALL_REFERRER_KEY);
-    if (cached) {
-      console.log('[REFERRAL] Using cached sponsor:', cached);
-      return cached;
-    }
-
-    // 4. Fallback (iOS & Android): check clipboard for copied referral link or WOM/WMP code
-    const hasString = await Clipboard.hasStringAsync().catch(() => false);
-    if (hasString) {
-      const clipText = await Clipboard.getStringAsync().catch(() => '');
-      const clipCode = extractClipboardReferralCode(clipText);
-      if (clipCode) {
-        console.log('[REFERRAL] Clipboard sponsor:', clipCode);
-        await AsyncStorage.setItem(INSTALL_REFERRER_KEY, clipCode);
-        return clipCode;
+      // 3. Fallback to cached referral code
+      const cached = await AsyncStorage.getItem(INSTALL_REFERRER_KEY);
+      if (cached) {
+        console.log('[REFERRAL] Using cached sponsor:', cached);
+        return cached;
       }
+
+      // 4. Fallback (iOS & Android): check clipboard for copied referral link or WOM/WMP code
+      const hasString = await Clipboard.hasStringAsync().catch(() => false);
+      if (hasString) {
+        const clipText = await Clipboard.getStringAsync().catch(() => '');
+        const clipCode = extractClipboardReferralCode(clipText);
+        if (clipCode) {
+          console.log('[REFERRAL] Clipboard sponsor:', clipCode);
+          await AsyncStorage.setItem(INSTALL_REFERRER_KEY, clipCode);
+          return clipCode;
+        }
+      }
+      return null;
+    } catch (err) {
+      console.warn('[REFERRAL] getAndCacheInstallReferrer error:', err);
+      return null;
+    } finally {
+      inFlightReferrerPromise = null;
     }
-    return null;
-  } catch (err) {
-    console.warn('[REFERRAL] getAndCacheInstallReferrer error:', err);
-    return null;
-  }
+  })();
+
+  return inFlightReferrerPromise;
 }

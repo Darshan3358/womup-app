@@ -15,7 +15,7 @@ import { GradientButton } from '../components/common/GradientButton';
 import { useApp } from '../context/AppContext';
 import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
-import { getAndCacheInstallReferrer } from '../utils/installReferrer';
+import { clearCachedReferralCode, getAndCacheInstallReferrer } from '../utils/installReferrer';
 
 export const S09_ReferralCodeScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -88,6 +88,7 @@ export const S09_ReferralCodeScreen: React.FC = () => {
       );
       if (res.success) {
         if (res.user) {
+          clearCachedReferralCode().catch(() => {});
           const updatedUser = {
             ...user,
             fullName: res.user.name || user.fullName,

@@ -503,6 +503,8 @@ export const BlinkitProfileScreen: React.FC = () => {
       'Sign up and start earning Shopping Coins right away!',
       ...(refCode ? ['', `Referral Code : ${refCode}`] : []),
       '',
+      `Tap to Join: ${smartUrl}`,
+      '',
       'Direct Store Links:',
       `Android: ${androidUrl}`,
       `iOS: ${iosUrl}`,

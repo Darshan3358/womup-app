@@ -123,7 +123,7 @@ async function bootstrap() {
       .slice(0, 24);
     const androidBase = 'https://play.google.com/store/apps/details?id=com.womup.customerapp&hl=en_IN';
     const androidUrl = safeCode
-      ? `${androidBase}&referrer=${encodeURIComponent(safeCode)}`
+      ? `${androidBase}&referrer=${encodeURIComponent(`utm_source=whatsapp&utm_medium=referral&sponsor=${safeCode}`)}`
       : androidBase;
     const iosUrl = 'https://apps.apple.com/in/app/womart/id6840282161';
 
@@ -239,6 +239,24 @@ async function bootstrap() {
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).send(html);
   };
+
+  httpInstance.get('/.well-known/assetlinks.json', (_req: any, res: any) => {
+    const fingerprints = String(process.env.ANDROID_SHA256_FINGERPRINTS || '')
+      .split(',')
+      .map((fp) => fp.trim())
+      .filter(Boolean);
+    res.setHeader('Content-Type', 'application/json');
+    return res.status(200).json([
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'com.womup.customerapp',
+          sha256_cert_fingerprints: fingerprints,
+        },
+      },
+    ]);
+  });
 
   httpInstance.get('/r/:code', (req: any, res: any) => renderReferralPage(req.params?.code || '', res));
   httpInstance.get('/r', (req: any, res: any) => renderReferralPage(req.query?.code || req.query?.ref || '', res));

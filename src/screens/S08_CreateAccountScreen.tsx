@@ -26,7 +26,7 @@ import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
 import { LocationService } from '../services/locationService';
 import * as Clipboard from 'expo-clipboard';
-import { cacheReferralCode, getAndCacheInstallReferrer } from '../utils/installReferrer';
+import { cacheReferralCode, clearCachedReferralCode, getAndCacheInstallReferrer } from '../utils/installReferrer';
 
 interface CityItem {
   id: string;
@@ -429,6 +429,7 @@ export const S08_CreateAccountScreen: React.FC = () => {
         );
         setIsSubmitting(false);
         if (res.success && res.user) {
+          clearCachedReferralCode().catch(() => {});
           const assignedSponsor = res.user.referralCode || res.user.sponsorCode || 'WOM001';
           const updatedUser = {
             ...user,
