@@ -14,18 +14,24 @@ class InstallReferrerModule(reactContext: ReactApplicationContext) :
 
   @ReactMethod
   fun getInstallReferrer(promise: Promise) {
+    var settled = false
     try {
       val client = InstallReferrerClient.newBuilder(reactApplicationContext).build()
       client.startConnection(object : InstallReferrerStateListener {
         override fun onInstallReferrerSetupFinished(responseCode: Int) {
+          if (settled) return
+          settled = true
           try {
+            android.util.Log.d("WomupReferrer", "Response code: $responseCode")
             if (responseCode == InstallReferrerClient.InstallReferrerResponse.OK) {
               val referrerUrl = client.installReferrer?.installReferrer
+              android.util.Log.d("WomupReferrer", "Raw referrer: $referrerUrl")
               promise.resolve(referrerUrl)
             } else {
               promise.resolve(null)
             }
           } catch (e: Exception) {
+            android.util.Log.w("WomupReferrer", "Read error: ${e.message}")
             promise.resolve(null)
           } finally {
             try {
@@ -35,11 +41,19 @@ class InstallReferrerModule(reactContext: ReactApplicationContext) :
         }
 
         override fun onInstallReferrerServiceDisconnected() {
-          // No-op; promise already settled or will be ignored
+          if (!settled) {
+            settled = true
+            android.util.Log.w("WomupReferrer", "Service disconnected before response")
+            promise.resolve(null)
+          }
         }
       })
     } catch (e: Exception) {
-      promise.resolve(null)
+      if (!settled) {
+        settled = true
+        android.util.Log.w("WomupReferrer", "Setup error: ${e.message}")
+        promise.resolve(null)
+      }
     }
   }
 }

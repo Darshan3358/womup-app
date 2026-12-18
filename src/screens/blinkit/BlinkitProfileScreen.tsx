@@ -490,7 +490,7 @@ export const BlinkitProfileScreen: React.FC = () => {
       ? `https://womup-app-uquz.onrender.com/r/${encodeURIComponent(refCode)}`
       : 'https://womup-app-uquz.onrender.com/r';
     const androidUrl = refCode
-      ? `https://play.google.com/store/apps/details?id=com.womup.customerapp&hl=en_IN&referrer=${encodeURIComponent(refCode)}`
+      ? `https://play.google.com/store/apps/details?id=com.womup.customerapp&hl=en_IN&referrer=${encodeURIComponent(`utm_source=whatsapp&utm_medium=referral&sponsor=${refCode}`)}`
       : 'https://play.google.com/store/apps/details?id=com.womup.customerapp&hl=en_IN';
     const iosUrl = refCode
       ? `https://apps.apple.com/in/app/womart/id6840282161?referrer=${encodeURIComponent(refCode)}`

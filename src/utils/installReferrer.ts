@@ -18,11 +18,24 @@ export async function cacheReferralCode(rawText?: string | null): Promise<string
  */
 export function extractReferralCode(rawReferrer?: string | null): string | null {
   if (!rawReferrer || typeof rawReferrer !== 'string') return null;
-  const decoded = decodeURIComponent(rawReferrer).trim();
+  let decoded = rawReferrer.trim();
   if (!decoded) return null;
 
-  // Ignore default organic Play Store values
-  if (/utm_source=google-play/i.test(decoded) && !/(?:referrer|code|sponsor)=/i.test(decoded)) {
+  try {
+    for (let i = 0; i < 2; i++) {
+      const next = decodeURIComponent(decoded);
+      if (next === decoded) break;
+      decoded = next;
+    }
+  } catch {
+    // Continue parsing the value already decoded.
+  }
+
+  // Ignore default organic Play Store values without sponsor/referral params
+  if (
+    /utm_source=google-play/i.test(decoded) &&
+    !/(?:referrer|code|sponsor|sponsorId|referralCode|referral|ref)=/i.test(decoded)
+  ) {
     return null;
   }
 
@@ -32,9 +45,9 @@ export function extractReferralCode(rawReferrer?: string | null): string | null 
     return pathMatch[1].trim().toUpperCase();
   }
 
-  // Try key=value format first
+  // Try structured key=value format (e.g. utm_source=whatsapp&utm_medium=referral&sponsor=WOM69973)
   const paramMatch = decoded.match(
-    /(?:^|[?&])(?:referrer|code|sponsor|sponsorId|referralCode|referral|ref)=([A-Za-z0-9_-]{3,24})/i,
+    /(?:^|[?&])(?:sponsor|sponsorId|code|referralCode|referral|ref|referrer)=([A-Za-z0-9_-]{3,24})/i,
   );
   if (paramMatch?.[1]) {
     return paramMatch[1].trim().toUpperCase();
@@ -81,22 +94,26 @@ function extractClipboardReferralCode(rawText?: string | null): string | null {
 export async function getAndCacheInstallReferrer(): Promise<string | null> {
   try {
     // 1. Always check initial deep link URL first so a fresh referral link overrides any stale cache
-    const initialUrl = await Linking.getInitialURL().catch(() => null);
+    const initialUrl = await Linking.getInitialURL().catch((err) => {
+      console.warn('[REFERRAL] Linking.getInitialURL error:', err);
+      return null;
+    });
     const urlCode = extractReferralCode(initialUrl);
     if (urlCode) {
+      console.log('[REFERRAL] Deep link sponsor:', urlCode);
       await AsyncStorage.setItem(INSTALL_REFERRER_KEY, urlCode);
       return urlCode;
     }
 
-    const cached = await AsyncStorage.getItem(INSTALL_REFERRER_KEY);
-    if (cached) return cached;
-
-    // 2. On Android, read Google Play Install Referrer API
+    // 2. On Android, read authoritative Google Play Install Referrer API BEFORE cache
     if (Platform.OS === 'android') {
       const nativeModule = NativeModules?.InstallReferrerModule;
+      console.log('[REFERRAL] Native module available:', !!nativeModule);
       if (nativeModule && typeof nativeModule.getInstallReferrer === 'function') {
         const raw: string | null = await nativeModule.getInstallReferrer();
+        console.log('[REFERRAL] Raw Play response:', raw);
         const code = extractReferralCode(raw);
+        console.log('[REFERRAL] Extracted sponsor:', code);
         if (code) {
           await AsyncStorage.setItem(INSTALL_REFERRER_KEY, code);
           return code;
@@ -104,18 +121,27 @@ export async function getAndCacheInstallReferrer(): Promise<string | null> {
       }
     }
 
-    // 3. Fallback (iOS & Android): check clipboard for copied referral link or WOM/WMP code
+    // 3. Fallback to cached referral code
+    const cached = await AsyncStorage.getItem(INSTALL_REFERRER_KEY);
+    if (cached) {
+      console.log('[REFERRAL] Using cached sponsor:', cached);
+      return cached;
+    }
+
+    // 4. Fallback (iOS & Android): check clipboard for copied referral link or WOM/WMP code
     const hasString = await Clipboard.hasStringAsync().catch(() => false);
     if (hasString) {
       const clipText = await Clipboard.getStringAsync().catch(() => '');
       const clipCode = extractClipboardReferralCode(clipText);
       if (clipCode) {
+        console.log('[REFERRAL] Clipboard sponsor:', clipCode);
         await AsyncStorage.setItem(INSTALL_REFERRER_KEY, clipCode);
         return clipCode;
       }
     }
     return null;
-  } catch {
+  } catch (err) {
+    console.warn('[REFERRAL] getAndCacheInstallReferrer error:', err);
     return null;
   }
 }
