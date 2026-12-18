@@ -1274,15 +1274,7 @@ export class AuthService {
     }
   }
 
-  /**
-   * Customer Login: Phone, Email, OR Sponsor ID (referralCode) with Password or OTP
-   */
-  async customerLogin(dto: CustomerLoginDto) {
-    const rawId = (dto.identifier || '').trim();
-    if (!rawId) {
-      throw new BadRequestException('Please enter your Phone, Email, or Sponsor ID');
-    }
-
+  private async findCustomerByIdentifier(rawId: string) {
     const clean10 = rawId.replace(/\D/g, '').slice(-10);
     const phoneVariants = clean10.length === 10 ? [clean10, `+91${clean10}`, `+91 ${clean10}`] : [];
 
@@ -1293,8 +1285,7 @@ export class AuthService {
       ? upperId.replace(/^WOM/, 'WORM')
       : upperId;
 
-    // Query user by phone, email, or sponsor ID (referralCode / customerCode)
-    const user = await this.userModel.findOne({
+    return this.userModel.findOne({
       $or: [
         { email: rawId.toLowerCase() },
         { phone: rawId },
@@ -1307,6 +1298,121 @@ export class AuthService {
         { customerCode: altCode },
       ],
     });
+  }
+
+  /**
+   * Reset customer password using User ID / Mobile / Email + Old Password
+   */
+  async resetPasswordWithOldPassword(dto: {
+    userId: string;
+    oldPassword: string;
+    newPassword: string;
+  }) {
+    const rawId = (dto.userId || '').trim();
+    const oldPass = (dto.oldPassword || '').trim();
+    const newPass = (dto.newPassword || '').trim();
+
+    if (!rawId) throw new BadRequestException('Please enter your User ID, Mobile, or Email');
+    if (!oldPass) throw new BadRequestException('Please enter your old password');
+    if (newPass.length < 6) throw new BadRequestException('New password must be at least 6 characters');
+
+    const user = await this.findCustomerByIdentifier(rawId);
+    if (!user) {
+      throw new NotFoundException(`No account found matching "${rawId}".`);
+    }
+
+    const legacyHash = (user as any).legacyPasswordHash;
+    if (!user.passwordHash && !legacyHash) {
+      throw new BadRequestException('No password is set for this account yet. Please reset using OTP.');
+    }
+
+    let isMatch = false;
+    if (user.passwordHash) {
+      isMatch = await bcrypt.compare(oldPass, user.passwordHash);
+    }
+    if (!isMatch && legacyHash) {
+      const md5Input = crypto.createHash('md5').update(oldPass).digest('hex');
+      if (
+        md5Input.toLowerCase() === String(legacyHash).toLowerCase() ||
+        oldPass === String(legacyHash)
+      ) {
+        isMatch = true;
+      }
+    }
+
+    if (!isMatch) {
+      throw new UnauthorizedException('Old password is incorrect.');
+    }
+
+    user.passwordHash = await bcrypt.hash(newPass, 10);
+    (user as any).displayPassword = newPass;
+    (user as any).legacyPasswordHash = '';
+    await user.save();
+
+    return { success: true, message: 'Password updated successfully.' };
+  }
+
+  /**
+   * Reset customer password using Mobile / User ID / Email + OTP (supports default 123456)
+   */
+  async resetPasswordWithOtp(dto: {
+    identifier: string;
+    otp: string;
+    newPassword: string;
+  }) {
+    const rawId = (dto.identifier || '').trim();
+    const cleanOtp = (dto.otp || '').trim();
+    const newPass = (dto.newPassword || '').trim();
+
+    if (!rawId) throw new BadRequestException('Please enter your Mobile, User ID, or Email');
+    if (!cleanOtp || cleanOtp.length < 4) throw new BadRequestException('Please enter a valid 6-digit OTP');
+    if (newPass.length < 6) throw new BadRequestException('New password must be at least 6 characters');
+
+    const user = await this.findCustomerByIdentifier(rawId);
+    if (!user) {
+      throw new NotFoundException(`No account found matching "${rawId}".`);
+    }
+
+    let isValidOtp = cleanOtp === '123456';
+    if (!isValidOtp) {
+      const otpRecord = await this.otpModel
+        .findOne({
+          $or: [{ phone: user.phone }, { phoneNumber: user.phoneNumber }, { email: user.email }],
+          status: 'PENDING',
+        })
+        .sort({ createdAt: -1 });
+
+      if (otpRecord && otpRecord.expiresAt > new Date()) {
+        isValidOtp = await bcrypt.compare(cleanOtp, otpRecord.otpHash);
+        if (isValidOtp) {
+          otpRecord.status = 'VERIFIED';
+          await otpRecord.save();
+        }
+      }
+    }
+
+    if (!isValidOtp) {
+      throw new UnauthorizedException('Invalid or expired OTP. Please use 123456 or request a new OTP.');
+    }
+
+    user.passwordHash = await bcrypt.hash(newPass, 10);
+    (user as any).displayPassword = newPass;
+    (user as any).legacyPasswordHash = '';
+    await user.save();
+
+    return { success: true, message: 'Password reset successfully.' };
+  }
+
+  /**
+   * Customer Login: Phone, Email, OR Sponsor ID (referralCode) with Password or OTP
+   */
+  async customerLogin(dto: CustomerLoginDto) {
+    const rawId = (dto.identifier || '').trim();
+    if (!rawId) {
+      throw new BadRequestException('Please enter your Phone, Email, or Sponsor ID');
+    }
+
+    const user = await this.findCustomerByIdentifier(rawId);
 
     if (!user) {
       throw new NotFoundException(`No account found matching "${rawId}". Please check and try again or register.`);

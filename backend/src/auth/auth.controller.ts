@@ -136,6 +136,24 @@ export class AuthController {
     return this.authService.customerLogin(dto);
   }
 
+  @Post('reset-password-old')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset customer password using User ID / Mobile / Email and old password' })
+  async resetPasswordOld(
+    @Body() dto: { userId: string; oldPassword: string; newPassword: string },
+  ) {
+    return this.authService.resetPasswordWithOldPassword(dto);
+  }
+
+  @Post('reset-password-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset customer password using Mobile / User ID / Email and OTP' })
+  async resetPasswordOtp(
+    @Body() dto: { identifier: string; otp: string; newPassword: string },
+  ) {
+    return this.authService.resetPasswordWithOtp(dto);
+  }
+
   @Post('register')
   @ApiOperation({ summary: 'Complete new customer registration with optional referral code' })
   @ApiResponse({ status: 201, description: 'User account created with access and refresh tokens' })

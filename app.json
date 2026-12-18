@@ -24,7 +24,9 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "WOMART needs your location to show nearby stores and deliver accurately."
+          "locationAlwaysAndWhenInUsePermission": "WOMART uses your location to check delivery availability in your pincode area, show nearby local stores and fresh groceries, and auto-fill your delivery address at checkout—for example, matching your area pincode (such as 380015) to your nearest fulfillment hub.",
+          "locationWhenInUsePermission": "WOMART uses your location to check delivery availability in your pincode area, show nearby local stores and fresh groceries, and auto-fill your delivery address at checkout—for example, matching your area pincode (such as 380015) to your nearest fulfillment hub.",
+          "locationAlwaysPermission": "WOMART uses your location to check delivery availability in your pincode area, show nearby local stores and fresh groceries, and auto-fill your delivery address at checkout—for example, matching your area pincode (such as 380015) to your nearest fulfillment hub."
         }
       ],
       "expo-document-picker",

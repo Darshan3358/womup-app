@@ -12,6 +12,7 @@ import {
   FlatList,
   ActivityIndicator,
   Alert,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,7 +26,7 @@ import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
 import { LocationService } from '../services/locationService';
 import * as Clipboard from 'expo-clipboard';
-import { getAndCacheInstallReferrer } from '../utils/installReferrer';
+import { cacheReferralCode, getAndCacheInstallReferrer } from '../utils/installReferrer';
 
 interface CityItem {
   id: string;
@@ -79,18 +80,24 @@ export const S08_CreateAccountScreen: React.FC = () => {
   // Sponsor ID State (Optional with live validation)
   const [sponsorCode, setSponsorCode] = useState(user.sponsorCode || tempRegistration?.sponsorCode || '');
 
-  // Auto-fill Sponsor ID from Google Play Install Referrer on fresh install
+  // Auto-fill Sponsor ID from Google Play Install Referrer, deep link, or clipboard
   useEffect(() => {
     let active = true;
-    getAndCacheInstallReferrer()
-      .then((refCode) => {
-        if (active && refCode) {
-          setSponsorCode((prev) => (prev && prev.trim().length > 0 ? prev : refCode));
-        }
-      })
-      .catch(() => {});
+    const applyCode = (code?: string | null) => {
+      if (active && code) {
+        setSponsorCode((prev) => (prev && prev.trim().length > 0 ? prev : code));
+      }
+    };
+
+    getAndCacheInstallReferrer().then(applyCode).catch(() => {});
+
+    const sub = Linking.addEventListener('url', (event) => {
+      cacheReferralCode(event?.url).then(applyCode).catch(() => {});
+    });
+
     return () => {
       active = false;
+      sub.remove();
     };
   }, []);
   const [sponsorChecking, setSponsorChecking] = useState(false);

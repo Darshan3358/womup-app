@@ -52,10 +52,12 @@ export const S06_MobileNumberScreen: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Forgot Password (using Old Password + User ID like WPM1212 / WOM1212)
+  // Forgot Password (supports Old Password OR OTP 123456)
   const [showForgotModal, setShowForgotModal] = useState(false);
+  const [resetMode, setResetMode] = useState<'old' | 'otp'>('otp');
   const [resetUserId, setResetUserId] = useState('');
   const [oldPassword, setOldPassword] = useState('');
+  const [resetOtp, setResetOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [resetError, setResetError] = useState('');
@@ -64,20 +66,25 @@ export const S06_MobileNumberScreen: React.FC = () => {
   const openForgotModal = () => {
     setResetUserId(identifier.trim());
     setOldPassword('');
+    setResetOtp('123456');
     setNewPassword('');
     setConfirmNewPassword('');
     setResetError('');
     setShowForgotModal(true);
   };
 
-  const handleResetWithOldPassword = async () => {
-    const cleanUserId = resetUserId.trim().toUpperCase();
+  const handleResetPassword = async () => {
+    const cleanUserId = resetUserId.trim();
     if (!cleanUserId) {
-      setResetError('Please enter your User ID (e.g. WPM1212 or WOM1212)');
+      setResetError('Please enter your Mobile Number, User ID, or Email');
       return;
     }
-    if (!oldPassword.trim()) {
+    if (resetMode === 'old' && !oldPassword.trim()) {
       setResetError('Please enter your old password');
+      return;
+    }
+    if (resetMode === 'otp' && (!resetOtp.trim() || resetOtp.trim().length < 4)) {
+      setResetError('Please enter the 6-digit OTP (default: 123456)');
       return;
     }
     if (!newPassword.trim() || newPassword.length < 6) {
@@ -92,13 +99,20 @@ export const S06_MobileNumberScreen: React.FC = () => {
     setResetError('');
     setResetLoading(true);
     try {
-      const res: any = await api.post('/auth/reset-password-old', {
-        userId: cleanUserId,
-        oldPassword,
-        newPassword,
-      });
+      const res: any =
+        resetMode === 'otp'
+          ? await api.post('/auth/reset-password-otp', {
+              identifier: cleanUserId,
+              otp: resetOtp.trim(),
+              newPassword,
+            })
+          : await api.post('/auth/reset-password-old', {
+              userId: cleanUserId,
+              oldPassword,
+              newPassword,
+            });
       if (res?.success === false) {
-        setResetError(res?.message || 'Could not reset password. Please check your User ID and old password.');
+        setResetError(res?.message || 'Could not reset password. Please check your details.');
         return;
       }
       setShowForgotModal(false);
@@ -106,7 +120,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
       setPassword('');
       Alert.alert('Password Updated', 'Your password has been updated. Please sign in with your new password.');
     } catch (err: any) {
-      setResetError(err?.message || 'Failed to update password. Please verify your User ID and old password.');
+      setResetError(err?.message || 'Failed to update password. Please verify your details.');
     } finally {
       setResetLoading(false);
     }
@@ -632,7 +646,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      {/* Forgot Password Modal (Old Password + User ID) */}
+      {/* Forgot Password Modal (OTP or Old Password) */}
       <Modal
         visible={showForgotModal}
         transparent
@@ -647,26 +661,66 @@ export const S06_MobileNumberScreen: React.FC = () => {
                 <Ionicons name="close" size={22} color={COLORS.textMuted} />
               </TouchableOpacity>
             </View>
+
+            <View style={styles.resetTabRow}>
+              <TouchableOpacity
+                style={[styles.resetTab, resetMode === 'otp' && styles.resetTabActive]}
+                onPress={() => {
+                  setResetMode('otp');
+                  setResetError('');
+                }}
+              >
+                <Text style={[styles.resetTabText, resetMode === 'otp' && styles.resetTabTextActive]}>
+                  Via OTP
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.resetTab, resetMode === 'old' && styles.resetTabActive]}
+                onPress={() => {
+                  setResetMode('old');
+                  setResetError('');
+                }}
+              >
+                <Text style={[styles.resetTabText, resetMode === 'old' && styles.resetTabTextActive]}>
+                  Old Password
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             <Text style={styles.modalSub}>
-              Enter your User ID (e.g. WPM1212 or WOM1212) and your old password to set a new password.
+              {resetMode === 'otp'
+                ? 'Enter your Mobile Number or User ID and OTP (default OTP is 123456) to set a new password.'
+                : 'Enter your User ID (e.g. WMP000289 or WOM1212) and old password to set a new password.'}
             </Text>
 
             <TextInput
               style={styles.modalInput}
-              placeholder="User ID (e.g. WPM1212 or WOM1212)"
+              placeholder="Mobile Number, User ID, or Email"
               placeholderTextColor={COLORS.secondaryText}
-              autoCapitalize="characters"
+              autoCapitalize="none"
               value={resetUserId}
               onChangeText={setResetUserId}
             />
-            <TextInput
-              style={styles.modalInput}
-              placeholder="Old Password"
-              placeholderTextColor={COLORS.secondaryText}
-              secureTextEntry
-              value={oldPassword}
-              onChangeText={setOldPassword}
-            />
+            {resetMode === 'otp' ? (
+              <TextInput
+                style={styles.modalInput}
+                placeholder="6-digit OTP (OTP is 123456)"
+                placeholderTextColor={COLORS.secondaryText}
+                keyboardType="number-pad"
+                maxLength={6}
+                value={resetOtp}
+                onChangeText={setResetOtp}
+              />
+            ) : (
+              <TextInput
+                style={styles.modalInput}
+                placeholder="Old Password"
+                placeholderTextColor={COLORS.secondaryText}
+                secureTextEntry
+                value={oldPassword}
+                onChangeText={setOldPassword}
+              />
+            )}
             <TextInput
               style={styles.modalInput}
               placeholder="New Password (min 6 characters)"
@@ -688,7 +742,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
 
             <GradientButton
               title="Update Password"
-              onPress={handleResetWithOldPassword}
+              onPress={handleResetPassword}
               loading={resetLoading}
               style={{ marginTop: 8 }}
             />
@@ -983,5 +1037,30 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     marginBottom: 10,
     backgroundColor: '#F8FAFC',
+  },
+  resetTabRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 10,
+  },
+  resetTab: {
+    flex: 1,
+    paddingVertical: 7,
+    alignItems: 'center',
+    borderRadius: 8,
+  },
+  resetTabActive: {
+    backgroundColor: COLORS.white,
+  },
+  resetTabText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.textMuted,
+  },
+  resetTabTextActive: {
+    color: COLORS.navy,
+    fontWeight: '700',
   },
 });

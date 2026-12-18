@@ -3,7 +3,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 
 const INSTALL_REFERRER_KEY = '@wormup_install_referrer';
-const IOS_CLIPBOARD_CHECKED_KEY = '@wormup_ios_clipboard_checked';
+
+export async function cacheReferralCode(rawText?: string | null): Promise<string | null> {
+  const code = extractReferralCode(rawText);
+  if (code) {
+    await AsyncStorage.setItem(INSTALL_REFERRER_KEY, code).catch(() => {});
+  }
+  return code;
+}
 
 /**
  * Extracts a clean sponsor/referral code from the raw Google Play Install Referrer string.
@@ -26,7 +33,9 @@ export function extractReferralCode(rawReferrer?: string | null): string | null 
   }
 
   // Try key=value format first
-  const paramMatch = decoded.match(/(?:^|[?&])(?:referrer|code|sponsor|ref)=([A-Za-z0-9_-]{3,24})/i);
+  const paramMatch = decoded.match(
+    /(?:^|[?&])(?:referrer|code|sponsor|sponsorId|referralCode|referral|ref)=([A-Za-z0-9_-]{3,24})/i,
+  );
   if (paramMatch?.[1]) {
     return paramMatch[1].trim().toUpperCase();
   }
@@ -48,7 +57,9 @@ function extractClipboardReferralCode(rawText?: string | null): string | null {
   if (!trimmed) return null;
 
   // Support explicit key=value or smart-link URL copied into clipboard
-  const urlMatch = trimmed.match(/(?:\/r\/|[?&](?:referrer|code|sponsor|ref)=)([A-Za-z0-9_-]{4,24})/i);
+  const urlMatch = trimmed.match(
+    /(?:\/r\/|[?&](?:referrer|code|sponsor|sponsorId|referralCode|referral|ref)=)([A-Za-z0-9_-]{4,24})/i,
+  );
   if (urlMatch?.[1]) {
     return urlMatch[1].trim().toUpperCase();
   }
@@ -72,11 +83,16 @@ export async function getAndCacheInstallReferrer(): Promise<string | null> {
     const cached = await AsyncStorage.getItem(INSTALL_REFERRER_KEY);
     if (cached) return cached;
 
-    if (Platform.OS === 'ios') {
-      const checked = await AsyncStorage.getItem(IOS_CLIPBOARD_CHECKED_KEY);
-      if (checked === '1') return null;
-      await AsyncStorage.setItem(IOS_CLIPBOARD_CHECKED_KEY, '1');
+    // 1. Check initial deep link URL (works on both iOS & Android)
+    const initialUrl = await Linking.getInitialURL().catch(() => null);
+    const urlCode = extractReferralCode(initialUrl);
+    if (urlCode) {
+      await AsyncStorage.setItem(INSTALL_REFERRER_KEY, urlCode);
+      return urlCode;
+    }
 
+    // 2. On iOS, check clipboard for smart /r/:code referral link or WOM/WMP code
+    if (Platform.OS === 'ios') {
       const hasString = await Clipboard.hasStringAsync().catch(() => false);
       if (!hasString) return null;
 
@@ -89,6 +105,7 @@ export async function getAndCacheInstallReferrer(): Promise<string | null> {
       return null;
     }
 
+    // 3. On Android, read Google Play Install Referrer API
     if (Platform.OS !== 'android') return null;
 
     const nativeModule = NativeModules?.InstallReferrerModule;
