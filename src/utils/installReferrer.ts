@@ -91,42 +91,20 @@ export async function getAndCacheInstallReferrer(): Promise<string | null> {
       return urlCode;
     }
 
-    // 2. On iOS, check clipboard for smart /r/:code referral link or WOM/WMP code
-    if (Platform.OS === 'ios') {
-      const hasString = await Clipboard.hasStringAsync().catch(() => false);
-      if (!hasString) return null;
-
-      const clipText = await Clipboard.getStringAsync().catch(() => '');
-      const code = extractClipboardReferralCode(clipText);
-      if (code) {
-        await AsyncStorage.setItem(INSTALL_REFERRER_KEY, code);
-        return code;
-      }
-      return null;
-    }
-
-    // 3. On Android, read Google Play Install Referrer API
-    if (Platform.OS !== 'android') return null;
-
-    const nativeModule = NativeModules?.InstallReferrerModule;
-    if (nativeModule && typeof nativeModule.getInstallReferrer === 'function') {
-      const raw: string | null = await nativeModule.getInstallReferrer();
-      const code = extractReferralCode(raw);
-      if (code) {
-        await AsyncStorage.setItem(INSTALL_REFERRER_KEY, code);
-        return code;
+    // 2. On Android, read Google Play Install Referrer API
+    if (Platform.OS === 'android') {
+      const nativeModule = NativeModules?.InstallReferrerModule;
+      if (nativeModule && typeof nativeModule.getInstallReferrer === 'function') {
+        const raw: string | null = await nativeModule.getInstallReferrer();
+        const code = extractReferralCode(raw);
+        if (code) {
+          await AsyncStorage.setItem(INSTALL_REFERRER_KEY, code);
+          return code;
+        }
       }
     }
 
-    // Fallback 1: check initial deep link URL
-    const initialUrl = await Linking.getInitialURL().catch(() => null);
-    const urlCode = extractReferralCode(initialUrl);
-    if (urlCode) {
-      await AsyncStorage.setItem(INSTALL_REFERRER_KEY, urlCode);
-      return urlCode;
-    }
-
-    // Fallback 2: check clipboard for copied referral link or code
+    // 3. Fallback (iOS & Android): check clipboard for copied referral link or WOM/WMP code
     const hasString = await Clipboard.hasStringAsync().catch(() => false);
     if (hasString) {
       const clipText = await Clipboard.getStringAsync().catch(() => '');
