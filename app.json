@@ -54,6 +54,9 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.womup.customerapp",
+      "associatedDomains": [
+        "applinks:womup-app-uquz.onrender.com"
+      ],
       "infoPlist": {
         "CFBundleDisplayName": "WOMART",
         "ITSAppUsesNonExemptEncryption": false
@@ -61,6 +64,23 @@
     },
     "android": {
       "package": "com.womup.customerapp",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "womup-app-uquz.onrender.com",
+              "pathPrefix": "/r"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#05062A",
         "foregroundImage": "./assets/android-icon-foreground.png",

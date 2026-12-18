@@ -80,16 +80,16 @@ function extractClipboardReferralCode(rawText?: string | null): string | null {
  */
 export async function getAndCacheInstallReferrer(): Promise<string | null> {
   try {
-    const cached = await AsyncStorage.getItem(INSTALL_REFERRER_KEY);
-    if (cached) return cached;
-
-    // 1. Check initial deep link URL (works on both iOS & Android)
+    // 1. Always check initial deep link URL first so a fresh referral link overrides any stale cache
     const initialUrl = await Linking.getInitialURL().catch(() => null);
     const urlCode = extractReferralCode(initialUrl);
     if (urlCode) {
       await AsyncStorage.setItem(INSTALL_REFERRER_KEY, urlCode);
       return urlCode;
     }
+
+    const cached = await AsyncStorage.getItem(INSTALL_REFERRER_KEY);
+    if (cached) return cached;
 
     // 2. On Android, read Google Play Install Referrer API
     if (Platform.OS === 'android') {
