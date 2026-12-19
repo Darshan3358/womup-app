@@ -54,9 +54,6 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.womup.customerapp",
-      "associatedDomains": [
-        "applinks:womup-app-uquz.onrender.com"
-      ],
       "infoPlist": {
         "CFBundleDisplayName": "WOMART",
         "ITSAppUsesNonExemptEncryption": false
