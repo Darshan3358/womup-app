@@ -108,7 +108,7 @@ export const CustomersScreen: React.FC = () => {
 
   const [activeTabMode, setActiveTabMode] = useState<'CUSTOMERS' | 'RIDERS'>('CUSTOMERS');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeCustomerFilter, setActiveCustomerFilter] = useState<'All' | 'Active' | 'Blocked' | 'Pending KYC'>('All');
+  const [activeCustomerFilter, setActiveCustomerFilter] = useState<'All' | 'Active' | 'Blocked' | 'Pending KYC' | 'Today Pending KYC'>('All');
   const [activeRiderFilter, setActiveRiderFilter] = useState<'All' | 'Online' | 'Approved' | 'Pending'>('All');
   const [selectedCityId, setSelectedCityId] = useState<string>('ALL');
   const [selectedAreaId, setSelectedAreaId] = useState<string>('ALL');
@@ -301,6 +301,17 @@ export const CustomersScreen: React.FC = () => {
         (c as any).kycStatus === 'Submitted' ||
         (c as any).kycStatus === 'Under Review' ||
         (c as any).verificationStatus === 'PENDING';
+    } else if (activeCustomerFilter === 'Today Pending KYC') {
+      const isPending =
+        c.kycStatus === 'Pending' ||
+        (c as any).kycStatus === 'Submitted' ||
+        (c as any).kycStatus === 'Under Review' ||
+        (c as any).verificationStatus === 'PENDING';
+      const todayStr = new Date().toISOString().split('T')[0];
+      const rawDate = (c as any).kycSubmittedAt || (c as any).updatedAt || c.createdAt;
+      const d = rawDate ? new Date(rawDate) : null;
+      const isToday = Boolean(d && !isNaN(d.getTime()) && d.toISOString().split('T')[0] === todayStr);
+      matchesFilter = isPending && isToday;
     }
     if (!matchesSearch || !matchesFilter) return false;
 
@@ -711,7 +722,7 @@ export const CustomersScreen: React.FC = () => {
         {/* Filter Pills */}
         {activeTabMode === 'CUSTOMERS' ? (
           <View style={styles.filterRow}>
-            {(['All', 'Active', 'Blocked', 'Pending KYC'] as const).map((filter) => {
+            {(['All', 'Active', 'Blocked', 'Pending KYC', 'Today Pending KYC'] as const).map((filter) => {
               const isSelected = activeCustomerFilter === filter;
               return (
                 <TouchableOpacity

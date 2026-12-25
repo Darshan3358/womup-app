@@ -240,6 +240,10 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
     setErrorMsg('');
     setSuccessMsg('');
 
+    if (!fullName.trim()) {
+      setErrorMsg('Please enter your Full Name');
+      return;
+    }
     const rawAadhaar = aadhaarNumber.replace(/\D/g, '');
     if (!rawAadhaar || rawAadhaar.length !== 12) {
       setErrorMsg('Please enter a valid 12-digit Aadhaar number');
