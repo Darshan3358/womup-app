@@ -26,7 +26,21 @@ export const MyProfileScreen: React.FC<MyProfileScreenProps> = ({
   onOpenWallet,
 }) => {
   const insets = useSafeAreaInsets();
-  const { user, setActiveScreen } = useApp();
+  const { user, selectedAddress, currentCityName, setActiveScreen } = useApp();
+
+  const savedAddresses = user?.savedAddresses || [];
+
+  const displayCity =
+    user?.registrationCity ||
+    user?.preferredCityName ||
+    selectedAddress?.city ||
+    currentCityName ||
+    'Ahmedabad';
+
+  const savedAddressSummary =
+    savedAddresses.length > 0
+      ? `${savedAddresses.map((a) => a.type || a.city).slice(0, 3).join(', ')} (${displayCity})`
+      : `Manage addresses (${displayCity})`;
 
   const handleLogout = () => {
     Alert.alert(
@@ -73,7 +87,7 @@ export const MyProfileScreen: React.FC<MyProfileScreenProps> = ({
               <Text style={styles.userIdText}>Sponsor ID : {user?.referralCode || 'WOM5871'}</Text>
             </View>
             <Text style={styles.userPhone}>{user?.phoneNumber || '+91 98765 43210'}</Text>
-            <Text style={styles.userCity}>📍 Ahmedabad, Gujarat</Text>
+            <Text style={styles.userCity}>📍 {displayCity}</Text>
           </View>
         </View>
 
@@ -108,8 +122,17 @@ export const MyProfileScreen: React.FC<MyProfileScreenProps> = ({
             {
               icon: 'location-outline',
               label: 'Saved Delivery Addresses',
-              sub: 'Home, Work, Parents (Ahmedabad)',
-              onPress: () => Alert.alert('Saved Addresses', '1. Near Nandanvan Society, Ahmedabad\n2. Saket Plaza, Ahmedabad'),
+              sub: savedAddressSummary,
+              onPress: () => {
+                if (savedAddresses && savedAddresses.length > 0) {
+                  const list = savedAddresses
+                    .map((a, i) => `${i + 1}. ${[a.houseFlat, a.areaLandmark, a.city].filter(Boolean).join(', ')}`)
+                    .join('\n');
+                  Alert.alert('Saved Addresses', list);
+                } else {
+                  Alert.alert('Saved Addresses', `City: ${displayCity}\nNo saved delivery addresses yet.`);
+                }
+              },
             },
             {
               icon: 'card-outline',
