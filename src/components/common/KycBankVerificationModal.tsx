@@ -241,12 +241,20 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
     setSuccessMsg('');
 
     if (!fullName.trim()) {
-      setErrorMsg('Please enter your Full Name');
+      setErrorMsg('Please enter your Full Name (as per Aadhaar)');
       return;
     }
     const rawAadhaar = aadhaarNumber.replace(/\D/g, '');
     if (!rawAadhaar || rawAadhaar.length !== 12) {
       setErrorMsg('Please enter a valid 12-digit Aadhaar number');
+      return;
+    }
+    if (!frontImageUrl.trim()) {
+      setErrorMsg('Please upload your Aadhaar Front Image');
+      return;
+    }
+    if (!backImageUrl.trim()) {
+      setErrorMsg('Please upload your Aadhaar Back Image');
       return;
     }
     const cleanPan = panNumber.trim().toUpperCase().replace(/\s+/g, '');
@@ -577,7 +585,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
                 {/* Front & Back Image Uploads */}
                 <FileUploadField
                   label="Aadhaar Front Image"
-                  required={false}
+                  required={true}
                   value={frontImageUrl}
                   folder="womup/kyc/customer"
                   entityType="customer"
@@ -601,7 +609,7 @@ export const KycBankVerificationModal: React.FC<KycBankVerificationModalProps> =
 
                 <FileUploadField
                   label="Aadhaar Back Image"
-                  required={false}
+                  required={true}
                   value={backImageUrl}
                   folder="womup/kyc/customer"
                   entityType="customer"

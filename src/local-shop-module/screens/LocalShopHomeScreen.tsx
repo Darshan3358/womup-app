@@ -280,6 +280,15 @@ export const LocalShopHomeScreen: React.FC = () => {
     );
   }
 
+  const handleOpenDirectScanner = () => {
+    if (!isAuthenticated) {
+      openAuthPrompt('Please sign in or register to scan shop QR codes and pay.', 'Scan & Pay');
+      return;
+    }
+    setSelectedVendor(null);
+    setCurrentSubScreen('qr_scanner');
+  };
+
   // Tab rendering: My Coin Wallet
   if (activeTab === 'My Coin') {
     return (
@@ -288,6 +297,7 @@ export const LocalShopHomeScreen: React.FC = () => {
         <LocalBottomNav
           currentTab={activeTab}
           onSelectTab={handleSelectTab}
+          onOpenScanner={handleOpenDirectScanner}
           onBackToMainApp={handleBackToMainApp}
         />
       </View>
@@ -309,6 +319,7 @@ export const LocalShopHomeScreen: React.FC = () => {
         <LocalBottomNav
           currentTab={activeTab}
           onSelectTab={handleSelectTab}
+          onOpenScanner={handleOpenDirectScanner}
           onBackToMainApp={handleBackToMainApp}
         />
       </View>
@@ -327,6 +338,7 @@ export const LocalShopHomeScreen: React.FC = () => {
         <LocalBottomNav
           currentTab={activeTab}
           onSelectTab={handleSelectTab}
+          onOpenScanner={handleOpenDirectScanner}
           onBackToMainApp={handleBackToMainApp}
         />
       </View>
@@ -450,28 +462,11 @@ export const LocalShopHomeScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      {/* Floating QR Scanner Button */}
-      <TouchableOpacity
-        style={styles.floatingQRButton}
-        activeOpacity={0.85}
-        onPress={() => {
-          if (!isAuthenticated) {
-            openAuthPrompt('Please sign in or register to scan shop QR codes and pay.', 'Scan & Pay');
-            return;
-          }
-          setSelectedVendor(null);
-          setCurrentSubScreen('qr_scanner');
-        }}
-        accessibilityLabel="Scan Shop QR Code"
-      >
-        <Ionicons name="qr-code" size={24} color="#FFFFFF" />
-        <Text style={styles.floatingQRText}>Scan & Pay</Text>
-      </TouchableOpacity>
-
-      {/* 7. Bottom Navigation (Womup ⚡, Home, Shops, My Orders, My Coin, My Profile) */}
+      {/* 7. Bottom Navigation (Shops, My Orders, Scan, My Coin, My Profile, App) */}
       <LocalBottomNav
         currentTab={activeTab}
         onSelectTab={handleSelectTab}
+        onOpenScanner={handleOpenDirectScanner}
         onBackToMainApp={handleBackToMainApp}
       />
 
@@ -565,30 +560,6 @@ const styles = StyleSheet.create({
   vendorList: {
     paddingHorizontal: 14,
     paddingTop: 4,
-  },
-  floatingQRButton: {
-    position: 'absolute',
-    bottom: 74,
-    right: 16,
-    backgroundColor: '#1E293B',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderRadius: 30,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
-    borderWidth: 1,
-    borderColor: '#334155',
-  },
-  floatingQRText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-    marginLeft: 8,
   },
   loadingContainer: {
     paddingVertical: 50,

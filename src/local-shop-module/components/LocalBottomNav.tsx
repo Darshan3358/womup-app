@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, Platform } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useApp } from '../../context/AppContext';
@@ -10,12 +11,14 @@ export type LocalTabKey = 'Home' | 'Shops' | 'My Orders' | 'My Coin' | 'My Profi
 interface LocalBottomNavProps {
   currentTab: LocalTabKey;
   onSelectTab: (tab: LocalTabKey) => void;
+  onOpenScanner?: () => void;
   onBackToMainApp?: () => void;
 }
 
 export const LocalBottomNav: React.FC<LocalBottomNavProps> = ({
   currentTab,
   onSelectTab,
+  onOpenScanner,
   onBackToMainApp,
 }) => {
   const insets = useSafeAreaInsets();
@@ -39,48 +42,70 @@ export const LocalBottomNav: React.FC<LocalBottomNavProps> = ({
   return (
     <View style={[styles.wrapper, { paddingBottom: bottomPadding }]}>
       <View style={styles.container}>
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const isActive = currentTab === tab.key;
           const activeColor = '#E11D48'; // Vibrant rose / pink
           const inactiveColor = '#475569';
 
           return (
-            <TouchableOpacity
-              key={tab.key}
-              activeOpacity={0.7}
-              onPress={() => onSelectTab(tab.key)}
-              style={styles.tabItem}
-              accessibilityLabel={`${tab.label} tab`}
-            >
-              <View style={styles.iconContainer}>
-                {tab.iconType === 'material' ? (
-                  <MaterialCommunityIcons
-                    name={tab.icon as any}
-                    size={21}
-                    color={isActive ? activeColor : inactiveColor}
-                  />
-                ) : (
-                  <Ionicons
-                    name={
-                      (isActive && tab.key === 'Shops' ? 'storefront' : tab.icon) as any
-                    }
-                    size={21}
-                    color={isActive ? activeColor : inactiveColor}
-                  />
-                )}
-              </View>
-
-              <Text
-                style={[
-                  styles.tabLabel,
-                  { color: isActive ? activeColor : inactiveColor },
-                  isActive && styles.activeTabLabel,
-                ]}
-                numberOfLines={1}
+            <React.Fragment key={tab.key}>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => onSelectTab(tab.key)}
+                style={styles.tabItem}
+                accessibilityLabel={`${tab.label} tab`}
               >
-                {tab.label}
-              </Text>
-            </TouchableOpacity>
+                <View style={styles.iconContainer}>
+                  {tab.iconType === 'material' ? (
+                    <MaterialCommunityIcons
+                      name={tab.icon as any}
+                      size={21}
+                      color={isActive ? activeColor : inactiveColor}
+                    />
+                  ) : (
+                    <Ionicons
+                      name={
+                        (isActive && tab.key === 'Shops' ? 'storefront' : tab.icon) as any
+                      }
+                      size={21}
+                      color={isActive ? activeColor : inactiveColor}
+                    />
+                  )}
+                </View>
+
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    { color: isActive ? activeColor : inactiveColor },
+                    isActive && styles.activeTabLabel,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {tab.label}
+                </Text>
+              </TouchableOpacity>
+
+              {index === 1 && onOpenScanner && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={onOpenScanner}
+                  style={styles.scanTabItem}
+                  accessibilityLabel="Scan Vendor QR Code"
+                >
+                  <LinearGradient
+                    colors={['#E11D48', '#DB2777', '#7C3AED']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.scanCircle}
+                  >
+                    <Ionicons name="qr-code-outline" size={20} color="#FFFFFF" />
+                  </LinearGradient>
+                  <Text style={styles.scanLabel} numberOfLines={1}>
+                    Scan
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </React.Fragment>
           );
         })}
 
@@ -196,5 +221,36 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 11,
     marginTop: 3,
+  },
+  scanTabItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 2,
+  },
+  scanCircle: {
+    width: 40,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({
+      web: {
+        boxShadow: '0 2px 8px rgba(219, 39, 119, 0.35)',
+      } as any,
+      default: {
+        shadowColor: '#DB2777',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.35,
+        shadowRadius: 5,
+        elevation: 5,
+      },
+    }),
+  },
+  scanLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#DB2777',
+    marginTop: 2,
   },
 });
