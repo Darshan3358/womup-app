@@ -481,7 +481,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
                   placeholder="Enter your account password"
                   placeholderTextColor={COLORS.secondaryText}
                   secureTextEntry={!showPassword}
-                  maxLength={6}
+                  maxLength={20}
                   value={password}
                   onChangeText={(text) => {
                     setPassword(text);
@@ -717,6 +717,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
                 placeholder="Old Password"
                 placeholderTextColor={COLORS.secondaryText}
                 secureTextEntry
+                maxLength={20}
                 value={oldPassword}
                 onChangeText={setOldPassword}
               />
@@ -726,6 +727,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
               placeholder="New Password (min 6 characters)"
               placeholderTextColor={COLORS.secondaryText}
               secureTextEntry
+              maxLength={20}
               value={newPassword}
               onChangeText={setNewPassword}
             />
@@ -734,6 +736,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
               placeholder="Confirm New Password"
               placeholderTextColor={COLORS.secondaryText}
               secureTextEntry
+              maxLength={20}
               value={confirmNewPassword}
               onChangeText={setConfirmNewPassword}
             />

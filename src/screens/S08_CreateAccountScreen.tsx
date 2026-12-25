@@ -715,6 +715,7 @@ export const S08_CreateAccountScreen: React.FC = () => {
               placeholder="Create password (min 6 characters)"
               placeholderTextColor={COLORS.secondaryText}
               secureTextEntry={!showPassword}
+              maxLength={20}
               value={password}
               onChangeText={(text) => {
                 setPassword(text);
@@ -746,6 +747,7 @@ export const S08_CreateAccountScreen: React.FC = () => {
               placeholder="Confirm your password"
               placeholderTextColor={COLORS.secondaryText}
               secureTextEntry={!showConfirmPassword}
+              maxLength={20}
               value={confirmPassword}
               onChangeText={(text) => {
                 setConfirmPassword(text);
