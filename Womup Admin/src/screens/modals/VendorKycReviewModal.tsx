@@ -208,7 +208,7 @@ export const VendorKycReviewModal: React.FC<VendorKycReviewModalProps> = ({
                         }
                       }}
                     >
-                      <Text style={styles.approveText}>✓ Approve Update</Text>
+                      <Text style={styles.approveBtnText}>✓ Approve Update</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.rejectBtn, { flex: 1, paddingVertical: 8 }]}
@@ -226,7 +226,7 @@ export const VendorKycReviewModal: React.FC<VendorKycReviewModalProps> = ({
                         }
                       }}
                     >
-                      <Text style={styles.rejectText}>✕ Reject Update</Text>
+                      <Text style={styles.rejectBtnText}>✕ Reject Update</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
