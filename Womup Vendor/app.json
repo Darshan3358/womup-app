@@ -39,6 +39,7 @@
     "android": {
       "package": "com.womup.vendor",
       "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#05062A"

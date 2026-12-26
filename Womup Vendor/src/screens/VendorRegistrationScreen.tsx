@@ -10,7 +10,10 @@ import {
   Alert,
   Platform,
   KeyboardAvoidingView,
+  Keyboard,
+  Dimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   Store,
@@ -69,6 +72,50 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
   onSuccess,
 }) => {
   const { setVendorProfile } = useVendor();
+  const insets = useSafeAreaInsets();
+  const scrollViewRef = useRef<any>(null);
+  const scrollYRef = useRef(0);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const showSub = Keyboard.addListener(showEvent as any, (e: any) => {
+      const kbH = e?.endCoordinates?.height || 280;
+      setKeyboardHeight(kbH);
+
+      setTimeout(() => {
+        const stateApi = (TextInput as any).State;
+        const focused = stateApi && stateApi.currentlyFocusedInput ? stateApi.currentlyFocusedInput() : null;
+        if (focused && typeof focused.measureInWindow === 'function') {
+          focused.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+            const winH = Dimensions.get('window').height;
+            const visibleBottom = winH - kbH - 28;
+            if (y + h > visibleBottom) {
+              const delta = y + h - visibleBottom;
+              const sv = scrollViewRef.current;
+              if (sv) {
+                sv.scrollTo({
+                  y: Math.max(0, scrollYRef.current + delta),
+                  animated: true,
+                });
+              }
+            }
+          });
+        }
+      }, 80);
+    });
+
+    const hideSub = Keyboard.addListener(hideEvent as any, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [submitting, setSubmitting] = useState(false);
@@ -534,10 +581,28 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
       )}
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
         style={{ flex: 1 }}
       >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          ref={scrollViewRef}
+          onScroll={(e) => {
+            scrollYRef.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingTop: Math.max(insets.top, 14) + 8,
+              paddingBottom: Math.max(280, keyboardHeight + 120),
+            },
+          ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets={true}
+          showsVerticalScrollIndicator={false}
+        >
           {/* Header & Steps Navigator (Steps 1 to 5) */}
           {currentStep <= 5 && (
             <View style={styles.header}>
@@ -608,7 +673,12 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Business Type *</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  style={styles.chipsScroll}
+                >
                   {BUSINESS_TYPES.map((bt) => (
                     <TouchableOpacity
                       key={bt}
@@ -625,7 +695,12 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
 
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>Business Category *</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  style={styles.chipsScroll}
+                >
                   {CATEGORIES.map((cat) => (
                     <TouchableOpacity
                       key={cat.id}
@@ -645,7 +720,7 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
                 <View style={styles.inputWrapper}>
                   <Text style={styles.prefixText}>+91</Text>
                   <TextInput
-                    style={styles.input}
+                    style={styles.inputInline}
                     value={mobile}
                     onChangeText={setMobile}
                     placeholder="98765 43210"
@@ -1342,6 +1417,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#94A3B8',
+  },
+  inputInline: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 14,
+    color: '#FFFFFF',
+    fontWeight: '600',
+    paddingVertical: 0,
+    height: '100%',
   },
   chipsScroll: {
     flexDirection: 'row',
