@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     gap: 14,
-    paddingBottom: 40,
+    paddingBottom: 125,
   },
   heroCard: {
     borderRadius: 20,

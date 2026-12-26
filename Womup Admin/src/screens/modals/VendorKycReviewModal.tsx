@@ -174,6 +174,64 @@ export const VendorKycReviewModal: React.FC<VendorKycReviewModalProps> = ({
             </View>
           ) : (
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollBody}>
+              {/* PENDING PROFILE UPDATE BANNER */}
+              {vendor?.pendingProfileUpdate?.status === 'PENDING' && (
+                <View style={styles.profileUpdateBanner}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <Text style={styles.profileUpdateTitle}>🔔 Vendor Profile Update Request</Text>
+                    <Text style={styles.profileUpdateBadge}>PENDING APPROVAL</Text>
+                  </View>
+                  <Text style={styles.profileUpdateSummary}>
+                    {vendor.pendingProfileUpdate.summaryMessage}
+                  </Text>
+                  <View style={styles.profileUpdateDiffBox}>
+                    {Object.entries(vendor.pendingProfileUpdate.updates || {}).map(([k, v]) => (
+                      <Text key={k} style={styles.profileUpdateDiffItem}>
+                        • <Text style={{ fontWeight: '800' }}>{k}:</Text> {String(v)}
+                      </Text>
+                    ))}
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                    <TouchableOpacity
+                      style={[styles.approveBtn, { flex: 1, paddingVertical: 8 }]}
+                      onPress={async () => {
+                        if (!vendorId) return;
+                        setSubmitting(true);
+                        const r = await ApiService.approveVendorProfileUpdate(vendorId);
+                        setSubmitting(false);
+                        if (r.success) {
+                          Alert.alert('Approved ✓', r.message || 'Profile update applied.');
+                          loadReviewData();
+                          onApproved?.();
+                        } else {
+                          Alert.alert('Error', r.error || 'Failed to approve update.');
+                        }
+                      }}
+                    >
+                      <Text style={styles.approveText}>✓ Approve Update</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.rejectBtn, { flex: 1, paddingVertical: 8 }]}
+                      onPress={async () => {
+                        if (!vendorId) return;
+                        setSubmitting(true);
+                        const r = await ApiService.rejectVendorProfileUpdate(vendorId, 'Rejected by Admin');
+                        setSubmitting(false);
+                        if (r.success) {
+                          Alert.alert('Rejected', r.message || 'Profile update rejected.');
+                          loadReviewData();
+                          onRejected?.();
+                        } else {
+                          Alert.alert('Error', r.error || 'Failed to reject update.');
+                        }
+                      }}
+                    >
+                      <Text style={styles.rejectText}>✕ Reject Update</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
               {/* SECTION 1: BASIC INFO */}
               <View style={styles.section}>
                 <Text style={styles.sectionHeading}>📋 Section 1: Basic Information</Text>
@@ -824,6 +882,43 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     marginBottom: 6,
     fontWeight: '600',
+  },
+  profileUpdateBanner: {
+    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    borderRadius: 12,
+    padding: 14,
+  },
+  profileUpdateTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FCD34D',
+  },
+  profileUpdateBadge: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#0F172A',
+    backgroundColor: '#FCD34D',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  profileUpdateSummary: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 6,
+  },
+  profileUpdateDiffBox: {
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    borderRadius: 8,
+    padding: 8,
+    gap: 3,
+  },
+  profileUpdateDiffItem: {
+    fontSize: 11.5,
+    color: '#E2E8F0',
   },
   inputWrap: {
     flexDirection: 'row',

@@ -1451,6 +1451,206 @@ export class LocalShopsService implements OnModuleInit {
         accountNumber: vendor.accountNumber,
         ifscCode: vendor.ifscCode || '',
       } : null),
+      pendingProfileUpdate: vendor.pendingProfileUpdate || null,
+      openingTime: vendor.openingTime || '08:00 AM',
+      closingTime: vendor.closingTime || '09:00 PM',
+      upiId: vendor.upiId || '',
+      gstNumber: vendor.gstNumber || '',
+      panNumber: vendor.panNumber || '',
+      aadharNumber: vendor.aadharNumber || '',
+      tradeLicenseNumber: vendor.tradeLicenseNumber || '',
+      vendorAltMobile: vendor.vendorAltMobile || '',
+      businessType: vendor.businessType || '',
+    };
+  }
+
+  async getVendorQrStandeeHtml(vendorCode: string, action?: string): Promise<string> {
+    const cleanCode = String(vendorCode || 'VND001').trim().toUpperCase();
+    const vendor = await this.vendorModel.findOne({ vendorCode: cleanCode }).lean().exec();
+    const storeName = vendor?.storeName || vendor?.vendorFirmName || 'WOMART Partner Store';
+    const cashback = vendor?.shoppingCoinPercent ?? 10;
+    const qrPayload = `womup://vendor/${cleanCode}`;
+    const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(qrPayload)}`;
+    const autoPrint = action === 'print' ? 'window.onload = function() { setTimeout(function(){ window.print(); }, 400); };' : '';
+
+    return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${storeName} - WOMART Counter QR</title>
+  <style>
+    body { margin: 0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #F8FAFC; color: #05062A; text-align: center; }
+    .standee { max-width: 420px; margin: 0 auto; background: #FFFFFF; border: 3px solid #05062A; border-radius: 24px; padding: 28px 22px; box-shadow: 0 12px 32px rgba(5,6,42,0.12); }
+    .brand { font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #E11D48; }
+    h1 { margin: 8px 0 4px; font-size: 24px; font-weight: 900; }
+    .sub { color: #64748B; font-size: 13px; margin: 0 0 20px; }
+    .qr-box { padding: 14px; border: 2px dashed #CBD5E1; border-radius: 16px; display: inline-block; background: #FFFFFF; }
+    .qr-box img { width: 240px; height: 240px; display: block; }
+    .code { margin: 16px auto; display: inline-block; background: #05062A; color: #FFFFFF; padding: 8px 18px; border-radius: 999px; font-weight: 800; font-size: 14px; letter-spacing: 1px; }
+    .offer { background: #FEF3C7; color: #92400E; padding: 10px 14px; border-radius: 12px; font-weight: 700; font-size: 14px; margin-top: 8px; }
+    .actions { margin-top: 20px; display: flex; gap: 10px; justify-content: center; }
+    .btn { padding: 10px 18px; border-radius: 10px; border: none; font-weight: 800; font-size: 13px; cursor: pointer; text-decoration: none; }
+    .btn-print { background: #05062A; color: #FFFFFF; }
+    .btn-dl { background: #E11D48; color: #FFFFFF; }
+    @media print { .actions { display: none; } body { background: #FFFFFF; } }
+  </style>
+</head>
+<body>
+  <div class="standee">
+    <div class="brand">WOMART COUNTER PAY</div>
+    <h1>${storeName}</h1>
+    <p class="sub">Scan &amp; Pay with WOMART Customer App</p>
+    <div class="qr-box"><img src="${qrImgUrl}" alt="WOMART QR" crossorigin="anonymous" /></div>
+    <div><span class="code">WOMUP-PAY-${cleanCode}</span></div>
+    <div class="offer">Earn ${cashback}% Shopping Coins on every bill!</div>
+    <div class="actions">
+      <button class="btn btn-print" onclick="window.print()">Print Standee / Save PDF</button>
+      <a class="btn btn-dl" href="${qrImgUrl}" download="WOMART-QR-${cleanCode}.png">Download QR PNG</a>
+    </div>
+  </div>
+  <script>${autoPrint}</script>
+</body>
+</html>`;
+  }
+
+  async requestVendorProfileUpdate(vendorCode: string, body: Record<string, any>) {
+    const cleanCode = String(vendorCode || '').trim();
+    const vendor = await this.vendorModel.findOne({
+      $or: [
+        { vendorCode: new RegExp(`^${cleanCode}$`, 'i') },
+        ...(Types.ObjectId.isValid(cleanCode) ? [{ _id: new Types.ObjectId(cleanCode) }] : []),
+      ],
+    });
+    if (!vendor) throw new NotFoundException(`Vendor ${cleanCode} not found`);
+
+    const fieldLabels: Record<string, string> = {
+      storeName: 'Store Name',
+      vendorFirmName: 'Firm Name',
+      ownerName: 'Owner Name',
+      vendorOwnerName: 'Owner Name',
+      businessType: 'Business Type',
+      categoryName: 'Business Category',
+      mobile: 'Mobile',
+      vendorAltMobile: 'Alternate Mobile',
+      email: 'Email',
+      address: 'Address',
+      businessLandmark: 'Landmark',
+      countryId: 'Country',
+      state: 'State',
+      districtId: 'District',
+      talukaId: 'Taluka',
+      city: 'City',
+      pincode: 'Pincode',
+      latitude: 'Latitude',
+      longitude: 'Longitude',
+      aadharNumber: 'Aadhaar Number',
+      panNumber: 'PAN Number',
+      gstNumber: 'GST Number',
+      tradeLicenseNumber: 'Trade License Number',
+      bankName: 'Bank Name',
+      bankBranch: 'Bank Branch',
+      accountHolderName: 'Account Holder',
+      accountNumber: 'Account Number',
+      ifscCode: 'IFSC Code',
+      upiId: 'UPI ID',
+      openingTime: 'Opening Time',
+      closingTime: 'Closing Time',
+    };
+
+    const updates: Record<string, any> = {};
+    const changedLabels: string[] = [];
+
+    for (const [key, label] of Object.entries(fieldLabels)) {
+      if (body[key] === undefined) continue;
+      const newVal = body[key];
+      const currentVal = (vendor as any)[key] ?? '';
+      if (String(newVal ?? '').trim() !== String(currentVal ?? '').trim()) {
+        updates[key] = typeof newVal === 'string' ? newVal.trim() : newVal;
+        if (!changedLabels.includes(label)) changedLabels.push(label);
+      }
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return {
+        success: true,
+        noChanges: true,
+        message: 'No changes detected in store details.',
+      };
+    }
+
+    const summaryMessage = `Vendor updated: ${changedLabels.join(', ')}`;
+    vendor.pendingProfileUpdate = {
+      requestedAt: new Date(),
+      changedFields: changedLabels,
+      summaryMessage,
+      updates,
+      status: 'PENDING',
+    };
+    await vendor.save();
+
+    return {
+      success: true,
+      message: `${summaryMessage}. Sent to Admin for approval.`,
+      pendingProfileUpdate: vendor.pendingProfileUpdate,
+    };
+  }
+
+  async adminApproveProfileUpdate(id: string) {
+    const vendor = await this.findVendorByAnyId(id);
+    const pending = vendor.pendingProfileUpdate;
+    if (!pending || pending.status !== 'PENDING') {
+      throw new BadRequestException('No pending profile update found for this vendor');
+    }
+
+    const updates = pending.updates || {};
+    for (const [k, v] of Object.entries(updates)) {
+      (vendor as any)[k] = v;
+      if (k === 'storeName') vendor.vendorFirmName = v;
+      if (k === 'ownerName') vendor.vendorOwnerName = v;
+      if (k === 'address') vendor.businessAddress = v;
+      if (k === 'pincode') vendor.businessPincode = v;
+      if (k === 'mobile') vendor.vendorMobile = v;
+      if (k === 'email') vendor.vendorEmail = v;
+    }
+    if (updates.latitude !== undefined && updates.longitude !== undefined) {
+      const lat = Number(updates.latitude);
+      const lng = Number(updates.longitude);
+      if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+        vendor.location = { type: 'Point', coordinates: [lng, lat] };
+      }
+    }
+
+    vendor.pendingProfileUpdate = {
+      ...pending,
+      status: 'APPROVED',
+    };
+    await vendor.save();
+
+    return {
+      success: true,
+      message: `Approved profile update (${pending.summaryMessage})`,
+      vendor,
+    };
+  }
+
+  async adminRejectProfileUpdate(id: string, reason?: string) {
+    const vendor = await this.findVendorByAnyId(id);
+    const pending = vendor.pendingProfileUpdate;
+    if (!pending || pending.status !== 'PENDING') {
+      throw new BadRequestException('No pending profile update found for this vendor');
+    }
+
+    vendor.pendingProfileUpdate = {
+      ...pending,
+      status: 'REJECTED',
+      rejectionReason: reason || 'Rejected by Admin',
+    };
+    await vendor.save();
+
+    return {
+      success: true,
+      message: 'Rejected vendor profile update request',
     };
   }
 

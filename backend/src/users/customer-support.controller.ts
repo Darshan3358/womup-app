@@ -13,6 +13,15 @@ export class CustomerSupportController {
     return this.usersService.createSupportTicket(body);
   }
 
+  @Get('vendor/tickets')
+  @ApiOperation({ summary: 'Vendor: List support tickets submitted by a vendor' })
+  async getVendorTickets(
+    @Query('vendorCode') vendorCode?: string,
+    @Query('phone') phone?: string,
+  ) {
+    return this.usersService.getVendorSupportTickets(vendorCode, phone);
+  }
+
   @Get('admin/tickets')
   @ApiOperation({ summary: 'Admin: List all support tickets with status, category and date filters' })
   async getAdminTickets(@Query() query: any) {

@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, View, StatusBar, Modal } from 'react-native';
+import { StyleSheet, View, StatusBar, Modal, TouchableOpacity, Text } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { ArrowLeft, X } from 'lucide-react-native';
 import { VendorAuthProvider, useVendor } from './src/context/VendorAuthContext';
 import { OtaProvider } from './src/context/OtaContext';
 import { OtaUpdateBanner } from './src/components/OtaUpdateBanner';
@@ -95,8 +96,30 @@ const MainNavigator: React.FC = () => {
           animationType="slide"
           onRequestClose={() => setIsQRModalVisible(false)}
         >
-          <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
-            <QRCodeDisplayScreen />
+          <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }} edges={['top', 'bottom']}>
+            <View style={styles.qrModalHeader}>
+              <TouchableOpacity
+                style={styles.qrModalBackBtn}
+                onPress={() => setIsQRModalVisible(false)}
+                activeOpacity={0.75}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <ArrowLeft size={20} color={COLORS.navy} />
+                <Text style={styles.qrModalBackText}>Back</Text>
+              </TouchableOpacity>
+              <Text style={styles.qrModalTitle} numberOfLines={1}>
+                Counter QR
+              </Text>
+              <TouchableOpacity
+                style={styles.qrModalCloseBtn}
+                onPress={() => setIsQRModalVisible(false)}
+                activeOpacity={0.75}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <X size={20} color={COLORS.navy} />
+              </TouchableOpacity>
+            </View>
+            <QRCodeDisplayScreen isModal />
           </SafeAreaView>
         </Modal>
       </View>
@@ -130,5 +153,39 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
+  },
+  qrModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  qrModalBackBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minWidth: 72,
+    height: 40,
+    justifyContent: 'flex-start',
+  },
+  qrModalBackText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.navy,
+  },
+  qrModalTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.navy,
+  },
+  qrModalCloseBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
 });

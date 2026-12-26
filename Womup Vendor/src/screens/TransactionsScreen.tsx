@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 16,
     gap: 12,
-    paddingBottom: 40,
+    paddingBottom: 125,
   },
   emptyContainer: {
     alignItems: 'center',

@@ -355,4 +355,70 @@ export const VendorApi = {
       return { success: false, message: e.message || 'Failed to toggle status' };
     }
   },
+
+  // 12. Fetch Full Store Registration Profile + Pending Update
+  async getVendorFullProfile(vendorCode: string): Promise<any | null> {
+    try {
+      const res = await fetch(`${API_BASE}/local-shops/admin/vendors/${encodeURIComponent(vendorCode)}/kyc-review`);
+      const data = await res.json();
+      if (data?.success && data?.data) return data.data;
+      return data?.data || data || null;
+    } catch {
+      return null;
+    }
+  },
+
+  // 13. Request Store Profile Update (Requires Admin Approval)
+  async requestProfileUpdate(
+    vendorCode: string,
+    payload: Record<string, any>,
+  ): Promise<{ success: boolean; noChanges?: boolean; message?: string; pendingProfileUpdate?: any }> {
+    try {
+      const res = await fetch(`${API_BASE}/local-shops/vendor/${encodeURIComponent(vendorCode)}/request-profile-update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    } catch (e: any) {
+      return { success: false, message: e.message || 'Failed to submit update request' };
+    }
+  },
+
+  // 14. Submit Support Ticket to Admin
+  async submitSupportTicket(payload: {
+    customerName: string;
+    customerPhone: string;
+    customerEmail?: string;
+    category: string;
+    subject: string;
+    message: string;
+    orderNumber?: string;
+    proofUrl?: string;
+  }): Promise<{ success: boolean; ticketNumber?: string; message?: string; ticket?: any }> {
+    try {
+      const res = await fetch(`${API_BASE}/support/ticket`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    } catch (e: any) {
+      return { success: false, message: e.message || 'Failed to submit support ticket' };
+    }
+  },
+
+  // 15. Fetch Vendor's Submitted Support Tickets
+  async getVendorSupportTickets(vendorCode?: string, phone?: string): Promise<any[]> {
+    try {
+      const qs = new URLSearchParams();
+      if (vendorCode) qs.append('vendorCode', vendorCode);
+      if (phone) qs.append('phone', phone);
+      const res = await fetch(`${API_BASE}/support/vendor/tickets?${qs.toString()}`);
+      const data = await res.json();
+      return Array.isArray(data?.tickets) ? data.tickets : [];
+    } catch {
+      return [];
+    }
+  },
 };

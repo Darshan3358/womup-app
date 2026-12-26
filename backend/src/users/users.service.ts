@@ -2702,6 +2702,25 @@ export class UsersService {
     };
   }
 
+  async getVendorSupportTickets(vendorCode?: string, phone?: string) {
+    if (!this.supportTicketModel) {
+      return { success: true, tickets: [] };
+    }
+    const or: any[] = [];
+    if (vendorCode) or.push({ orderNumber: vendorCode });
+    if (phone) or.push({ customerPhone: phone });
+    if (or.length === 0) return { success: true, tickets: [] };
+
+    const tickets = await this.supportTicketModel
+      .find({ $or: or })
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean()
+      .exec();
+
+    return { success: true, tickets };
+  }
+
   async getAdminSupportTickets(query: {
     status?: string;
     category?: string;

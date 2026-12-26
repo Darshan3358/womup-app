@@ -2603,6 +2603,30 @@ export const ApiService = {
     }
   },
 
+  async approveVendorProfileUpdate(id: string): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/vendors/${id}/approve-profile-update`, {
+        method: 'POST',
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed approving profile update' };
+    }
+  },
+
+  async rejectVendorProfileUpdate(id: string, reason?: string): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/vendors/${id}/reject-profile-update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed rejecting profile update' };
+    }
+  },
+
   async approveVendorKyc(
     id: string,
     options?: { shoppingCoinPercent?: number; platformCommissionPercent?: number }

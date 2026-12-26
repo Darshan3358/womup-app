@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -9,26 +9,96 @@ import {
   Alert,
   Platform,
   ActivityIndicator,
+  TextInput,
+  Modal,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Settings,
-  Store,
-  Clock,
-  QrCode,
-  Building,
-  Bell,
   LogOut,
   Sparkles,
-  ShieldCheck,
-  ChevronRight,
   RefreshCw,
+  Edit3,
+  Check,
+  X,
+  Headphones,
+  ChevronRight,
+  Clock,
+  AlertCircle,
 } from 'lucide-react-native';
 import { COLORS } from '../theme';
 import { useVendor } from '../context/VendorAuthContext';
 import { useOta } from '../context/OtaContext';
+import { VendorApi } from '../services/api';
+import { VendorSupportScreen } from './VendorSupportScreen';
+
+interface StoreFormState {
+  storeName: string;
+  ownerName: string;
+  businessType: string;
+  categoryName: string;
+  mobile: string;
+  vendorAltMobile: string;
+  email: string;
+  address: string;
+  businessLandmark: string;
+  countryId: string;
+  state: string;
+  districtId: string;
+  talukaId: string;
+  city: string;
+  pincode: string;
+  latitude: string;
+  longitude: string;
+  aadharNumber: string;
+  panNumber: string;
+  gstNumber: string;
+  tradeLicenseNumber: string;
+  bankName: string;
+  bankBranch: string;
+  accountHolderName: string;
+  accountNumber: string;
+  ifscCode: string;
+  upiId: string;
+  openingTime: string;
+  closingTime: string;
+}
+
+const EDITABLE_FIELDS: { key: keyof StoreFormState; label: string; section: 'store' | 'location' | 'kyc' | 'bank'; keyboard?: any }[] = [
+  { key: 'storeName', label: 'Store / Firm Name', section: 'store' },
+  { key: 'ownerName', label: 'Owner Full Name', section: 'store' },
+  { key: 'businessType', label: 'Business Type', section: 'store' },
+  { key: 'categoryName', label: 'Business Category', section: 'store' },
+  { key: 'mobile', label: 'Mobile Number', section: 'store', keyboard: 'phone-pad' },
+  { key: 'vendorAltMobile', label: 'Alternate Mobile', section: 'store', keyboard: 'phone-pad' },
+  { key: 'email', label: 'Email Address', section: 'store', keyboard: 'email-address' },
+  { key: 'openingTime', label: 'Opening Time', section: 'store' },
+  { key: 'closingTime', label: 'Closing Time', section: 'store' },
+  { key: 'address', label: 'Full Address', section: 'location' },
+  { key: 'businessLandmark', label: 'Landmark', section: 'location' },
+  { key: 'countryId', label: 'Country', section: 'location' },
+  { key: 'state', label: 'State', section: 'location' },
+  { key: 'districtId', label: 'District', section: 'location' },
+  { key: 'talukaId', label: 'Taluka', section: 'location' },
+  { key: 'city', label: 'City', section: 'location' },
+  { key: 'pincode', label: 'Pincode', section: 'location', keyboard: 'number-pad' },
+  { key: 'latitude', label: 'Latitude', section: 'location', keyboard: 'numeric' },
+  { key: 'longitude', label: 'Longitude', section: 'location', keyboard: 'numeric' },
+  { key: 'aadharNumber', label: 'Aadhaar Number', section: 'kyc', keyboard: 'number-pad' },
+  { key: 'panNumber', label: 'PAN Number', section: 'kyc' },
+  { key: 'gstNumber', label: 'GST Number', section: 'kyc' },
+  { key: 'tradeLicenseNumber', label: 'Trade License No.', section: 'kyc' },
+  { key: 'bankName', label: 'Bank Name', section: 'bank' },
+  { key: 'bankBranch', label: 'Branch Name', section: 'bank' },
+  { key: 'accountHolderName', label: 'Account Holder Name', section: 'bank' },
+  { key: 'accountNumber', label: 'Account Number', section: 'bank', keyboard: 'number-pad' },
+  { key: 'ifscCode', label: 'IFSC Code', section: 'bank' },
+  { key: 'upiId', label: 'Counter UPI ID', section: 'bank' },
+];
 
 export const SettingsScreen: React.FC = () => {
   const { vendor, logout } = useVendor();
+  const insets = useSafeAreaInsets();
   const {
     isOtaSupported,
     isChecking,
@@ -39,8 +109,117 @@ export const SettingsScreen: React.FC = () => {
     checkAndDownloadUpdate,
     applyUpdate,
   } = useOta();
+
   const [audioNotification, setAudioNotification] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [showSupportModal, setShowSupportModal] = useState(false);
+
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [savingUpdate, setSavingUpdate] = useState(false);
+  const [pendingUpdate, setPendingUpdate] = useState<any>(null);
+
+  const [form, setForm] = useState<StoreFormState>({
+    storeName: vendor?.storeName || '',
+    ownerName: vendor?.ownerName || '',
+    businessType: '',
+    categoryName: vendor?.categoryName || '',
+    mobile: vendor?.mobile || '',
+    vendorAltMobile: '',
+    email: vendor?.email || '',
+    address: vendor?.address || '',
+    businessLandmark: '',
+    countryId: 'IN',
+    state: vendor?.state || '',
+    districtId: '',
+    talukaId: '',
+    city: vendor?.city || '',
+    pincode: vendor?.pincode || '',
+    latitude: vendor?.latitude ? String(vendor.latitude) : '',
+    longitude: vendor?.longitude ? String(vendor.longitude) : '',
+    aadharNumber: '',
+    panNumber: '',
+    gstNumber: '',
+    tradeLicenseNumber: '',
+    bankName: '',
+    bankBranch: '',
+    accountHolderName: vendor?.ownerName || '',
+    accountNumber: '',
+    ifscCode: '',
+    upiId: vendor?.upiId || '',
+    openingTime: vendor?.openingTime || '08:00 AM',
+    closingTime: vendor?.closingTime || '09:00 PM',
+  });
+
+  const loadFullProfile = useCallback(async () => {
+    const code = vendor?.vendorCode || vendor?.id;
+    if (!code) return;
+    setLoadingProfile(true);
+    const d = await VendorApi.getVendorFullProfile(code);
+    setLoadingProfile(false);
+    if (d) {
+      setPendingUpdate(d.pendingProfileUpdate || null);
+      setForm({
+        storeName: d.storeName || d.vendorFirmName || vendor?.storeName || '',
+        ownerName: d.ownerName || d.vendorOwnerName || vendor?.ownerName || '',
+        businessType: d.businessType || d.categoryName || '',
+        categoryName: d.categoryName || vendor?.categoryName || '',
+        mobile: d.mobile || d.vendorMobile || d.ownerPhone || vendor?.mobile || '',
+        vendorAltMobile: d.vendorAltMobile || d.vendorAlternateMobile || '',
+        email: d.email || d.vendorEmail || vendor?.email || '',
+        address: d.address || d.businessAddress || vendor?.address || '',
+        businessLandmark: d.landmark || d.businessLandmark || '',
+        countryId: d.countryId || 'IN',
+        state: d.state || vendor?.state || '',
+        districtId: d.districtId || d.district || '',
+        talukaId: d.talukaId || d.taluka || '',
+        city: d.city || vendor?.city || '',
+        pincode: d.pincode || d.businessPincode || vendor?.pincode || '',
+        latitude: d.latitude ? String(d.latitude) : vendor?.latitude ? String(vendor.latitude) : '',
+        longitude: d.longitude ? String(d.longitude) : vendor?.longitude ? String(vendor.longitude) : '',
+        aadharNumber: d.aadharNumber || d.vendorAadharNo || '',
+        panNumber: d.panNumber || '',
+        gstNumber: d.gstNumber || '',
+        tradeLicenseNumber: d.tradeLicenseNumber || '',
+        bankName: d.bankName || d.bankAccount?.bankName || '',
+        bankBranch: d.bankBranch || '',
+        accountHolderName: d.accountHolderName || d.ownerName || '',
+        accountNumber: d.accountNumber || d.bankAccount?.accountNumber || '',
+        ifscCode: d.ifscCode || d.bankAccount?.ifscCode || '',
+        upiId: d.upiId || vendor?.upiId || '',
+        openingTime: d.openingTime || vendor?.openingTime || '08:00 AM',
+        closingTime: d.closingTime || vendor?.closingTime || '09:00 PM',
+      });
+    }
+  }, [vendor]);
+
+  useEffect(() => {
+    loadFullProfile();
+  }, [loadFullProfile]);
+
+  const handleSaveForApproval = async () => {
+    const code = vendor?.vendorCode || vendor?.id;
+    if (!code) return;
+    setSavingUpdate(true);
+    const res = await VendorApi.requestProfileUpdate(code, form);
+    setSavingUpdate(false);
+
+    if (res.success) {
+      if (res.noChanges) {
+        Alert.alert('No Changes', res.message || 'No fields were modified.');
+        setIsEditing(false);
+        return;
+      }
+      setPendingUpdate(res.pendingProfileUpdate || null);
+      setIsEditing(false);
+      Alert.alert(
+        'Sent for Admin Approval ✓',
+        res.message || 'Your store update request has been sent to Admin for approval.',
+      );
+    } else {
+      Alert.alert('Update Failed', res.message || 'Could not submit update request.');
+    }
+  };
 
   const handleCheckUpdate = async () => {
     const status = await checkAndDownloadUpdate({ manual: true });
@@ -94,20 +273,70 @@ export const SettingsScreen: React.FC = () => {
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Log Out', style: 'destructive', onPress: performLogout },
-        ]
+        ],
       );
     }
   };
 
+  const renderSectionFields = (section: 'store' | 'location' | 'kyc' | 'bank', title: string) => {
+    const fields = EDITABLE_FIELDS.filter((f) => f.section === section);
+    return (
+      <View style={styles.card}>
+        <Text style={styles.cardHeader}>{title}</Text>
+        {fields.map((f) => (
+          <View key={f.key} style={isEditing ? styles.editGroup : styles.rowItem}>
+            <Text style={styles.itemLabel}>{f.label}</Text>
+            {isEditing ? (
+              <TextInput
+                style={styles.editInput}
+                value={form[f.key]}
+                onChangeText={(val) => setForm((prev) => ({ ...prev, [f.key]: val }))}
+                keyboardType={f.keyboard || 'default'}
+                placeholder={`Enter ${f.label}`}
+                placeholderTextColor="#94A3B8"
+              />
+            ) : (
+              <Text style={[styles.itemVal, { maxWidth: '56%', textAlign: 'right' }]} numberOfLines={2}>
+                {form[f.key] || '—'}
+              </Text>
+            )}
+          </View>
+        ))}
+      </View>
+    );
+  };
+
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[styles.content, { paddingBottom: 120 + insets.bottom }]}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
       <View style={styles.header}>
         <Settings size={22} color={COLORS.rose} />
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={styles.title}>Merchant Settings</Text>
-          <Text style={styles.subtitle}>Store configuration & terminals</Text>
+          <Text style={styles.subtitle}>Store registration details, support &amp; updates</Text>
         </View>
+        {loadingProfile && <ActivityIndicator size="small" color={COLORS.rose} />}
       </View>
+
+      {/* Help & Support Entry */}
+      <TouchableOpacity
+        style={styles.supportCard}
+        onPress={() => setShowSupportModal(true)}
+        activeOpacity={0.85}
+      >
+        <View style={styles.supportIconWrap}>
+          <Headphones size={20} color="#FFFFFF" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.supportTitle}>Help &amp; Support</Text>
+          <Text style={styles.supportSub}>Submit a query to WOMART Admin or track tickets</Text>
+        </View>
+        <ChevronRight size={20} color={COLORS.navy} />
+      </TouchableOpacity>
 
       {/* Admin Coin % Controlled Card */}
       <View style={styles.adminCoinBox}>
@@ -115,60 +344,98 @@ export const SettingsScreen: React.FC = () => {
           <Sparkles size={20} color="#D97706" />
           <Text style={styles.coinTitle}>Shopping Coin Rate (Admin Controlled)</Text>
         </View>
-        <Text style={styles.coinBigText}>{vendor?.shoppingCoinPercent || 15}% Cashback</Text>
+        <Text style={styles.coinBigText}>{vendor?.shoppingCoinPercent || 10}% Cashback</Text>
         <Text style={styles.coinSub}>
-          Configured by WormUp Admin panel. To adjust this rate, submit a request via support or call your territory manager.
+          Configured by WormUp Admin panel. To adjust this rate, submit a request via Help &amp; Support.
         </Text>
       </View>
 
-      {/* Store Info */}
-      <View style={styles.card}>
-        <Text style={styles.cardHeader}>STORE INFORMATION</Text>
-
-        <View style={styles.rowItem}>
-          <Text style={styles.itemLabel}>Store Name</Text>
-          <Text style={styles.itemVal}>{vendor?.storeName}</Text>
+      {/* Pending / Rejected Profile Update Banner */}
+      {pendingUpdate?.status === 'PENDING' && (
+        <View style={styles.pendingBanner}>
+          <Clock size={18} color="#B45309" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.pendingTitle}>Update Pending Admin Approval</Text>
+            <Text style={styles.pendingSub}>{pendingUpdate.summaryMessage}</Text>
+          </View>
         </View>
-
-        <View style={styles.rowItem}>
-          <Text style={styles.itemLabel}>Vendor Code</Text>
-          <Text style={styles.itemVal}>{vendor?.vendorCode}</Text>
+      )}
+      {pendingUpdate?.status === 'REJECTED' && (
+        <View style={[styles.pendingBanner, { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' }]}>
+          <AlertCircle size={18} color="#DC2626" />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.pendingTitle, { color: '#991B1B' }]}>Previous Update Rejected</Text>
+            <Text style={[styles.pendingSub, { color: '#B91C1C' }]}>
+              {pendingUpdate.summaryMessage} — {pendingUpdate.rejectionReason || 'Please review and resubmit.'}
+            </Text>
+          </View>
         </View>
+      )}
 
-        <View style={styles.rowItem}>
-          <Text style={styles.itemLabel}>Category</Text>
-          <Text style={styles.itemVal}>{vendor?.categoryName}</Text>
+      {/* Edit Controls Header */}
+      <View style={styles.editBar}>
+        <View>
+          <Text style={styles.editBarTitle}>Store Registration Details</Text>
+          <Text style={styles.editBarSub}>Vendor Code: {vendor?.vendorCode || '—'}</Text>
         </View>
-
-        <View style={styles.rowItem}>
-          <Text style={styles.itemLabel}>Address</Text>
-          <Text style={[styles.itemVal, { maxWidth: 200, textAlign: 'right' }]}>
-            {vendor?.address}
-          </Text>
-        </View>
+        {!isEditing ? (
+          <TouchableOpacity
+            style={styles.editBtn}
+            onPress={() => setIsEditing(true)}
+            activeOpacity={0.8}
+          >
+            <Edit3 size={14} color="#FFFFFF" />
+            <Text style={styles.editBtnText}>Edit Details</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity
+              style={styles.cancelEditBtn}
+              onPress={() => {
+                setIsEditing(false);
+                loadFullProfile();
+              }}
+            >
+              <X size={14} color={COLORS.navy} />
+              <Text style={styles.cancelEditText}>Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.saveEditBtn}
+              onPress={handleSaveForApproval}
+              disabled={savingUpdate}
+            >
+              {savingUpdate ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Check size={14} color="#FFFFFF" />
+                  <Text style={styles.editBtnText}>Save</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
-      {/* Hours & UPI */}
-      <View style={styles.card}>
-        <Text style={styles.cardHeader}>PAYMENTS & HOURS</Text>
+      {renderSectionFields('store', 'BASIC & CONTACT INFORMATION')}
+      {renderSectionFields('location', 'LOCATION & ADDRESS')}
+      {renderSectionFields('kyc', 'KYC & TAX NUMBERS')}
+      {renderSectionFields('bank', 'BANK ACCOUNT & PAYOUTS')}
 
-        <View style={styles.rowItem}>
-          <Text style={styles.itemLabel}>Operating Hours</Text>
-          <Text style={styles.itemVal}>
-            {vendor?.openingTime || '8:00 AM'} - {vendor?.closingTime || '9:00 PM'}
-          </Text>
-        </View>
-
-        <View style={styles.rowItem}>
-          <Text style={styles.itemLabel}>Counter UPI ID</Text>
-          <Text style={styles.itemVal}>{vendor?.upiId || 'gokul@okhdfcbank'}</Text>
-        </View>
-
-        <View style={styles.rowItem}>
-          <Text style={styles.itemLabel}>Linked Bank</Text>
-          <Text style={styles.itemVal}>HDFC Bank (••••9182)</Text>
-        </View>
-      </View>
+      {isEditing && (
+        <TouchableOpacity
+          style={styles.submitApprovalBtn}
+          onPress={handleSaveForApproval}
+          disabled={savingUpdate}
+          activeOpacity={0.85}
+        >
+          {savingUpdate ? (
+            <ActivityIndicator color="#FFFFFF" size="small" />
+          ) : (
+            <Text style={styles.submitApprovalText}>Save &amp; Send Changes for Admin Approval</Text>
+          )}
+        </TouchableOpacity>
+      )}
 
       {/* Preferences */}
       <View style={styles.card}>
@@ -243,6 +510,15 @@ export const SettingsScreen: React.FC = () => {
           </>
         )}
       </TouchableOpacity>
+
+      {/* Help & Support Modal */}
+      <Modal
+        visible={showSupportModal}
+        animationType="slide"
+        onRequestClose={() => setShowSupportModal(false)}
+      >
+        <VendorSupportScreen onClose={() => setShowSupportModal(false)} />
+      </Modal>
     </ScrollView>
   );
 };
@@ -255,7 +531,6 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     gap: 14,
-    paddingBottom: 40,
   },
   header: {
     flexDirection: 'row',
@@ -270,6 +545,34 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 12,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  supportCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  supportIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: COLORS.navy,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  supportTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: COLORS.navy,
+  },
+  supportSub: {
+    fontSize: 11.5,
     color: '#64748B',
     marginTop: 1,
   },
@@ -301,6 +604,78 @@ const styles = StyleSheet.create({
     color: '#78350F',
     lineHeight: 16,
   },
+  pendingBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: '#FFFBEB',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+  },
+  pendingTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#92400E',
+  },
+  pendingSub: {
+    fontSize: 12,
+    color: '#B45309',
+    marginTop: 2,
+  },
+  editBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  editBarTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: COLORS.navy,
+  },
+  editBarSub: {
+    fontSize: 11.5,
+    color: '#64748B',
+  },
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.navy,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  saveEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#10B981',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  cancelEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#E2E8F0',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  cancelEditText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.navy,
+  },
+  editBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
@@ -320,6 +695,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  editGroup: {
+    gap: 5,
+  },
+  editInput: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 13.5,
+    color: COLORS.navy,
+    fontWeight: '600',
+  },
   itemLabel: {
     fontSize: 13,
     color: '#475569',
@@ -334,6 +723,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#94A3B8',
     marginTop: 2,
+  },
+  submitApprovalBtn: {
+    backgroundColor: '#FF3B98',
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  submitApprovalText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
   },
   logoutBtn: {
     flexDirection: 'row',

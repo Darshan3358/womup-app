@@ -10,6 +10,7 @@ import {
   HttpCode,
   HttpStatus,
   Req,
+  Res,
   Headers,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
@@ -216,6 +217,42 @@ export class LocalShopsController {
       limit: limit ? Number(limit) : 20,
       search,
     });
+  }
+
+  @Get('vendor-qr-standee/:vendorCode')
+  @ApiOperation({ summary: 'Render printable/downloadable A4 WOMART Counter QR Standee' })
+  async getVendorQrStandee(
+    @Param('vendorCode') vendorCode: string,
+    @Query('action') action: string,
+    @Res() res: any,
+  ) {
+    const html = await this.localShopsService.getVendorQrStandeeHtml(vendorCode, action);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(html);
+  }
+
+  @Post('vendor/:vendorCode/request-profile-update')
+  @ApiOperation({ summary: 'Vendor submits store profile edits for Admin approval' })
+  async requestProfileUpdate(
+    @Param('vendorCode') vendorCode: string,
+    @Body() body: Record<string, any>,
+  ) {
+    return this.localShopsService.requestVendorProfileUpdate(vendorCode, body);
+  }
+
+  @Post('admin/vendors/:id/approve-profile-update')
+  @ApiOperation({ summary: 'Admin approves vendor pending profile update' })
+  async adminApproveProfileUpdate(@Param('id') id: string) {
+    return this.localShopsService.adminApproveProfileUpdate(id);
+  }
+
+  @Post('admin/vendors/:id/reject-profile-update')
+  @ApiOperation({ summary: 'Admin rejects vendor pending profile update' })
+  async adminRejectProfileUpdate(
+    @Param('id') id: string,
+    @Body('reason') reason?: string,
+  ) {
+    return this.localShopsService.adminRejectProfileUpdate(id, reason);
   }
 
   @Get('admin/vendors/:id/kyc-review')

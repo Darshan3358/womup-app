@@ -258,6 +258,16 @@ export class Vendor {
   @Prop({ default: '' })
   cancelledChequeImage?: string;
 
+  @Prop({ type: Object, default: null })
+  pendingProfileUpdate?: {
+    requestedAt: Date;
+    changedFields: string[];
+    summaryMessage: string;
+    updates: Record<string, any>;
+    status: 'PENDING' | 'APPROVED' | 'REJECTED';
+    rejectionReason?: string;
+  } | null;
+
   @Prop({ default: '' })
   vendorAadharFrontImage?: string;
 
