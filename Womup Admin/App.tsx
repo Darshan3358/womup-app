@@ -34,6 +34,17 @@ import { OfflinePurchaseHistoryScreen } from './src/screens/OfflinePurchaseHisto
 import { BlueTickScreen } from './src/screens/BlueTickScreen';
 import { TransactionReportScreen } from './src/screens/TransactionReportScreen';
 
+// Dashboards Dropdown Pages
+import { GeneralDashboardPage } from './src/screens/dashboards/GeneralDashboardPage';
+import { FinancialReportPage } from './src/screens/dashboards/FinancialReportPage';
+import { PointPurchaseReportPage } from './src/screens/dashboards/PointPurchaseReportPage';
+import { TargetReportPage } from './src/screens/dashboards/TargetReportPage';
+import { TransactionPage } from './src/screens/dashboards/TransactionPage';
+import { ReferralTreeNewPage } from './src/screens/dashboards/ReferralTreeNewPage';
+import { VendorDashboardsPage } from './src/screens/dashboards/VendorDashboardsPage';
+import { CustomerDashboardsPage } from './src/screens/dashboards/CustomerDashboardsPage';
+import { PurchaseDashboardsPage } from './src/screens/dashboards/PurchaseDashboardsPage';
+
 // Sub Views
 import { CustomerProfileScreen } from './src/screens/sub/CustomerProfileScreen';
 import { SingleZonePricingScreen } from './src/screens/sub/SingleZonePricingScreen';
@@ -154,6 +165,24 @@ const MainApp: React.FC = () => {
         return <BlueTickScreen />;
       case 'TransactionReport':
         return <TransactionReportScreen />;
+      case 'GeneralDashboardPage':
+        return <GeneralDashboardPage />;
+      case 'FinancialReportPage':
+        return <FinancialReportPage />;
+      case 'PointPurchaseReportPage':
+        return <PointPurchaseReportPage />;
+      case 'TargetReportPage':
+        return <TargetReportPage />;
+      case 'TransactionPage':
+        return <TransactionPage />;
+      case 'ReferralTreeNewPage':
+        return <ReferralTreeNewPage />;
+      case 'VendorDashboardsPage':
+        return <VendorDashboardsPage />;
+      case 'CustomerDashboardsPage':
+        return <CustomerDashboardsPage />;
+      case 'PurchaseDashboardsPage':
+        return <PurchaseDashboardsPage />;
       default:
         return <DashboardScreen />;
     }

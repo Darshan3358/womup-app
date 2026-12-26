@@ -48,6 +48,841 @@ export class AdminRealtimeController {
   }
 
   /**
+   * General Dashboard: Customer, Vendor & Darkstore KPIs, Daily/Monthly Registrations, City Distribution
+   */
+  @Get([
+    'api/v1/admin/general-dashboard',
+    'api/admin/general-dashboard',
+    'admin/general-dashboard',
+  ])
+  @ApiOperation({ summary: 'Get General Dashboard stats, registration graphs, and city distribution' })
+  async getGeneralDashboard() {
+    const db = this.db;
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const startOfMonth = new Date(year, month, 1);
+    const endOfMonth = new Date(year, month + 1, 1);
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const startOfYear = new Date(year, 0, 1);
+    const endOfYear = new Date(year + 1, 0, 1);
+
+    const [users, vendors, stores] = await Promise.all([
+      db
+        .collection('users')
+        .find(
+          {},
+          {
+            projection: {
+              city: 1,
+              preferredCityName: 1,
+              state: 1,
+              customerKycStatus: 1,
+              kycStatus: 1,
+              verificationStatus: 1,
+              aadhaarVerified: 1,
+              createdAt: 1,
+            },
+          },
+        )
+        .toArray(),
+      db
+        .collection('vendors')
+        .find(
+          {},
+          {
+            projection: {
+              city: 1,
+              state: 1,
+              vendorStatus: 1,
+              isApproved: 1,
+              rejectedAt: 1,
+              createdAt: 1,
+            },
+          },
+        )
+        .toArray(),
+      db
+        .collection('stores')
+        .find(
+          { deletedAt: { $exists: false } },
+          {
+            projection: {
+              city: 1,
+              cityName: 1,
+              state: 1,
+              isActive: 1,
+              createdAt: 1,
+            },
+          },
+        )
+        .toArray(),
+    ]);
+
+    const totalCustomers = users.length;
+    const verifiedCustomers = users.filter(
+      (u: any) =>
+        u.customerKycStatus === 1 ||
+        u.kycStatus === 'APPROVED' ||
+        u.verificationStatus === 'VERIFIED' ||
+        u.aadhaarVerified === true,
+    ).length;
+    const pendingVerification = Math.max(0, totalCustomers - verifiedCustomers);
+
+    const totalVendors = vendors.length;
+    let vendorsPending = 0;
+    let vendorsActive = 0;
+    let vendorsRejected = 0;
+    for (const v of vendors as any[]) {
+      if (v.vendorStatus === 3 || v.rejectedAt) {
+        vendorsRejected += 1;
+      } else if (v.vendorStatus === 2 || (v.vendorStatus == null && v.isApproved === true)) {
+        vendorsActive += 1;
+      } else {
+        vendorsPending += 1;
+      }
+    }
+
+    const totalDarkstores = stores.length;
+
+    // Daily registrations for current month (1..daysInMonth)
+    const dailyRegs = Array.from({ length: daysInMonth }, (_, i) => ({
+      label: String(i + 1),
+      customers: 0,
+      vendors: 0,
+      darkstores: 0,
+    }));
+
+    // Monthly registrations for current year (Jan..Dec)
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthlyRegs = monthNames.map((label) => ({
+      label,
+      customers: 0,
+      vendors: 0,
+      darkstores: 0,
+    }));
+
+    const tallyDate = (rawDate: any, key: 'customers' | 'vendors' | 'darkstores') => {
+      if (!rawDate) return;
+      const d = new Date(rawDate);
+      if (isNaN(d.getTime())) return;
+      if (d >= startOfMonth && d < endOfMonth) {
+        const dayIdx = d.getDate() - 1;
+        if (dailyRegs[dayIdx]) dailyRegs[dayIdx][key] += 1;
+      }
+      if (d >= startOfYear && d < endOfYear) {
+        const monthIdx = d.getMonth();
+        if (monthlyRegs[monthIdx]) monthlyRegs[monthIdx][key] += 1;
+      }
+    };
+
+    const cityMap = new Map<
+      string,
+      { city: string; state: string; totalCustomers: number; totalVendors: number; totalDarkstores: number }
+    >();
+
+    const addCityCount = (
+      rawCity: any,
+      rawState: any,
+      key: 'totalCustomers' | 'totalVendors' | 'totalDarkstores',
+    ) => {
+      const cityClean = String(rawCity || '').trim() || 'Unknown';
+      const normKey = cityClean.toUpperCase();
+      const stateClean = String(rawState || '').trim();
+      const existing = cityMap.get(normKey);
+      if (existing) {
+        existing[key] += 1;
+        if (!existing.state && stateClean) existing.state = stateClean;
+      } else {
+        cityMap.set(normKey, {
+          city: cityClean.toUpperCase(),
+          state: stateClean || 'Gujarat',
+          totalCustomers: key === 'totalCustomers' ? 1 : 0,
+          totalVendors: key === 'totalVendors' ? 1 : 0,
+          totalDarkstores: key === 'totalDarkstores' ? 1 : 0,
+        });
+      }
+    };
+
+    for (const u of users as any[]) {
+      tallyDate(u.createdAt, 'customers');
+      addCityCount(u.city || u.preferredCityName, u.state, 'totalCustomers');
+    }
+    for (const v of vendors as any[]) {
+      tallyDate(v.createdAt, 'vendors');
+      addCityCount(v.city, v.state, 'totalVendors');
+    }
+    for (const s of stores as any[]) {
+      tallyDate(s.createdAt, 'darkstores');
+      addCityCount(s.city || s.cityName, s.state, 'totalDarkstores');
+    }
+
+    const cityDistribution = Array.from(cityMap.values()).sort(
+      (a, b) =>
+        b.totalCustomers + b.totalVendors + b.totalDarkstores -
+        (a.totalCustomers + a.totalVendors + a.totalDarkstores),
+    );
+
+    return {
+      success: true,
+      monthLabel: now.toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+      yearLabel: String(year),
+      stats: {
+        totalCustomers,
+        pendingVerification,
+        verifiedCustomers,
+        totalVendors,
+        vendorsPending,
+        vendorsActive,
+        vendorsRejected,
+        totalDarkstores,
+      },
+      dailyRegistrations: dailyRegs,
+      monthlyRegistrations: monthlyRegs,
+      cityDistribution,
+    };
+  }
+
+  /**
+   * Financial Report Dashboard (Global Date Range + Location + Vendor Filters)
+   */
+  @Get([
+    'api/v1/admin/financial-report',
+    'api/admin/financial-report',
+    'admin/financial-report',
+  ])
+  @ApiOperation({ summary: 'Get Financial Report KPIs, charts, and top customers filtered by date & scope' })
+  async getFinancialReport(
+    @Query('country') country?: string,
+    @Query('state') state?: string,
+    @Query('city') city?: string,
+    @Query('vendorQuery') vendorQuery?: string,
+    @Query('startDate') startDateStr?: string,
+    @Query('endDate') endDateStr?: string,
+  ) {
+    const db = this.db;
+    const now = new Date();
+
+    const parseFlexDate = (raw?: string, endOfDay = false): Date | null => {
+      if (!raw) return null;
+      const clean = raw.trim();
+      let d: Date | null = null;
+      const dmy = clean.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+      if (dmy) {
+        d = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+      } else {
+        const parsed = new Date(clean);
+        if (!isNaN(parsed.getTime())) d = parsed;
+      }
+      if (!d || isNaN(d.getTime())) return null;
+      if (endOfDay) d.setHours(23, 59, 59, 999);
+      else d.setHours(0, 0, 0, 0);
+      return d;
+    };
+
+    const startDate =
+      parseFlexDate(startDateStr, false) || new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    const endDate =
+      parseFlexDate(endDateStr, true) || new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    const cityFilter = city && !city.toLowerCase().startsWith('all') ? city.trim().toLowerCase() : '';
+    const stateFilter = state && !state.toLowerCase().startsWith('all') ? state.trim().toLowerCase() : '';
+    const vendorSearch = (vendorQuery || '').trim().toLowerCase();
+
+    const vendorQueryObj: any = {};
+    if (cityFilter) vendorQueryObj.city = new RegExp(cityFilter, 'i');
+    if (stateFilter) vendorQueryObj.state = new RegExp(stateFilter, 'i');
+    if (vendorSearch) {
+      vendorQueryObj.$or = [
+        { vendorCode: new RegExp(vendorSearch, 'i') },
+        { ownerPhone: new RegExp(vendorSearch, 'i') },
+        { storeName: new RegExp(vendorSearch, 'i') },
+      ];
+    }
+
+    const [matchingVendors, vendorTxs, vendorCollectionsDocs, incomeTxs, pointsPurchases] =
+      await Promise.all([
+        db.collection('vendors').find(vendorQueryObj).toArray(),
+        db
+          .collection('vendor_transactions')
+          .find({ createdAt: { $gte: startDate, $lte: endDate } })
+          .toArray(),
+        db
+          .collection('vendor_collection_requests')
+          .find({ createdAt: { $gte: startDate, $lte: endDate } })
+          .toArray(),
+        db
+          .collection('income_transactions')
+          .find({ createdAt: { $gte: startDate, $lte: endDate } })
+          .toArray(),
+        db
+          .collection('points_purchases')
+          .find({ createdAt: { $gte: startDate, $lte: endDate } })
+          .toArray()
+          .catch(() => []),
+      ]);
+
+    const allowedVendorIds = new Set(matchingVendors.map((v: any) => String(v._id)));
+    const hasVendorScope = Boolean(cityFilter || stateFilter || vendorSearch);
+
+    const scopedVendorTxs = hasVendorScope
+      ? vendorTxs.filter((tx: any) => allowedVendorIds.has(String(tx.vendorId)))
+      : vendorTxs;
+
+    const scopedCollections = hasVendorScope
+      ? vendorCollectionsDocs.filter((c: any) => allowedVendorIds.has(String(c.vendorId)))
+      : vendorCollectionsDocs;
+
+    // 1. Points Purchase metrics
+    let pointsPurchaseInr = 0;
+    let pointsPurchasePts = 0;
+    let successfulPurchases = 0;
+    let failedPurchases = 0;
+    let pendingPurchases = 0;
+    let failedInr = 0;
+    let failedPts = 0;
+
+    const customerPurchaseMap = new Map<
+      string,
+      { customerName: string; code: string; mobile: string; purchases: number; totalPoints: number; totalInr: number }
+    >();
+
+    for (const p of pointsPurchases as any[]) {
+      const status = String(p.status || '').toUpperCase();
+      const inr = Number(p.amountInr || p.amount || 0);
+      const pts = Number(p.points || p.coins || inr);
+      if (status === 'FAILED' || status === 'REJECTED') {
+        failedPurchases += 1;
+        failedInr += inr;
+        failedPts += pts;
+      } else if (status === 'PENDING') {
+        pendingPurchases += 1;
+      } else {
+        successfulPurchases += 1;
+        pointsPurchaseInr += inr;
+        pointsPurchasePts += pts;
+        const cKey = String(p.userId || p.customerCode || p.mobile || 'unknown');
+        const prev = customerPurchaseMap.get(cKey) || {
+          customerName: p.customerName || p.fullName || 'Customer',
+          code: p.customerCode || p.referralCode || '-',
+          mobile: p.mobile || p.phoneNumber || '-',
+          purchases: 0,
+          totalPoints: 0,
+          totalInr: 0,
+        };
+        prev.purchases += 1;
+        prev.totalPoints += pts;
+        prev.totalInr += inr;
+        customerPurchaseMap.set(cKey, prev);
+      }
+    }
+
+    // 2. Points Allocation & Referrals
+    let monthlyCredits = 0;
+    let customerReferralPoints = 0;
+    let agentReferralPoints = 0;
+    for (const itx of incomeTxs as any[]) {
+      const amt = Number(itx.amount || itx.coins || 0);
+      const type = String(itx.type || itx.category || '').toUpperCase();
+      if (type.includes('AGENT')) agentReferralPoints += amt;
+      else if (type.includes('REFERRAL')) customerReferralPoints += amt;
+      else monthlyCredits += amt;
+    }
+    const totalAllocatedPoints = monthlyCredits + customerReferralPoints + agentReferralPoints;
+
+    // 3. Vendor, Collections, Shopping & Gross Profit
+    let totalShoppingAmount = 0;
+    let pointsUsed = 0;
+    let vendorOutstandingToken = 0;
+    let vendorOutstandingDiscount = 0;
+    let grossProfit = 0;
+
+    for (const tx of scopedVendorTxs as any[]) {
+      const bill = Number(tx.billAmount || tx.totalAmount || 0);
+      const coins = Number(tx.coinsUsed || tx.pointsUsed || 0);
+      const commission = Number(tx.platformCommission || tx.adminCommission || 0);
+      const discount = Number(tx.companyDiscount || 0);
+      totalShoppingAmount += bill;
+      pointsUsed += coins;
+      vendorOutstandingToken += coins;
+      vendorOutstandingDiscount += discount;
+      grossProfit += commission > 0 ? commission : Math.max(0, bill * 0.02);
+    }
+
+    const vendorOutstanding = vendorOutstandingToken + vendorOutstandingDiscount;
+    const vendorCollections = scopedCollections
+      .filter((c: any) => ['COLLECTED', 'APPROVED', 'COMPLETED'].includes(String(c.status || '').toUpperCase()))
+      .reduce((sum: number, c: any) => sum + Number(c.amount || 0), 0);
+    const totalCollection = vendorOutstanding + vendorCollections;
+
+    // Build month buckets spanning startDate..endDate
+    const monthBuckets: { key: string; label: string; year: number; month: number }[] = [];
+    const cursor = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+    const endMonth = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+    while (cursor <= endMonth && monthBuckets.length < 24) {
+      monthBuckets.push({
+        key: `${cursor.getFullYear()}-${cursor.getMonth()}`,
+        label: cursor.toLocaleString('en-US', { month: 'short' }),
+        year: cursor.getFullYear(),
+        month: cursor.getMonth(),
+      });
+      cursor.setMonth(cursor.getMonth() + 1);
+    }
+
+    const pointsPurchaseMonthly = monthBuckets.map((m) => ({ label: m.label, inr: 0, points: 0 }));
+    const revenueMonthly = monthBuckets.map((m) => ({
+      label: m.label,
+      shoppingAmount: 0,
+      vendorCollections: 0,
+      pointsUsed: 0,
+    }));
+    const monthlyProfitVsCollections = monthBuckets.map((m) => ({
+      label: m.label,
+      grossProfit: 0,
+      vendorCollections: 0,
+    }));
+
+    const bucketIndex = (dRaw: any) => {
+      const d = new Date(dRaw);
+      if (isNaN(d.getTime())) return -1;
+      return monthBuckets.findIndex((m) => m.year === d.getFullYear() && m.month === d.getMonth());
+    };
+
+    for (const p of pointsPurchases as any[]) {
+      if (['FAILED', 'REJECTED', 'PENDING'].includes(String(p.status || '').toUpperCase())) continue;
+      const idx = bucketIndex(p.createdAt);
+      if (idx >= 0) {
+        pointsPurchaseMonthly[idx].inr += Number(p.amountInr || p.amount || 0);
+        pointsPurchaseMonthly[idx].points += Number(p.points || p.coins || 0);
+      }
+    }
+
+    for (const tx of scopedVendorTxs as any[]) {
+      const idx = bucketIndex(tx.createdAt);
+      if (idx >= 0) {
+        const bill = Number(tx.billAmount || tx.totalAmount || 0);
+        const coins = Number(tx.coinsUsed || tx.pointsUsed || 0);
+        const commission = Number(tx.platformCommission || tx.adminCommission || 0) || bill * 0.02;
+        revenueMonthly[idx].shoppingAmount += bill;
+        revenueMonthly[idx].pointsUsed += coins;
+        monthlyProfitVsCollections[idx].grossProfit += commission;
+      }
+    }
+
+    for (const c of scopedCollections as any[]) {
+      if (!['COLLECTED', 'APPROVED', 'COMPLETED'].includes(String(c.status || '').toUpperCase())) continue;
+      const idx = bucketIndex(c.createdAt);
+      if (idx >= 0) {
+        const amt = Number(c.amount || 0);
+        revenueMonthly[idx].vendorCollections += amt;
+        monthlyProfitVsCollections[idx].vendorCollections += amt;
+      }
+    }
+
+    // Daily Gross Profit & Daily Vendor Collections for the month of Start Date
+    const targetYear = startDate.getFullYear();
+    const targetMonth = startDate.getMonth();
+    const daysInTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+
+    const dailyGrossProfit = Array.from({ length: daysInTargetMonth }, (_, i) => ({
+      label: String(i + 1),
+      amount: 0,
+    }));
+    const dailyVendorCollections = Array.from({ length: daysInTargetMonth }, (_, i) => ({
+      label: String(i + 1),
+      amount: 0,
+    }));
+
+    for (const tx of scopedVendorTxs as any[]) {
+      const d = new Date(tx.createdAt);
+      if (!isNaN(d.getTime()) && d.getFullYear() === targetYear && d.getMonth() === targetMonth) {
+        const dayIdx = d.getDate() - 1;
+        const bill = Number(tx.billAmount || tx.totalAmount || 0);
+        const commission = Number(tx.platformCommission || tx.adminCommission || 0) || bill * 0.02;
+        if (dailyGrossProfit[dayIdx]) dailyGrossProfit[dayIdx].amount += commission;
+      }
+    }
+
+    for (const c of scopedCollections as any[]) {
+      if (!['COLLECTED', 'APPROVED', 'COMPLETED'].includes(String(c.status || '').toUpperCase())) continue;
+      const d = new Date(c.createdAt);
+      if (!isNaN(d.getTime()) && d.getFullYear() === targetYear && d.getMonth() === targetMonth) {
+        const dayIdx = d.getDate() - 1;
+        if (dailyVendorCollections[dayIdx]) dailyVendorCollections[dayIdx].amount += Number(c.amount || 0);
+      }
+    }
+
+    const topCustomers = Array.from(customerPurchaseMap.values())
+      .sort((a, b) => b.totalPoints - a.totalPoints)
+      .slice(0, 15)
+      .map((c, idx) => ({
+        rank: idx + 1,
+        ...c,
+        avgPerTx: c.purchases > 0 ? c.totalInr / c.purchases : 0,
+      }));
+
+    const fmtDate = (d: Date) =>
+      d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+    return {
+      success: true,
+      rangeLabel: `${fmtDate(startDate)} – ${fmtDate(endDate)}`,
+      startMonthLabel: startDate.toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+      metrics: {
+        pointsPurchaseInr,
+        pointsPurchasePts,
+        successfulPurchases,
+        failedPurchases,
+        failedInr,
+        failedPts,
+        monthlyCredits,
+        customerReferralPoints,
+        agentReferralPoints,
+        totalAllocatedPoints,
+        vendorOutstanding,
+        vendorOutstandingToken,
+        vendorOutstandingDiscount,
+        vendorCollections,
+        totalCollection,
+        totalShoppingAmount,
+        pointsUsed,
+        grossProfit,
+      },
+      statusDistribution: {
+        successful: successfulPurchases,
+        failed: failedPurchases,
+        pending: pendingPurchases,
+      },
+      pointsPurchaseMonthly,
+      topCustomers,
+      revenueMonthly,
+      dailyGrossProfit,
+      dailyVendorCollections,
+      monthlyProfitVsCollections,
+    };
+  }
+
+  /**
+   * Point Purchase Report (Global Date Range + Location Filters)
+   */
+  @Get([
+    'api/v1/admin/points-purchase-report',
+    'api/admin/points-purchase-report',
+    'admin/points-purchase-report',
+  ])
+  @ApiOperation({ summary: 'Get Point Purchase Report KPIs, trends, payment methods, and recent purchases' })
+  async getPointsPurchaseReport(
+    @Query('country') country?: string,
+    @Query('state') state?: string,
+    @Query('city') city?: string,
+    @Query('startDate') startDateStr?: string,
+    @Query('endDate') endDateStr?: string,
+  ) {
+    const db = this.db;
+    const now = new Date();
+
+    const parseFlexDate = (raw?: string, endOfDay = false): Date | null => {
+      if (!raw) return null;
+      const clean = raw.trim();
+      let d: Date | null = null;
+      const dmy = clean.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+      if (dmy) {
+        d = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+      } else {
+        const parsed = new Date(clean);
+        if (!isNaN(parsed.getTime())) d = parsed;
+      }
+      if (!d || isNaN(d.getTime())) return null;
+      if (endOfDay) d.setHours(23, 59, 59, 999);
+      else d.setHours(0, 0, 0, 0);
+      return d;
+    };
+
+    const startDate =
+      parseFlexDate(startDateStr, false) || new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    const endDate =
+      parseFlexDate(endDateStr, true) || new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    const cityFilter = city && !city.toLowerCase().startsWith('all') ? city.trim().toLowerCase() : '';
+    const stateFilter = state && !state.toLowerCase().startsWith('all') ? state.trim().toLowerCase() : '';
+
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    const yesterdayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 0, 0, 0, 0);
+    const yesterdayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 23, 59, 59, 999);
+
+    const allPurchases = await db
+      .collection('points_purchases')
+      .find({})
+      .sort({ createdAt: -1 })
+      .toArray()
+      .catch(() => []);
+
+    const scopedAll = (allPurchases as any[]).filter((p) => {
+      if (cityFilter && String(p.city || '').toLowerCase() !== cityFilter) return false;
+      if (stateFilter && String(p.state || '').toLowerCase() !== stateFilter) return false;
+      return true;
+    });
+
+    const inRange = scopedAll.filter((p) => {
+      const d = new Date(p.createdAt);
+      return !isNaN(d.getTime()) && d >= startDate && d <= endDate;
+    });
+
+    let totalRevenueInr = 0;
+    let totalPointsSold = 0;
+    let successfulPurchases = 0;
+    let failedPurchases = 0;
+    let failedInr = 0;
+    let failedPts = 0;
+    let pendingPurchases = 0;
+    let pendingInr = 0;
+    let pendingPts = 0;
+
+    const paymentMethodMap = new Map<string, { method: string; count: number; amount: number }>();
+    const topCustomerMap = new Map<
+      string,
+      { customerName: string; code: string; mobile: string; purchases: number; totalPoints: number; totalInr: number; lastPurchase: string }
+    >();
+
+    for (const p of inRange) {
+      const status = String(p.status || 'PENDING').toUpperCase();
+      const inr = Number(p.amountInr || p.amount || 0);
+      const pts = Number(p.points || p.coins || inr);
+      if (status === 'SUCCESS' || status === 'COMPLETED' || status === 'APPROVED' || status === 'PAID') {
+        successfulPurchases += 1;
+        totalRevenueInr += inr;
+        totalPointsSold += pts;
+
+        const pm = String(p.paymentMethod || p.gateway || p.razorpayMethod || 'Online / UPI').trim();
+        const pmRow = paymentMethodMap.get(pm) || { method: pm, count: 0, amount: 0 };
+        pmRow.count += 1;
+        pmRow.amount += inr;
+        paymentMethodMap.set(pm, pmRow);
+
+        const cKey = String(p.userId || p.customerCode || p.mobile || 'unknown');
+        const prev = topCustomerMap.get(cKey) || {
+          customerName: p.customerName || p.fullName || 'Customer',
+          code: p.customerCode || p.referralCode || '-',
+          mobile: p.mobile || p.phoneNumber || '-',
+          purchases: 0,
+          totalPoints: 0,
+          totalInr: 0,
+          lastPurchase: p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-GB') : '-',
+        };
+        prev.purchases += 1;
+        prev.totalPoints += pts;
+        prev.totalInr += inr;
+        topCustomerMap.set(cKey, prev);
+      } else if (status === 'FAILED' || status === 'REJECTED') {
+        failedPurchases += 1;
+        failedInr += inr;
+        failedPts += pts;
+      } else {
+        pendingPurchases += 1;
+        pendingInr += inr;
+        pendingPts += pts;
+      }
+    }
+
+    // Today's & Yesterday's Performance (successful)
+    let todayRevenue = 0;
+    let todayPoints = 0;
+    let todayTx = 0;
+    let yesterdayTx = 0;
+
+    const hourlyPattern = Array.from({ length: 24 }, (_, h) => ({
+      label: `${String(h).padStart(2, '0')}:00`,
+      transactions: 0,
+      revenue: 0,
+    }));
+
+    for (const p of scopedAll) {
+      const status = String(p.status || '').toUpperCase();
+      if (!['SUCCESS', 'COMPLETED', 'APPROVED', 'PAID'].includes(status)) continue;
+      const d = new Date(p.createdAt);
+      if (isNaN(d.getTime())) continue;
+      const inr = Number(p.amountInr || p.amount || 0);
+      const pts = Number(p.points || p.coins || inr);
+
+      if (d >= todayStart && d <= todayEnd) {
+        todayTx += 1;
+        todayRevenue += inr;
+        todayPoints += pts;
+        const hr = d.getHours();
+        if (hourlyPattern[hr]) {
+          hourlyPattern[hr].transactions += 1;
+          hourlyPattern[hr].revenue += inr;
+        }
+      } else if (d >= yesterdayStart && d <= yesterdayEnd) {
+        yesterdayTx += 1;
+      }
+    }
+
+    // Monthly trend across selected date range
+    const monthBuckets: { label: string; year: number; month: number; revenue: number; points: number; transactions: number }[] = [];
+    const cursor = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+    const endMonth = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+    while (cursor <= endMonth && monthBuckets.length < 24) {
+      monthBuckets.push({
+        label: cursor.toLocaleString('en-US', { month: 'short' }),
+        year: cursor.getFullYear(),
+        month: cursor.getMonth(),
+        revenue: 0,
+        points: 0,
+        transactions: 0,
+      });
+      cursor.setMonth(cursor.getMonth() + 1);
+    }
+
+    // Daily trend for Start Date's month
+    const targetYear = startDate.getFullYear();
+    const targetMonth = startDate.getMonth();
+    const daysInTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+    const dailyTrend = Array.from({ length: daysInTargetMonth }, (_, i) => ({
+      label: String(i + 1),
+      revenue: 0,
+      transactions: 0,
+    }));
+
+    for (const p of inRange) {
+      const status = String(p.status || '').toUpperCase();
+      if (!['SUCCESS', 'COMPLETED', 'APPROVED', 'PAID'].includes(status)) continue;
+      const d = new Date(p.createdAt);
+      if (isNaN(d.getTime())) continue;
+      const inr = Number(p.amountInr || p.amount || 0);
+      const pts = Number(p.points || p.coins || inr);
+
+      const mBucket = monthBuckets.find((m) => m.year === d.getFullYear() && m.month === d.getMonth());
+      if (mBucket) {
+        mBucket.revenue += inr;
+        mBucket.points += pts;
+        mBucket.transactions += 1;
+      }
+
+      if (d.getFullYear() === targetYear && d.getMonth() === targetMonth) {
+        const dayIdx = d.getDate() - 1;
+        if (dailyTrend[dayIdx]) {
+          dailyTrend[dayIdx].revenue += inr;
+          dailyTrend[dayIdx].transactions += 1;
+        }
+      }
+    }
+
+    const topCustomers = Array.from(topCustomerMap.values())
+      .sort((a, b) => b.totalPoints - a.totalPoints)
+      .slice(0, 15)
+      .map((c, idx) => ({
+        rank: idx + 1,
+        ...c,
+        average: c.purchases > 0 ? c.totalInr / c.purchases : 0,
+      }));
+
+    const recentPurchases = inRange.slice(0, 20).map((p) => {
+      const d = p.createdAt ? new Date(p.createdAt) : null;
+      return {
+        id: String(p._id || ''),
+        customerName: p.customerName || p.fullName || 'Customer',
+        code: p.customerCode || p.referralCode || '-',
+        mobile: p.mobile || p.phoneNumber || '',
+        amountInr: Number(p.amountInr || p.amount || 0),
+        points: Number(p.points || p.coins || p.amountInr || p.amount || 0),
+        status: String(p.status || 'Pending'),
+        time: d && !isNaN(d.getTime()) ? d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '--:--',
+      };
+    });
+
+    const fmtDate = (d: Date) =>
+      d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+    return {
+      success: true,
+      rangeLabel: `${fmtDate(startDate)} to ${fmtDate(endDate)}`,
+      startMonthLabel: startDate.toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+      todayLabel: fmtDate(now),
+      kpis: {
+        totalRevenueInr,
+        totalPointsSold,
+        successfulPurchases,
+        failedPurchases,
+        failedInr,
+        failedPts,
+        pendingPurchases,
+        pendingInr,
+        pendingPts,
+      },
+      today: {
+        revenue: todayRevenue,
+        pointsSold: todayPoints,
+        transactions: todayTx,
+        yesterdayTransactions: yesterdayTx,
+        aov: todayTx > 0 ? todayRevenue / todayTx : 0,
+      },
+      monthlyTrend: monthBuckets,
+      dailyTrend,
+      hourlyPattern,
+      paymentMethods: Array.from(paymentMethodMap.values()),
+      topCustomers,
+      recentPurchases,
+    };
+  }
+
+  /**
+   * Target Report (Agent Code/Mobile or City performance)
+   */
+  @Get([
+    'api/v1/admin/target-report',
+    'api/admin/target-report',
+    'admin/target-report',
+  ])
+  @ApiOperation({ summary: 'Get Agent Target Report by agent code/mobile or city' })
+  async getTargetReport(
+    @Query('city') city?: string,
+    @Query('agentQuery') agentQuery?: string,
+    @Query('startDate') startDateStr?: string,
+    @Query('endDate') endDateStr?: string,
+  ) {
+    const db = this.db;
+    const cityFilter = city && !city.toLowerCase().startsWith('all') ? city.trim() : '';
+    const q = (agentQuery || '').trim();
+
+    if (!q && !cityFilter) {
+      return { success: true, hasFilter: false, agents: [] };
+    }
+
+    const filter: any = {};
+    if (cityFilter) filter.city = new RegExp(cityFilter, 'i');
+    if (q) {
+      filter.$or = [
+        { referralCode: new RegExp(`^${q}$`, 'i') },
+        { phoneNumber: new RegExp(`^${q}$`, 'i') },
+        { phone: new RegExp(`^${q}$`, 'i') },
+      ];
+    }
+
+    const users = await db
+      .collection('users')
+      .find(filter)
+      .limit(50)
+      .toArray()
+      .catch(() => []);
+
+    const agents = (users as any[]).map((u) => ({
+      id: String(u._id),
+      name: u.fullName || 'Agent',
+      code: u.referralCode || '-',
+      mobile: u.phoneNumber || u.phone || '-',
+      city: u.city || u.preferredCityName || '-',
+      directCount: Number(u.direct5ActiveCount || 0),
+      teamSize: Number(u.teamSize || 0),
+      monthlyPurchaseValue: Number(u.monthlyPurchaseValue || 0),
+      targetAchieved: Boolean(u.isActiveMember),
+    }));
+
+    return { success: true, hasFilter: true, agents };
+  }
+
+  /**
    * Daily Income Distribution - Get Execution History
    */
   @Get([

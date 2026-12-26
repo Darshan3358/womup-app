@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -26,6 +26,9 @@ import {
   Coins,
   ShieldCheck,
   ChevronRight,
+  ChevronUp,
+  ChevronDown,
+  Home,
   LogOut,
   Store,
   MapPin,
@@ -40,6 +43,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const DRAWER_WIDTH = Math.min(Math.round(SCREEN_WIDTH * 0.82), 340);
+
+const DASHBOARD_DROPDOWN_ITEMS: { tab: ActiveTab; label: string }[] = [
+  { tab: 'GeneralDashboardPage', label: 'General Dashboard' },
+  { tab: 'FinancialReportPage', label: 'Financial Report' },
+  { tab: 'PointPurchaseReportPage', label: 'Point Purchase Report' },
+  { tab: 'TargetReportPage', label: 'Target Report' },
+  { tab: 'TransactionPage', label: 'Transaction' },
+  { tab: 'ReferralTreeNewPage', label: 'Referral Tree New' },
+  { tab: 'VendorDashboardsPage', label: 'Vendor Dashboards' },
+  { tab: 'CustomerDashboardsPage', label: 'Customer Dashboards' },
+  { tab: 'PurchaseDashboardsPage', label: 'Purchase Dashboards' },
+];
 
 export const SidebarDrawer: React.FC = () => {
   const {
@@ -57,6 +72,7 @@ export const SidebarDrawer: React.FC = () => {
   } = useAdminState();
 
   const insets = useSafeAreaInsets();
+  const [isDashboardsOpen, setIsDashboardsOpen] = useState(true);
   const slideAnim = useRef(new Animated.Value(DRAWER_WIDTH)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
@@ -230,7 +246,57 @@ export const SidebarDrawer: React.FC = () => {
 
             {/* All menu items remain in the same main sidebar scroll view. */}
             <View style={styles.menuContent}>
-              <Text style={styles.menuSectionTitle}>PRIMARY MODULES</Text>
+              <Text style={styles.menuSectionTitle}>DASHBOARDS</Text>
+
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={() => setIsDashboardsOpen((prev) => !prev)}
+                activeOpacity={0.75}
+              >
+                <View style={styles.iconContainer}>
+                  <Home size={18} color="#3B82F6" />
+                </View>
+                <Text style={styles.menuLabel}>Dashboards</Text>
+                {isDashboardsOpen ? (
+                  <ChevronUp size={16} color={COLORS.secondaryText} />
+                ) : (
+                  <ChevronDown size={16} color={COLORS.secondaryText} />
+                )}
+              </TouchableOpacity>
+
+              {isDashboardsOpen && (
+                <View style={styles.subMenuContainer}>
+                  {DASHBOARD_DROPDOWN_ITEMS.map((item) => {
+                    const isActive = activeTab === item.tab && subView === 'none';
+                    return (
+                      <TouchableOpacity
+                        key={item.tab}
+                        style={[styles.subMenuItem, isActive && styles.subMenuItemActive]}
+                        onPress={() => handleNavigateTab(item.tab)}
+                        activeOpacity={0.75}
+                      >
+                        <View
+                          style={[
+                            styles.subMenuBullet,
+                            isActive && styles.subMenuBulletActive,
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.subMenuLabel,
+                            isActive && styles.subMenuLabelActive,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {item.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+
+              <Text style={[styles.menuSectionTitle, { marginTop: 12 }]}>PRIMARY MODULES</Text>
 
                 {/* 1. Dashboard */}
                 <TouchableOpacity
@@ -1308,6 +1374,43 @@ const styles = StyleSheet.create({
   menuLabelActive: {
     fontWeight: '700',
     color: COLORS.hotPink,
+  },
+  subMenuContainer: {
+    paddingLeft: 20,
+    marginBottom: 6,
+  },
+  subMenuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.input,
+    marginBottom: 2,
+  },
+  subMenuItemActive: {
+    backgroundColor: COLORS.lightPink,
+  },
+  subMenuBullet: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    borderWidth: 1.4,
+    borderColor: '#94A3B8',
+    marginRight: 12,
+  },
+  subMenuBulletActive: {
+    borderColor: COLORS.hotPink,
+    backgroundColor: COLORS.hotPink,
+  },
+  subMenuLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#475569',
+  },
+  subMenuLabelActive: {
+    color: COLORS.hotPink,
+    fontWeight: '700',
   },
   drawerFooter: {
     flexShrink: 0,

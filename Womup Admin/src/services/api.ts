@@ -73,6 +73,66 @@ export interface LiveDbData {
 }
 
 export const ApiService = {
+  async getGeneralDashboard(): Promise<any> {
+    const res = await fetch(`${API_BASE_URL}/api/admin/general-dashboard`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+
+  async getFinancialReport(params?: {
+    country?: string;
+    state?: string;
+    city?: string;
+    vendorQuery?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<any> {
+    const qs = new URLSearchParams();
+    if (params?.country) qs.set('country', params.country);
+    if (params?.state) qs.set('state', params.state);
+    if (params?.city) qs.set('city', params.city);
+    if (params?.vendorQuery) qs.set('vendorQuery', params.vendorQuery);
+    if (params?.startDate) qs.set('startDate', params.startDate);
+    if (params?.endDate) qs.set('endDate', params.endDate);
+    const res = await fetch(`${API_BASE_URL}/api/admin/financial-report?${qs.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+
+  async getPointsPurchaseReport(params?: {
+    country?: string;
+    state?: string;
+    city?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<any> {
+    const qs = new URLSearchParams();
+    if (params?.country) qs.set('country', params.country);
+    if (params?.state) qs.set('state', params.state);
+    if (params?.city) qs.set('city', params.city);
+    if (params?.startDate) qs.set('startDate', params.startDate);
+    if (params?.endDate) qs.set('endDate', params.endDate);
+    const res = await fetch(`${API_BASE_URL}/api/admin/points-purchase-report?${qs.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+
+  async getTargetReport(params?: {
+    city?: string;
+    agentQuery?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<any> {
+    const qs = new URLSearchParams();
+    if (params?.city) qs.set('city', params.city);
+    if (params?.agentQuery) qs.set('agentQuery', params.agentQuery);
+    if (params?.startDate) qs.set('startDate', params.startDate);
+    if (params?.endDate) qs.set('endDate', params.endDate);
+    const res = await fetch(`${API_BASE_URL}/api/admin/target-report?${qs.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+
   getInitialData(): LiveDbData {
     return {
       customers: [],

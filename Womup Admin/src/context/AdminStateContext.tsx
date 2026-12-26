@@ -48,6 +48,15 @@ export type ActiveTab =
   | 'OfflinePurchaseHistory'
   | 'BlueTick'
   | 'TransactionReport'
+  | 'GeneralDashboardPage'
+  | 'FinancialReportPage'
+  | 'PointPurchaseReportPage'
+  | 'TargetReportPage'
+  | 'TransactionPage'
+  | 'ReferralTreeNewPage'
+  | 'VendorDashboardsPage'
+  | 'CustomerDashboardsPage'
+  | 'PurchaseDashboardsPage'
   | 'More';
 
 export type ActiveSubView =
