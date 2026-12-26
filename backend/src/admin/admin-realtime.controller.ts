@@ -883,6 +883,760 @@ export class AdminRealtimeController {
   }
 
   /**
+   * Transaction Dashboard (Customer / Vendor Ledger with Running Balance)
+   */
+  @Get([
+    'api/v1/admin/transaction-ledger',
+    'api/admin/transaction-ledger',
+    'admin/transaction-ledger',
+  ])
+  @ApiOperation({ summary: 'Get Customer or Vendor Transaction Ledger with In/Out/Balance summary' })
+  async getTransactionLedger(
+    @Query('partyType') partyTypeRaw?: string,
+    @Query('codeOrMobile') codeOrMobileRaw?: string,
+    @Query('city') city?: string,
+    @Query('state') state?: string,
+    @Query('startDate') startDateStr?: string,
+    @Query('endDate') endDateStr?: string,
+  ) {
+    const db = this.db;
+    const partyType = (partyTypeRaw || 'customer').toLowerCase() === 'vendor' ? 'vendor' : 'customer';
+    const q = (codeOrMobileRaw || '').trim();
+
+    if (!q) {
+      return {
+        success: true,
+        partyType,
+        party: null,
+        summary: { inTotal: 0, outTotal: 0, balance: 0 },
+        entries: [],
+      };
+    }
+
+    const parseFlexDate = (raw?: string, endOfDay = false): Date | null => {
+      if (!raw) return null;
+      const clean = raw.trim();
+      let d: Date | null = null;
+      const dmy = clean.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+      if (dmy) {
+        d = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+      } else {
+        const parsed = new Date(clean);
+        if (!isNaN(parsed.getTime())) d = parsed;
+      }
+      if (!d || isNaN(d.getTime())) return null;
+      if (endOfDay) d.setHours(23, 59, 59, 999);
+      else d.setHours(0, 0, 0, 0);
+      return d;
+    };
+
+    const startDate = parseFlexDate(startDateStr, false);
+    const endDate = parseFlexDate(endDateStr, true);
+
+    const rawEntries: {
+      id: string;
+      createdAt: Date;
+      dateStr: string;
+      purchaseId: string;
+      remarks: string;
+      percent: string;
+      credit: number;
+      debit: number;
+    }[] = [];
+
+    let party: { id: string; name: string; code: string; mobile: string } | null = null;
+
+    if (partyType === 'customer') {
+      const userFilter: any = {
+        $or: [
+          { referralCode: new RegExp(`^${q}$`, 'i') },
+          { phoneNumber: new RegExp(`^${q}$`, 'i') },
+          { phone: new RegExp(`^${q}$`, 'i') },
+        ],
+      };
+      if (city && !city.toLowerCase().startsWith('all')) {
+        userFilter.city = new RegExp(city.trim(), 'i');
+      }
+      if (state && !state.toLowerCase().startsWith('all')) {
+        userFilter.state = new RegExp(state.trim(), 'i');
+      }
+
+      const user: any = await db.collection('users').findOne(userFilter);
+      if (!user) {
+        return {
+          success: true,
+          partyType,
+          party: null,
+          summary: { inTotal: 0, outTotal: 0, balance: 0 },
+          entries: [],
+        };
+      }
+
+      party = {
+        id: String(user._id),
+        name: user.fullName || 'Customer',
+        code: user.referralCode || '-',
+        mobile: user.phoneNumber || user.phone || '-',
+      };
+
+      const [incomeTxs, vendorTxs] = await Promise.all([
+        db
+          .collection('income_transactions')
+          .find({ $or: [{ userId: user._id }, { userId: String(user._id) }] })
+          .toArray()
+          .catch(() => []),
+        db
+          .collection('vendor_transactions')
+          .find({ $or: [{ customerId: user._id }, { customerId: String(user._id) }, { userId: user._id }] })
+          .toArray()
+          .catch(() => []),
+      ]);
+
+      for (const tx of incomeTxs as any[]) {
+        const dt = tx.createdAt ? new Date(tx.createdAt) : new Date();
+        const amt = Number(tx.amount || tx.coins || 0);
+        const isDebit =
+          String(tx.direction || tx.txType || '').toUpperCase() === 'DEBIT' || amt < 0;
+        rawEntries.push({
+          id: String(tx.legacyId || tx.txId || String(tx._id).slice(-6)).toUpperCase(),
+          createdAt: dt,
+          dateStr: dt.toLocaleDateString('en-GB').replace(/\//g, '-'),
+          purchaseId: tx.purchaseId ? String(tx.purchaseId) : '',
+          remarks: tx.remarks || tx.description || tx.title || tx.type || 'Credit Entry',
+          percent: tx.percent ? `${tx.percent}%` : '',
+          credit: isDebit ? 0 : Math.abs(amt),
+          debit: isDebit ? Math.abs(amt) : 0,
+        });
+      }
+
+      for (const vtx of vendorTxs as any[]) {
+        const dt = vtx.createdAt ? new Date(vtx.createdAt) : new Date();
+        const spent = Number(vtx.coinsUsed || vtx.pointsUsed || 0);
+        if (spent <= 0) continue;
+        rawEntries.push({
+          id: String(vtx.legacyId || String(vtx._id).slice(-6)).toUpperCase(),
+          createdAt: dt,
+          dateStr: dt.toLocaleDateString('en-GB').replace(/\//g, '-'),
+          purchaseId: String(vtx.purchaseCode || vtx.billNumber || ''),
+          remarks: `Purchase ₹${Number(vtx.billAmount || vtx.totalAmount || 0)} at ${vtx.storeName || 'Partner Store'} (${vtx.status || 'Approved'})`,
+          percent: vtx.coinPercent ? `${vtx.coinPercent}%` : '',
+          credit: 0,
+          debit: spent,
+        });
+      }
+    } else {
+      const vendorFilter: any = {
+        $or: [
+          { vendorCode: new RegExp(`^${q}$`, 'i') },
+          { ownerPhone: new RegExp(`^${q}$`, 'i') },
+        ],
+      };
+      if (city && !city.toLowerCase().startsWith('all')) {
+        vendorFilter.city = new RegExp(city.trim(), 'i');
+      }
+      if (state && !state.toLowerCase().startsWith('all')) {
+        vendorFilter.state = new RegExp(state.trim(), 'i');
+      }
+
+      const vendor: any = await db.collection('vendors').findOne(vendorFilter);
+      if (!vendor) {
+        return {
+          success: true,
+          partyType,
+          party: null,
+          summary: { inTotal: 0, outTotal: 0, balance: 0 },
+          entries: [],
+        };
+      }
+
+      party = {
+        id: String(vendor._id),
+        name: vendor.storeName || vendor.ownerName || 'Vendor',
+        code: vendor.vendorCode || '-',
+        mobile: vendor.ownerPhone || '-',
+      };
+
+      const [vendorTxs, collections] = await Promise.all([
+        db
+          .collection('vendor_transactions')
+          .find({ $or: [{ vendorId: vendor._id }, { vendorId: String(vendor._id) }] })
+          .toArray()
+          .catch(() => []),
+        db
+          .collection('vendor_collection_requests')
+          .find({ $or: [{ vendorId: vendor._id }, { vendorId: String(vendor._id) }] })
+          .toArray()
+          .catch(() => []),
+      ]);
+
+      for (const vtx of vendorTxs as any[]) {
+        const dt = vtx.createdAt ? new Date(vtx.createdAt) : new Date();
+        const creditAmt = Number(vtx.coinsUsed || vtx.pointsUsed || vtx.billAmount || 0);
+        rawEntries.push({
+          id: String(vtx.legacyId || String(vtx._id).slice(-6)).toUpperCase(),
+          createdAt: dt,
+          dateStr: dt.toLocaleDateString('en-GB').replace(/\//g, '-'),
+          purchaseId: String(vtx.purchaseCode || ''),
+          remarks: `Offline Sale ₹${Number(vtx.billAmount || 0)} (${vtx.customerName || 'Customer'})`,
+          percent: vtx.coinPercent ? `${vtx.coinPercent}%` : '',
+          credit: creditAmt,
+          debit: 0,
+        });
+      }
+
+      for (const col of collections as any[]) {
+        const dt = col.createdAt ? new Date(col.createdAt) : new Date();
+        rawEntries.push({
+          id: String(String(col._id).slice(-6)).toUpperCase(),
+          createdAt: dt,
+          dateStr: dt.toLocaleDateString('en-GB').replace(/\//g, '-'),
+          purchaseId: '',
+          remarks: col.remarks || `Vendor Collection (${col.status || 'Collected'})`,
+          percent: '',
+          credit: 0,
+          debit: Number(col.amount || 0),
+        });
+      }
+    }
+
+    // Sort oldest -> newest to compute chronological running balance
+    rawEntries.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+
+    let running = 0;
+    const withBalance = rawEntries.map((entry) => {
+      running = running + entry.credit - entry.debit;
+      return {
+        ...entry,
+        availableAmount: running,
+      };
+    });
+
+    // Apply date range filter after chronological running balance
+    const filtered = withBalance.filter((e) => {
+      if (startDate && e.createdAt < startDate) return false;
+      if (endDate && e.createdAt > endDate) return false;
+      return true;
+    });
+
+    const inTotal = filtered.reduce((s, e) => s + e.credit, 0);
+    const outTotal = filtered.reduce((s, e) => s + e.debit, 0);
+    const balance = inTotal - outTotal;
+
+    // Return latest first for table display
+    filtered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+    return {
+      success: true,
+      partyType,
+      party,
+      summary: { inTotal, outTotal, balance },
+      entries: filtered.map((e) => ({
+        id: e.id,
+        date: e.dateStr,
+        purchaseId: e.purchaseId,
+        remarks: e.remarks,
+        percent: e.percent,
+        creditAmount: e.credit,
+        debitAmount: e.debit,
+        availableAmount: e.availableAmount,
+        createdAt: e.createdAt,
+      })),
+    };
+  }
+
+  /**
+   * Manual Admin Add / Remove Points on Transaction Ledger
+   */
+  @Post([
+    'api/v1/admin/transaction-ledger/adjust',
+    'api/admin/transaction-ledger/adjust',
+    'admin/transaction-ledger/adjust',
+  ])
+  @ApiOperation({ summary: 'Admin manual credit or debit points for Customer or Vendor' })
+  async adjustTransactionPoints(
+    @Body()
+    body: {
+      partyType: 'customer' | 'vendor';
+      partyId: string;
+      action: 'add' | 'remove';
+      amount: number;
+      remarks?: string;
+      date?: string;
+    },
+  ) {
+    const db = this.db;
+    const amt = Math.abs(Number(body.amount || 0));
+    if (!body.partyId || amt <= 0) {
+      return { success: false, message: 'Valid partyId and positive amount required' };
+    }
+
+    const createdAt = body.date ? new Date(body.date) : new Date();
+    const validDate = isNaN(createdAt.getTime()) ? new Date() : createdAt;
+    const isAdd = body.action !== 'remove';
+
+    if (body.partyType === 'customer') {
+      const userObjId = Types.ObjectId.isValid(body.partyId) ? new Types.ObjectId(body.partyId) : body.partyId;
+      await db.collection('income_transactions').insertOne({
+        userId: userObjId,
+        type: isAdd ? 'ADMIN_MANUAL_CREDIT' : 'ADMIN_MANUAL_DEBIT',
+        direction: isAdd ? 'CREDIT' : 'DEBIT',
+        amount: amt,
+        remarks: body.remarks?.trim() || (isAdd ? 'Admin manual credit' : 'Admin manual debit'),
+        createdAt: validDate,
+        updatedAt: new Date(),
+      });
+      await db.collection('users').updateOne(
+        { _id: userObjId as any },
+        { $inc: { shoppingCoins: isAdd ? amt : -amt } },
+      );
+      return { success: true };
+    } else {
+      const vendorObjId = Types.ObjectId.isValid(body.partyId) ? new Types.ObjectId(body.partyId) : body.partyId;
+      await db.collection('vendor_collection_requests').insertOne({
+        vendorId: vendorObjId,
+        amount: amt,
+        status: isAdd ? 'ADJUSTMENT_CREDIT' : 'COLLECTED',
+        remarks: body.remarks?.trim() || (isAdd ? 'Admin manual credit' : 'Admin manual debit'),
+        createdAt: validDate,
+        updatedAt: new Date(),
+      });
+      return { success: true };
+    }
+  }
+
+  /**
+   * Agent Dashboard (12 KPIs, 5 Charts, 5 Tables)
+   */
+  @Get([
+    'api/v1/admin/agent-dashboard',
+    'api/admin/agent-dashboard',
+    'admin/agent-dashboard',
+  ])
+  @ApiOperation({ summary: 'Get complete Agent Dashboard KPIs, charts, and tables' })
+  async getAgentDashboard(
+    @Query('agentQuery') agentQueryRaw?: string,
+    @Query('city') city?: string,
+    @Query('state') state?: string,
+    @Query('startDate') startDateStr?: string,
+    @Query('endDate') endDateStr?: string,
+  ) {
+    const db = this.db;
+    const q = (agentQueryRaw || '').trim();
+    if (!q) {
+      return { success: true, found: false, agent: null };
+    }
+
+    const now = new Date();
+    const parseFlexDate = (raw?: string, endOfDay = false): Date | null => {
+      if (!raw) return null;
+      const clean = raw.trim();
+      let d: Date | null = null;
+      const dmy = clean.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+      if (dmy) d = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+      else {
+        const parsed = new Date(clean);
+        if (!isNaN(parsed.getTime())) d = parsed;
+      }
+      if (!d || isNaN(d.getTime())) return null;
+      if (endOfDay) d.setHours(23, 59, 59, 999);
+      else d.setHours(0, 0, 0, 0);
+      return d;
+    };
+
+    const startDate =
+      parseFlexDate(startDateStr, false) || new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    const endDate =
+      parseFlexDate(endDateStr, true) || new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    const agentUser: any = await db.collection('users').findOne({
+      $or: [
+        { referralCode: new RegExp(`^${q}$`, 'i') },
+        { phoneNumber: new RegExp(`^${q}$`, 'i') },
+        { phone: new RegExp(`^${q}$`, 'i') },
+      ],
+    });
+
+    if (!agentUser) {
+      return { success: true, found: false, agent: null };
+    }
+
+    const agentCode = agentUser.referralCode || q;
+    const agentName = agentUser.fullName || 'Agent';
+    const agentMobile = agentUser.phoneNumber || agentUser.phone || '-';
+
+    const [agentCustomers, agentVendors, collections, incomeTxs] = await Promise.all([
+      db
+        .collection('users')
+        .find({
+          $or: [
+            { sponsorCode: new RegExp(`^${agentCode}$`, 'i') },
+            { phoneNumber: agentMobile },
+          ],
+        })
+        .toArray()
+        .catch(() => []),
+      db
+        .collection('vendors')
+        .find({
+          $or: [
+            { addedBy: new RegExp(`^${agentCode}$`, 'i') },
+            { agentCode: new RegExp(`^${agentCode}$`, 'i') },
+          ],
+        })
+        .toArray()
+        .catch(() => []),
+      db
+        .collection('vendor_collection_requests')
+        .find({
+          $or: [
+            { agentId: agentUser._id },
+            { agentCode: new RegExp(`^${agentCode}$`, 'i') },
+          ],
+          createdAt: { $gte: startDate, $lte: endDate },
+        })
+        .toArray()
+        .catch(() => []),
+      db
+        .collection('income_transactions')
+        .find({
+          $or: [{ userId: agentUser._id }, { userId: String(agentUser._id) }],
+          createdAt: { $gte: startDate, $lte: endDate },
+        })
+        .toArray()
+        .catch(() => []),
+    ]);
+
+    const scopedVendors = (agentVendors as any[]).filter((v) => {
+      const dt = v.createdAt ? new Date(v.createdAt) : null;
+      return !dt || (dt >= startDate && dt <= endDate);
+    });
+    const scopedCustomers = (agentCustomers as any[]).filter((c) => {
+      const dt = c.createdAt ? new Date(c.createdAt) : null;
+      return !dt || (dt >= startDate && dt <= endDate);
+    });
+
+    const vendorCollections = (collections as any[]).reduce(
+      (s, c) => s + Number(c.collectedAmount || c.amount || 0),
+      0,
+    );
+    const adminCollections = (collections as any[])
+      .filter((c) => ['COLLECTED', 'APPROVED', 'COMPLETED'].includes(String(c.status || '').toUpperCase()))
+      .reduce((s, c) => s + Number(c.amount || 0), 0);
+
+    const agentWallet = Number(agentUser.walletBalance ?? agentUser.availableIncome ?? 0);
+    const collectionsAmount = vendorCollections;
+
+    const dailyVendorTarget = Number(agentUser.dailyVendorTarget || 0);
+    const dailyCustomerTarget = Number(agentUser.dailyCustomerTarget || 0);
+    const totalTargetVendor = Number(agentUser.totalVendorTarget || 0);
+    const totalTargetCustomer = Number(agentUser.totalCustomerTarget || 0);
+    const newVendors = scopedVendors.length;
+    const newCustomers = scopedCustomers.length;
+    const vendorAchievementPct =
+      totalTargetVendor > 0 ? Math.round((newVendors / totalTargetVendor) * 100) : 0;
+    const customerAchievementPct =
+      totalTargetCustomer > 0 ? Math.round((newCustomers / totalTargetCustomer) * 100) : 0;
+
+    const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthlyCollection = monthLabels.map((label) => ({ label, amount: 0 }));
+    const monthlyCustomerTarget = monthLabels.map((label) => ({
+      label,
+      target: dailyCustomerTarget,
+      achieved: 0,
+    }));
+    const monthlyVendorTarget = monthLabels.map((label) => ({
+      label,
+      target: dailyVendorTarget,
+      achieved: 0,
+    }));
+    const monthlyTxCollection = monthLabels.map((label) => ({ label, amount: 0 }));
+
+    for (const c of collections as any[]) {
+      const d = new Date(c.createdAt);
+      if (!isNaN(d.getTime())) {
+        monthlyCollection[d.getMonth()].amount += Number(c.amount || 0);
+        monthlyTxCollection[d.getMonth()].amount += Number(c.amount || 0);
+      }
+    }
+    for (const cu of scopedCustomers as any[]) {
+      const d = new Date(cu.createdAt);
+      if (!isNaN(d.getTime())) monthlyCustomerTarget[d.getMonth()].achieved += 1;
+    }
+    for (const v of scopedVendors as any[]) {
+      const d = new Date(v.createdAt);
+      if (!isNaN(d.getTime())) monthlyVendorTarget[d.getMonth()].achieved += 1;
+    }
+
+    // Daily Target & Achievement rows for startDate's month (up to 31 days)
+    const daysInMonth = new Date(startDate.getFullYear(), startDate.getMonth() + 1, 0).getDate();
+    const dailyAchievement = Array.from({ length: daysInMonth }, (_, i) => {
+      const d = new Date(startDate.getFullYear(), startDate.getMonth(), i + 1);
+      const dayLabel = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+      const fullDate = d.toLocaleDateString('en-GB').replace(/\//g, '-');
+      const vAch = scopedVendors.filter((v: any) => {
+        const vd = new Date(v.createdAt);
+        return !isNaN(vd.getTime()) && vd.getFullYear() === d.getFullYear() && vd.getMonth() === d.getMonth() && vd.getDate() === d.getDate();
+      }).length;
+      const cAch = scopedCustomers.filter((cu: any) => {
+        const cd = new Date(cu.createdAt);
+        return !isNaN(cd.getTime()) && cd.getFullYear() === d.getFullYear() && cd.getMonth() === d.getMonth() && cd.getDate() === d.getDate();
+      }).length;
+      return {
+        label: dayLabel,
+        date: fullDate,
+        vendorTarget: dailyVendorTarget,
+        vendorAchieved: vAch,
+        vendorPct: dailyVendorTarget > 0 ? Math.round((vAch / dailyVendorTarget) * 100) : 0,
+        customerTarget: dailyCustomerTarget,
+        customerAchieved: cAch,
+        customerPct: dailyCustomerTarget > 0 ? Math.round((cAch / dailyCustomerTarget) * 100) : 0,
+        status: vAch >= dailyVendorTarget && cAch >= dailyCustomerTarget && (dailyVendorTarget + dailyCustomerTarget > 0) ? 'Achieved' : 'Pending',
+      };
+    });
+
+    const fmtDate = (d: Date) =>
+      d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+    return {
+      success: true,
+      found: true,
+      agent: {
+        id: String(agentUser._id),
+        name: agentName,
+        code: agentCode,
+        mobile: agentMobile,
+        periodLabel: `${fmtDate(startDate)} – ${fmtDate(endDate)}`,
+      },
+      kpis: {
+        agentWallet,
+        collectionsAmount,
+        vendorCollections,
+        adminCollections,
+        dailyVendorTarget,
+        dailyCustomerTarget,
+        totalTargetVendor,
+        achievedVendor: newVendors,
+        totalTargetCustomer,
+        achievedCustomer: newCustomers,
+        newVendors,
+        newCustomers,
+        vendorAchievementPct,
+        customerAchievementPct,
+      },
+      charts: {
+        monthlyCollection,
+        dailyAchievement,
+        monthlyCustomerTarget,
+        monthlyVendorTarget,
+        monthlyTxCollection,
+      },
+      tables: {
+        transactions: (incomeTxs as any[]).slice(0, 50).map((t) => ({
+          id: String(t.legacyId || String(t._id).slice(-6)).toUpperCase(),
+          date: t.createdAt ? new Date(t.createdAt).toLocaleDateString('en-GB').replace(/\//g, '-') : '-',
+          agent: agentName,
+          amount: Number(t.amount || 0),
+          agentAmount: Number(t.amount || 0),
+          vendorAmount: 0,
+          customerAmount: 0,
+          agentPct: '100%',
+          remark: t.remarks || t.description || t.type || '-',
+          availableBalance: agentWallet,
+        })),
+        collections: (collections as any[]).slice(0, 50).map((c) => {
+          const dt = c.createdAt ? new Date(c.createdAt) : null;
+          return {
+            id: String(String(c._id).slice(-6)).toUpperCase(),
+            date: dt ? dt.toLocaleDateString('en-GB').replace(/\//g, '-') : '-',
+            time: dt ? dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '-',
+            agent: agentName,
+            vendor: c.vendorName || c.storeName || '-',
+            amount: Number(c.amount || 0),
+            tokens: Number(c.tokens || 0),
+            paymentType: c.paymentType || 'Cash/UPI',
+            status: c.status || 'Pending',
+            collectedAmount: Number(c.collectedAmount || c.amount || 0),
+            collectedBy: c.collectedBy || agentName,
+            remark: c.remarks || '-',
+            image: c.receiptImage || '',
+            adminRemark: c.adminRemark || '-',
+          };
+        }),
+        targetDetails: dailyAchievement,
+        customers: (agentCustomers as any[]).slice(0, 50).map((cu) => ({
+          id: String(cu.legacyId || String(cu._id).slice(-5)).toUpperCase(),
+          name: cu.fullName || 'Customer',
+          mobile: cu.phoneNumber || cu.phone || '-',
+          joinDate: cu.createdAt
+            ? new Date(cu.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+            : '-',
+          balance: Number(cu.shoppingCoins || cu.walletBalance || 0),
+        })),
+        vendors: (agentVendors as any[]).slice(0, 50).map((v) => ({
+          id: String(v.legacyId || String(v._id).slice(-5)).toUpperCase(),
+          firmName: v.storeName || 'Vendor',
+          owner: v.ownerName || '-',
+          mobile: v.ownerPhone || '-',
+          joinDate: v.createdAt
+            ? new Date(v.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+            : '-',
+          balance: Number(v.walletBalance || 0),
+        })),
+      },
+    };
+  }
+
+  /**
+   * Referral Tree Explorer (Code/Mobile + Optional Month + Year Filter)
+   */
+  @Get([
+    'api/v1/admin/referral-tree',
+    'api/admin/referral-tree',
+    'admin/referral-tree',
+  ])
+  @ApiOperation({ summary: 'Get multi-level referral tree with optional month/year filter' })
+  async getReferralTree(
+    @Query('codeOrMobile') codeOrMobileRaw?: string,
+    @Query('month') monthRaw?: string,
+    @Query('year') yearRaw?: string,
+  ) {
+    const db = this.db;
+    const q = (codeOrMobileRaw || '').trim();
+    if (!q) {
+      return { success: true, found: false, customer: null, levels: [] };
+    }
+
+    const rootUser: any = await db.collection('users').findOne({
+      $or: [
+        { referralCode: new RegExp(`^${q}$`, 'i') },
+        { phoneNumber: new RegExp(`^${q}$`, 'i') },
+        { phone: new RegExp(`^${q}$`, 'i') },
+      ],
+    });
+
+    if (!rootUser) {
+      return { success: true, found: false, customer: null, levels: [] };
+    }
+
+    const targetYear = yearRaw && /^\d{4}$/.test(yearRaw.trim()) ? Number(yearRaw.trim()) : null;
+    const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    const monthClean = (monthRaw || '').trim().toLowerCase();
+    const targetMonthIdx =
+      monthClean && !monthClean.startsWith('all')
+        ? monthNames.findIndex((m) => monthClean.startsWith(m))
+        : -1;
+
+    const matchesPeriod = (rawDate: any) => {
+      if (!targetYear && targetMonthIdx < 0) return true;
+      if (!rawDate) return false;
+      const d = new Date(rawDate);
+      if (isNaN(d.getTime())) return false;
+      if (targetYear && d.getFullYear() !== targetYear) return false;
+      if (targetMonthIdx >= 0 && d.getMonth() !== targetMonthIdx) return false;
+      return true;
+    };
+
+    const allUsers = await db
+      .collection('users')
+      .find(
+        {},
+        {
+          projection: {
+            fullName: 1,
+            referralCode: 1,
+            sponsorCode: 1,
+            phoneNumber: 1,
+            phone: 1,
+            createdAt: 1,
+            shoppingCoins: 1,
+            walletBalance: 1,
+          },
+        },
+      )
+      .toArray();
+
+    const bySponsor = new Map<string, any[]>();
+    for (const u of allUsers as any[]) {
+      const sp = String(u.sponsorCode || '').trim().toUpperCase();
+      if (!sp) continue;
+      const arr = bySponsor.get(sp) || [];
+      arr.push(u);
+      bySponsor.set(sp, arr);
+    }
+
+    const incomeTxs = await db
+      .collection('income_transactions')
+      .find({ $or: [{ userId: rootUser._id }, { userId: String(rootUser._id) }] })
+      .toArray()
+      .catch(() => []);
+
+    const levels: { level: number; count: number; earned: number; members: any[] }[] = [];
+    let frontierCodes = [String(rootUser.referralCode || '').trim().toUpperCase()].filter(Boolean);
+    const visited = new Set<string>(frontierCodes);
+
+    for (let lvl = 1; lvl <= 5; lvl++) {
+      const nextFrontier: string[] = [];
+      const levelMembersAll: any[] = [];
+      for (const code of frontierCodes) {
+        const children = bySponsor.get(code) || [];
+        for (const ch of children) {
+          const chCode = String(ch.referralCode || '').trim().toUpperCase();
+          if (chCode && !visited.has(chCode)) {
+            visited.add(chCode);
+            nextFrontier.push(chCode);
+          }
+          levelMembersAll.push(ch);
+        }
+      }
+
+      const filteredMembers = levelMembersAll.filter((m) => matchesPeriod(m.createdAt));
+      const earned = (incomeTxs as any[])
+        .filter((tx) => {
+          if (!matchesPeriod(tx.createdAt)) return false;
+          const levelTag = Number(tx.level || 0);
+          const remarks = String(tx.remarks || tx.description || '').toLowerCase();
+          return levelTag === lvl || remarks.includes(`level ${lvl}`);
+        })
+        .reduce((s, tx) => s + Number(tx.amount || 0), 0);
+
+      levels.push({
+        level: lvl,
+        count: filteredMembers.length,
+        earned,
+        members: filteredMembers.slice(0, 50).map((m) => ({
+          id: String(m._id),
+          fullName: m.fullName || 'Customer',
+          referralCode: m.referralCode || '-',
+          phoneNumber: m.phoneNumber || m.phone || '-',
+          joinedAt: m.createdAt
+            ? new Date(m.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+            : '-',
+          earned: Number(m.shoppingCoins || m.walletBalance || 0),
+        })),
+      });
+
+      frontierCodes = nextFrontier;
+      if (frontierCodes.length === 0 && lvl >= 4) break;
+    }
+
+    return {
+      success: true,
+      found: true,
+      customer: {
+        id: String(rootUser._id),
+        fullName: rootUser.fullName || 'Customer',
+        referralCode: rootUser.referralCode || '-',
+        phoneNumber: rootUser.phoneNumber || rootUser.phone || '-',
+        joinedAt: rootUser.createdAt
+          ? new Date(rootUser.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+          : '-',
+        currentBalance: Number(rootUser.shoppingCoins ?? rootUser.walletBalance ?? 0),
+      },
+      levels,
+    };
+  }
+
+  /**
    * Daily Income Distribution - Get Execution History
    */
   @Get([

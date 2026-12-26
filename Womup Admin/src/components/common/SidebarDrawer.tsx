@@ -51,6 +51,7 @@ const DASHBOARD_DROPDOWN_ITEMS: { tab: ActiveTab; label: string }[] = [
   { tab: 'TargetReportPage', label: 'Target Report' },
   { tab: 'TransactionPage', label: 'Transaction' },
   { tab: 'ReferralTreeNewPage', label: 'Referral Tree New' },
+  { tab: 'AgentDashboardsPage', label: 'Agent Dashboards' },
   { tab: 'VendorDashboardsPage', label: 'Vendor Dashboards' },
   { tab: 'CustomerDashboardsPage', label: 'Customer Dashboards' },
   { tab: 'PurchaseDashboardsPage', label: 'Purchase Dashboards' },
@@ -395,39 +396,6 @@ export const SidebarDrawer: React.FC = () => {
                     ]}
                   >
                     Customer Management
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 3b. Customer Referral Tree */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'ReferralTree' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('ReferralTree')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'ReferralTree' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <FolderTree
-                      size={18}
-                      color={
-                        activeTab === 'ReferralTree' && subView === 'none' ? COLORS.white : '#7C3AED'
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'ReferralTree' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Referral Tree Explorer
                   </Text>
                   <ChevronRight size={16} color={COLORS.secondaryText} />
                 </TouchableOpacity>

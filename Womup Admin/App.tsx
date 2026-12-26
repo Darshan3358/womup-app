@@ -41,6 +41,7 @@ import { PointPurchaseReportPage } from './src/screens/dashboards/PointPurchaseR
 import { TargetReportPage } from './src/screens/dashboards/TargetReportPage';
 import { TransactionPage } from './src/screens/dashboards/TransactionPage';
 import { ReferralTreeNewPage } from './src/screens/dashboards/ReferralTreeNewPage';
+import { AgentDashboardsPage } from './src/screens/dashboards/AgentDashboardsPage';
 import { VendorDashboardsPage } from './src/screens/dashboards/VendorDashboardsPage';
 import { CustomerDashboardsPage } from './src/screens/dashboards/CustomerDashboardsPage';
 import { PurchaseDashboardsPage } from './src/screens/dashboards/PurchaseDashboardsPage';
@@ -177,6 +178,8 @@ const MainApp: React.FC = () => {
         return <TransactionPage />;
       case 'ReferralTreeNewPage':
         return <ReferralTreeNewPage />;
+      case 'AgentDashboardsPage':
+        return <AgentDashboardsPage />;
       case 'VendorDashboardsPage':
         return <VendorDashboardsPage />;
       case 'CustomerDashboardsPage':

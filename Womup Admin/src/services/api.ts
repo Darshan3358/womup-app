@@ -133,6 +133,61 @@ export const ApiService = {
     return res.json();
   },
 
+  async getTransactionLedger(params: {
+    partyType: 'customer' | 'vendor';
+    codeOrMobile: string;
+    city?: string;
+    state?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<any> {
+    const qs = new URLSearchParams();
+    qs.set('partyType', params.partyType);
+    qs.set('codeOrMobile', params.codeOrMobile);
+    if (params.city) qs.set('city', params.city);
+    if (params.state) qs.set('state', params.state);
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
+    const res = await fetch(`${API_BASE_URL}/api/admin/transaction-ledger?${qs.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+
+  async adjustTransactionPoints(payload: {
+    partyType: 'customer' | 'vendor';
+    partyId: string;
+    action: 'add' | 'remove';
+    amount: number;
+    remarks?: string;
+    date?: string;
+  }): Promise<any> {
+    const res = await fetch(`${API_BASE_URL}/api/admin/transaction-ledger/adjust`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+
+  async getAgentDashboard(params: {
+    agentQuery: string;
+    city?: string;
+    state?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<any> {
+    const qs = new URLSearchParams();
+    qs.set('agentQuery', params.agentQuery);
+    if (params.city) qs.set('city', params.city);
+    if (params.state) qs.set('state', params.state);
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
+    const res = await fetch(`${API_BASE_URL}/api/admin/agent-dashboard?${qs.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+
   getInitialData(): LiveDbData {
     return {
       customers: [],

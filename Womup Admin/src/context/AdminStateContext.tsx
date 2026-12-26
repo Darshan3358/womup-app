@@ -54,6 +54,7 @@ export type ActiveTab =
   | 'TargetReportPage'
   | 'TransactionPage'
   | 'ReferralTreeNewPage'
+  | 'AgentDashboardsPage'
   | 'VendorDashboardsPage'
   | 'CustomerDashboardsPage'
   | 'PurchaseDashboardsPage'

@@ -32,6 +32,7 @@ import { SalesOverviewCard } from '../components/dashboard/SalesOverviewCard';
 import { ZoneGmvShareCard, ZoneShareItem } from '../components/dashboard/ZoneGmvShareCard';
 import { QuickActionsCard } from '../components/dashboard/QuickActionsCard';
 import { SystemStatusCard } from '../components/dashboard/SystemStatusCard';
+import { ReferralTreeSection } from '../components/dashboard/ReferralTreeSection';
 import { DashboardKpiSkeleton } from '../components/common/Skeleton';
 import { DateRangeFilter, DateFilterRange } from '../components/common/DateRangeFilter';
 import { ApiService } from '../services/api';
@@ -623,6 +624,9 @@ export const DashboardScreen: React.FC = () => {
           )}
         </View>
       </View>
+
+      {/* 5b. Embedded Referral Tree Explorer */}
+      <ReferralTreeSection />
 
       {/* 6. System Status Card (Live WebSocket & DB Status) */}
       <SystemStatusCard
