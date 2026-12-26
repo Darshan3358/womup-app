@@ -333,8 +333,8 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
                   <InfoItem label="Street Address" value={customer?.customer_address || customer?.address} fullWidth />
                   <InfoItem label="Landmark" value={customer?.customer_landmark || customer?.landmark || '—'} />
                   <InfoItem label="Village" value={customer?.customer_village || '—'} />
-                  <InfoItem label="Taluka" value={customer?.taluka || '—'} />
-                  <InfoItem label="District" value={customer?.district || '—'} />
+                  <InfoItem label="Taluka" value={customer?.taluka || customer?.talukaId || '—'} />
+                  <InfoItem label="District" value={customer?.district || customer?.districtId || '—'} />
                   <InfoItem label="City" value={customer?.city || customer?.preferredCityName} />
                   <InfoItem label="State" value={customer?.state || 'Gujarat'} />
                   <InfoItem label="Pincode" value={customer?.customer_pincode || customer?.pincode} />

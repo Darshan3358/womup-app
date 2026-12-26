@@ -203,8 +203,8 @@ export const VendorKycReviewModal: React.FC<VendorKycReviewModalProps> = ({
                   <InfoItem label="Address" value={vendor?.address || vendor?.businessAddress} fullWidth />
                   <InfoItem label="Landmark" value={vendor?.landmark || vendor?.businessLandmark || '—'} />
                   <InfoItem label="City" value={vendor?.city} />
-                  <InfoItem label="Taluka" value={vendor?.taluka || '—'} />
-                  <InfoItem label="District" value={vendor?.district || '—'} />
+                  <InfoItem label="Taluka" value={vendor?.taluka || vendor?.talukaId || '—'} />
+                  <InfoItem label="District" value={vendor?.district || vendor?.districtId || '—'} />
                   <InfoItem label="State" value={vendor?.state || 'Gujarat'} />
                   <InfoItem label="Pincode" value={vendor?.pincode || vendor?.businessPincode} />
                   <InfoItem
