@@ -974,36 +974,79 @@ export class AdminRealtimeController {
 
       party = {
         id: String(user._id),
-        name: user.fullName || 'Customer',
+        name:
+          user.name ||
+          user.fullName ||
+          user.customer_name ||
+          user.customerName ||
+          [user.firstName, user.surname].filter(Boolean).join(' ') ||
+          'Customer',
         code: user.referralCode || '-',
         mobile: user.phoneNumber || user.phone || '-',
       };
 
-      const [incomeTxs, vendorTxs] = await Promise.all([
+      const userRefMatch = {
+        $or: [
+          { userId: user._id },
+          { userId: String(user._id) },
+          { customerId: user._id },
+          { customerId: String(user._id) },
+          ...(user.referralCode ? [{ customerCode: user.referralCode }, { referralCode: user.referralCode }] : []),
+        ],
+      };
+
+      const [incomeTxs, coinTxs, vendorTxs] = await Promise.all([
         db
           .collection('income_transactions')
-          .find({ $or: [{ userId: user._id }, { userId: String(user._id) }] })
+          .find(userRefMatch)
+          .toArray()
+          .catch(() => []),
+        db
+          .collection('coin_transactions')
+          .find(userRefMatch)
           .toArray()
           .catch(() => []),
         db
           .collection('vendor_transactions')
-          .find({ $or: [{ customerId: user._id }, { customerId: String(user._id) }, { userId: user._id }] })
+          .find({ $or: [{ customerId: user._id }, { customerId: String(user._id) }, { userId: user._id }, ...(user.referralCode ? [{ customerCode: user.referralCode }] : [])] })
           .toArray()
           .catch(() => []),
       ]);
 
       for (const tx of incomeTxs as any[]) {
         const dt = tx.createdAt ? new Date(tx.createdAt) : new Date();
-        const amt = Number(tx.amount || tx.coins || 0);
-        const isDebit =
-          String(tx.direction || tx.txType || '').toUpperCase() === 'DEBIT' || amt < 0;
+        const amt = Number(tx.amount || tx.coinsReward || tx.coins || 0);
+        const typeUpper = String(tx.direction || tx.txType || tx.type || '').toUpperCase();
+        const isDebit = typeUpper === 'DEBIT' || typeUpper === 'WITHDRAWAL' || amt < 0;
         rawEntries.push({
           id: String(tx.legacyId || tx.txId || String(tx._id).slice(-6)).toUpperCase(),
           createdAt: dt,
           dateStr: dt.toLocaleDateString('en-GB').replace(/\//g, '-'),
           purchaseId: tx.purchaseId ? String(tx.purchaseId) : '',
-          remarks: tx.remarks || tx.description || tx.title || tx.type || 'Credit Entry',
+          remarks: tx.remarks || tx.description || tx.reason || tx.title || tx.type || 'Credit Entry',
           percent: tx.percent ? `${tx.percent}%` : '',
+          credit: isDebit ? 0 : Math.abs(amt),
+          debit: isDebit ? Math.abs(amt) : 0,
+        });
+      }
+
+      for (const ct of coinTxs as any[]) {
+        const dt = ct.createdAt ? new Date(ct.createdAt) : new Date();
+        const amt = Number(ct.coins ?? ct.amount ?? 0);
+        const typeUpper = String(ct.type || ct.direction || '').toUpperCase();
+        const isDebit =
+          typeUpper.includes('DEBIT') ||
+          typeUpper.includes('SPEND') ||
+          typeUpper.includes('REDEEM') ||
+          typeUpper.includes('DEDUCT') ||
+          amt < 0;
+        rawEntries.push({
+          id: String(ct.legacyId || String(ct._id).slice(-6)).toUpperCase(),
+          createdAt: dt,
+          dateStr: dt.toLocaleDateString('en-GB').replace(/\//g, '-'),
+          purchaseId: ct.purchaseId || ct.orderId ? String(ct.purchaseId || ct.orderId) : '',
+          remarks: ct.description || ct.reason || ct.remarks || ct.type || 'Coin Credit',
+          percent: ct.percent ? `${ct.percent}%` : '',
           credit: isDebit ? 0 : Math.abs(amt),
           debit: isDebit ? Math.abs(amt) : 0,
         });
@@ -1184,6 +1227,16 @@ export class AdminRealtimeController {
         remarks: body.remarks?.trim() || (isAdd ? 'Admin manual credit' : 'Admin manual debit'),
         createdAt: validDate,
         updatedAt: new Date(),
+      });
+      await db.collection('coin_transactions').insertOne({
+        userId: userObjId,
+        coins: amt,
+        amount: amt,
+        type: isAdd ? 'CREDIT' : 'DEBIT',
+        description: body.remarks?.trim() || (isAdd ? 'Admin manual credit' : 'Admin manual debit'),
+        reason: body.remarks?.trim() || (isAdd ? 'Admin manual credit' : 'Admin manual debit'),
+        status: 'COMPLETED',
+        createdAt: validDate,
       });
       await db.collection('users').updateOne(
         { _id: userObjId as any },
@@ -1823,10 +1876,15 @@ export class AdminRealtimeController {
     const customerCode = user.referralCode || '-';
     const currentBalance = Number(user.shoppingCoins ?? user.walletBalance ?? 0);
 
-    const [incomeTxs, vendorTxs, pointsPurchases, referredUsers, allVendors] = await Promise.all([
+    const [incomeTxs, coinTxsCust, vendorTxs, pointsPurchases, referredUsers, allVendors] = await Promise.all([
       db
         .collection('income_transactions')
         .find({ $or: [{ userId: user._id }, { userId: String(user._id) }] })
+        .toArray()
+        .catch(() => []),
+      db
+        .collection('coin_transactions')
+        .find({ $or: [{ userId: user._id }, { userId: String(user._id) }, ...(customerCode !== '-' ? [{ customerCode }] : [])] })
         .toArray()
         .catch(() => []),
       db
@@ -1857,7 +1915,7 @@ export class AdminRealtimeController {
       return !isNaN(d.getTime()) && d >= startDate && d <= endDate;
     };
 
-    const scopedIncome = (incomeTxs as any[]).filter((t) => inRange(t.createdAt));
+    const scopedIncome = [...(incomeTxs as any[]), ...(coinTxsCust as any[])].filter((t) => inRange(t.createdAt));
     const scopedPurchases = (vendorTxs as any[]).filter((t) => inRange(t.createdAt));
     const scopedPp = (pointsPurchases as any[]).filter((t) => inRange(t.createdAt));
     const scopedReferrals = (referredUsers as any[]).filter((u) => inRange(u.createdAt));
@@ -2025,7 +2083,7 @@ export class AdminRealtimeController {
       found: true,
       customer: {
         id: String(user._id),
-        name: user.fullName || 'Customer',
+        name: user.name || user.fullName || 'Customer',
         code: customerCode,
         mobile: user.phoneNumber || user.phone || '-',
         currentBalance,

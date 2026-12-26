@@ -98,6 +98,13 @@ export const GeneralDashboardPage: React.FC = () => {
   const [citySearch, setCitySearch] = useState('');
   const [pageSize, setPageSize] = useState<number>(25);
   const [cityPage, setCityPage] = useState(1);
+  const [activeDailyIdx, setActiveDailyIdx] = useState<number | null>(null);
+  const [activeMonthlyIdx, setActiveMonthlyIdx] = useState<number | null>(null);
+  const [soloSeries, setSoloSeries] = useState<'all' | 'customers' | 'vendors' | 'darkstores'>('all');
+
+  const toggleSeries = (key: 'customers' | 'vendors' | 'darkstores') => {
+    setSoloSeries((prev) => (prev === key ? 'all' : key));
+  };
 
   const buildFallbackFromState = useCallback(() => {
     const now = new Date();
@@ -284,12 +291,21 @@ export const GeneralDashboardPage: React.FC = () => {
     data: RegistrationPoint[],
     xAxisLabel: string,
     compactBars: boolean,
+    activeIdx: number | null,
+    onSelectIdx: (idx: number) => void,
   ) => {
+    const showC = soloSeries === 'all' || soloSeries === 'customers';
+    const showV = soloSeries === 'all' || soloSeries === 'vendors';
+    const showD = soloSeries === 'all' || soloSeries === 'darkstores';
+
     const maxVal = Math.max(
       1,
-      ...data.map((d) => Math.max(d.customers, d.vendors, d.darkstores)),
+      ...data.map((d) =>
+        Math.max(showC ? d.customers : 0, showV ? d.vendors : 0, showD ? d.darkstores : 0),
+      ),
     );
     const yTicks = [maxVal, Math.round(maxVal * 0.75), Math.round(maxVal * 0.5), Math.round(maxVal * 0.25), 0];
+    const selectedPoint = activeIdx !== null ? data[activeIdx] : null;
 
     return (
       <View style={[styles.chartCard, isWide && { flex: 1 }]}>
@@ -302,21 +318,55 @@ export const GeneralDashboardPage: React.FC = () => {
           </View>
         </View>
 
-        {/* Legend: Customer (Blue), Vendor (Green), Darkstore (Red) */}
+        {/* Interactive Legend: Click to show only Customer / Vendor / Darkstore */}
         <View style={styles.legendRow}>
-          <View style={styles.legendItem}>
+          <TouchableOpacity
+            onPress={() => toggleSeries('customers')}
+            style={[
+              styles.legendBtn,
+              showC && soloSeries === 'customers' && styles.legendBtnSolo,
+              !showC && styles.legendBtnDim,
+            ]}
+          >
             <View style={[styles.legendDot, { backgroundColor: SERIES_COLORS.customer }]} />
             <Text style={styles.legendText}>New Customer</Text>
-          </View>
-          <View style={styles.legendItem}>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => toggleSeries('vendors')}
+            style={[
+              styles.legendBtn,
+              showV && soloSeries === 'vendors' && styles.legendBtnSolo,
+              !showV && styles.legendBtnDim,
+            ]}
+          >
             <View style={[styles.legendDot, { backgroundColor: SERIES_COLORS.vendor }]} />
             <Text style={styles.legendText}>New Vendor</Text>
-          </View>
-          <View style={styles.legendItem}>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => toggleSeries('darkstores')}
+            style={[
+              styles.legendBtn,
+              showD && soloSeries === 'darkstores' && styles.legendBtnSolo,
+              !showD && styles.legendBtnDim,
+            ]}
+          >
             <View style={[styles.legendDot, { backgroundColor: SERIES_COLORS.darkstore }]} />
             <Text style={styles.legendText}>New Darkstore</Text>
-          </View>
+          </TouchableOpacity>
         </View>
+
+        {selectedPoint ? (
+          <View style={styles.navyTooltip}>
+            <Text style={styles.navyTooltipTitle}>
+              {xAxisLabel}: {selectedPoint.label}
+            </Text>
+            <Text style={styles.navyTooltipText}>
+              {showC ? `New Customer: ${selectedPoint.customers}   ` : ''}
+              {showV ? `New Vendor: ${selectedPoint.vendors}   ` : ''}
+              {showD ? `New Darkstore: ${selectedPoint.darkstores}` : ''}
+            </Text>
+          </View>
+        ) : null}
 
         <View style={styles.chartBody}>
           {/* Y-Axis Ticks */}
@@ -328,45 +378,68 @@ export const GeneralDashboardPage: React.FC = () => {
             ))}
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
-            <View style={styles.barsArea}>
-              {data.map((item) => {
-                const cH = Math.max(item.customers > 0 ? 4 : 0, Math.round((item.customers / maxVal) * 140));
-                const vH = Math.max(item.vendors > 0 ? 4 : 0, Math.round((item.vendors / maxVal) * 140));
-                const dH = Math.max(item.darkstores > 0 ? 4 : 0, Math.round((item.darkstores / maxVal) * 140));
-                const barW = compactBars ? 4 : 8;
+          <ScrollView
+            horizontal={!isWide && compactBars}
+            showsHorizontalScrollIndicator={false}
+            style={{ flex: 1, width: '100%' }}
+            contentContainerStyle={{ flexGrow: 1, width: '100%' }}
+          >
+            <View style={[styles.barsArea, { flex: 1, width: '100%', justifyContent: 'space-between' }]}>
+              {data.map((item, idx) => {
+                const cH = showC ? Math.max(item.customers > 0 ? 4 : 0, Math.round((item.customers / maxVal) * 180)) : 0;
+                const vH = showV ? Math.max(item.vendors > 0 ? 4 : 0, Math.round((item.vendors / maxVal) * 180)) : 0;
+                const dH = showD ? Math.max(item.darkstores > 0 ? 4 : 0, Math.round((item.darkstores / maxVal) * 180)) : 0;
+                const barW = compactBars ? 5 : 10;
 
                 return (
-                  <View key={item.label} style={[styles.barGroup, { minWidth: compactBars ? 20 : 38 }]}>
+                  <TouchableOpacity
+                    key={item.label}
+                    onPress={() => onSelectIdx(idx)}
+                    {...({
+                      onMouseEnter: () => onSelectIdx(idx),
+                    } as any)}
+                    activeOpacity={0.75}
+                    style={[
+                      styles.barGroup,
+                      { flex: 1, minWidth: compactBars ? 18 : 34 },
+                      activeIdx === idx && styles.barGroupActive,
+                    ]}
+                  >
                     <View style={styles.barPair}>
-                      <View
-                        style={[
-                          styles.bar,
-                          { width: barW, height: cH, backgroundColor: SERIES_COLORS.customer },
-                        ]}
-                      />
-                      <View
-                        style={[
-                          styles.bar,
-                          { width: barW, height: vH, backgroundColor: SERIES_COLORS.vendor },
-                        ]}
-                      />
-                      <View
-                        style={[
-                          styles.bar,
-                          { width: barW, height: dH, backgroundColor: SERIES_COLORS.darkstore },
-                        ]}
-                      />
+                      {showC ? (
+                        <View
+                          style={[
+                            styles.bar,
+                            { width: barW, height: cH, backgroundColor: SERIES_COLORS.customer },
+                          ]}
+                        />
+                      ) : null}
+                      {showV ? (
+                        <View
+                          style={[
+                            styles.bar,
+                            { width: barW, height: vH, backgroundColor: SERIES_COLORS.vendor },
+                          ]}
+                        />
+                      ) : null}
+                      {showD ? (
+                        <View
+                          style={[
+                            styles.bar,
+                            { width: barW, height: dH, backgroundColor: SERIES_COLORS.darkstore },
+                          ]}
+                        />
+                      ) : null}
                     </View>
                     <Text style={styles.xTickLabel}>{item.label}</Text>
-                  </View>
+                  </TouchableOpacity>
                 );
               })}
             </View>
           </ScrollView>
         </View>
 
-        <Text style={styles.axisFooter}>{xAxisLabel}</Text>
+        <Text style={styles.axisFooter}>{xAxisLabel} (Hover or tap any bar for details)</Text>
       </View>
     );
   };
@@ -445,12 +518,16 @@ export const GeneralDashboardPage: React.FC = () => {
               dailyRegs,
               'Day of Month',
               true,
+              activeDailyIdx,
+              (idx) => setActiveDailyIdx(activeDailyIdx === idx ? null : idx),
             )}
             {renderBarGraph(
               `Monthly New Registration Graph – ${yearLabel}`,
               monthlyRegs,
               'Month',
               false,
+              activeMonthlyIdx,
+              (idx) => setActiveMonthlyIdx(activeMonthlyIdx === idx ? null : idx),
             )}
           </View>
 
@@ -524,14 +601,19 @@ export const GeneralDashboardPage: React.FC = () => {
               </View>
             </View>
 
-            {/* Horizontal scrollable table */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }}>
-              <View style={{ minWidth: isWide ? 820 : 680, width: '100%', flex: 1 }}>
+            {/* Full-width table */}
+            <ScrollView
+              horizontal={!isWide}
+              showsHorizontalScrollIndicator={true}
+              style={{ width: '100%' }}
+              contentContainerStyle={{ flexGrow: 1, width: '100%' }}
+            >
+              <View style={{ minWidth: isWide ? undefined : 680, width: '100%' }}>
                 {/* Header */}
                 <View style={styles.tHead}>
-                  <Text style={[styles.tHeadCell, { width: 48 }]}>#</Text>
-                  <Text style={[styles.tHeadCell, { flex: 1.4 }]}>City</Text>
-                  <Text style={[styles.tHeadCell, { flex: 1.2 }]}>State</Text>
+                  <Text style={[styles.tHeadCell, { width: 52, textAlign: 'center' }]}>#</Text>
+                  <Text style={[styles.tHeadCell, { flex: 1.4, textAlign: 'center' }]}>City</Text>
+                  <Text style={[styles.tHeadCell, { flex: 1.2, textAlign: 'center' }]}>State</Text>
                   <Text style={[styles.tHeadCell, { flex: 1, textAlign: 'center' }]}>Customer</Text>
                   <Text style={[styles.tHeadCell, { flex: 1, textAlign: 'center' }]}>Vendor</Text>
                   <Text style={[styles.tHeadCell, { flex: 1, textAlign: 'center' }]}>Darkstore</Text>
@@ -539,9 +621,9 @@ export const GeneralDashboardPage: React.FC = () => {
 
                 {/* Totals Row */}
                 <View style={styles.tTotalsRow}>
-                  <Text style={[styles.tTotalsCell, { width: 48 }]} />
+                  <Text style={[styles.tTotalsCell, { width: 52 }]} />
                   <Text style={[styles.tTotalsCell, { flex: 1.4 }]} />
-                  <Text style={[styles.tTotalsCell, { flex: 1.2, textAlign: 'right', paddingRight: 12 }]}>
+                  <Text style={[styles.tTotalsCell, { flex: 1.2, textAlign: 'center' }]}>
                     Totals
                   </Text>
                   <Text style={[styles.tTotalsCell, { flex: 1, textAlign: 'center', color: SERIES_COLORS.customer }]}>
@@ -568,13 +650,13 @@ export const GeneralDashboardPage: React.FC = () => {
                         key={`${row.city}-${idx}`}
                         style={[styles.tRow, idx % 2 === 1 && styles.tRowAlt]}
                       >
-                        <Text style={[styles.tCell, { width: 48, color: COLORS.textMuted }]}>
+                        <Text style={[styles.tCell, { width: 52, color: COLORS.textMuted, textAlign: 'center' }]}>
                           {rowIndex}
                         </Text>
-                        <Text style={[styles.tCell, { flex: 1.4, fontWeight: '700' }]}>
+                        <Text style={[styles.tCell, { flex: 1.4, fontWeight: '700', textAlign: 'center' }]}>
                           {row.city}
                         </Text>
-                        <Text style={[styles.tCell, { flex: 1.2, color: COLORS.secondaryText }]}>
+                        <Text style={[styles.tCell, { flex: 1.2, color: COLORS.secondaryText, textAlign: 'center' }]}>
                           {row.state}
                         </Text>
 
@@ -854,6 +936,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
+  legendBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: COLORS.cardBackground,
+    borderWidth: 1,
+    borderColor: COLORS.lavenderBorder,
+  },
+  legendBtnSolo: {
+    backgroundColor: '#FFF1F7',
+    borderColor: '#FF3B98',
+  },
+  legendBtnDim: {
+    opacity: 0.35,
+  },
   legendDot: {
     width: 10,
     height: 10,
@@ -867,10 +967,10 @@ const styles = StyleSheet.create({
   chartBody: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    height: 170,
+    height: 215,
   },
   yAxis: {
-    height: 150,
+    height: 195,
     justifyContent: 'space-between',
     paddingRight: 8,
     paddingBottom: 18,
@@ -884,7 +984,7 @@ const styles = StyleSheet.create({
   barsArea: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    height: 162,
+    height: 205,
     borderLeftWidth: 1,
     borderBottomWidth: 1,
     borderColor: COLORS.lavenderBorder,
@@ -894,13 +994,37 @@ const styles = StyleSheet.create({
   barGroup: {
     alignItems: 'center',
     justifyContent: 'flex-end',
-    marginHorizontal: 2,
+    marginHorizontal: 1,
+    borderRadius: 4,
+    paddingVertical: 2,
+  },
+  barGroupActive: {
+    backgroundColor: '#F3E8FF',
   },
   barPair: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 2,
-    height: 140,
+    height: 180,
+  },
+  navyTooltip: {
+    backgroundColor: '#071B52',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 10,
+    alignSelf: 'flex-start',
+  },
+  navyTooltipTitle: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  navyTooltipText: {
+    color: '#E2E8F0',
+    fontSize: 11.5,
+    fontWeight: '600',
+    marginTop: 2,
   },
   bar: {
     borderTopLeftRadius: 3,
