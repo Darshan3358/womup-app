@@ -258,6 +258,22 @@ export class User {
   @Prop({ default: '' })
   branchName?: string;
 
+  // 4-Digit Transaction PIN (Counter Scan & Pay authorization)
+  @Prop({ default: '' })
+  transactionPinHash?: string;
+
+  @Prop({ default: '' })
+  transactionPinEncrypted?: string;
+
+  @Prop()
+  pinUpdatedAt?: Date;
+
+  @Prop({ default: 0 })
+  pinFailedAttempts?: number;
+
+  @Prop()
+  pinLockedUntil?: Date;
+
   @Prop({ default: '' })
   upiId?: string;
 

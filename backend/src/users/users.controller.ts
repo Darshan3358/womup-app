@@ -185,6 +185,30 @@ export class UsersController {
     return this.usersService.getMyPincodeChangeRequests(user.id);
   }
 
+  @Get('transaction-pin/status')
+  @ApiOperation({ summary: 'Check if customer has a 4-digit Transaction PIN configured' })
+  async getTransactionPinStatus(@CurrentUser() user: any) {
+    return this.usersService.getTransactionPinStatus(user.id);
+  }
+
+  @Post('transaction-pin/set')
+  @ApiOperation({ summary: 'Set or update customer 4-digit Transaction PIN' })
+  async setTransactionPin(
+    @CurrentUser() user: any,
+    @Body('pin') pin: string,
+  ) {
+    return this.usersService.setOrUpdateTransactionPin(user.id, pin);
+  }
+
+  @Post('transaction-pin/verify')
+  @ApiOperation({ summary: 'Verify customer 4-digit Transaction PIN before payment' })
+  async verifyTransactionPin(
+    @CurrentUser() user: any,
+    @Body('pin') pin: string,
+  ) {
+    return this.usersService.verifyTransactionPin(user.id, pin);
+  }
+
   @Delete('account')
   @ApiOperation({ summary: 'Permanently delete and anonymize currently authenticated customer account' })
   async deleteMyAccount(

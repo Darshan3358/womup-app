@@ -406,4 +406,32 @@ export const LocalShopApi = {
       return { success: false, message: err?.message || 'Payment signature verification failed' };
     }
   },
+
+  // 9. Customer 4-Digit Transaction PIN
+  async getTransactionPinStatus(): Promise<{ success: boolean; hasPin: boolean; isLocked?: boolean }> {
+    try {
+      const res = await api.get<any>('/users/transaction-pin/status');
+      return res?.data || res || { success: false, hasPin: false };
+    } catch {
+      return { success: false, hasPin: false };
+    }
+  },
+
+  async setTransactionPin(pin: string): Promise<{ success: boolean; hasPin?: boolean; message?: string }> {
+    try {
+      const res = await api.post<any>('/users/transaction-pin/set', { pin });
+      return res?.data || res;
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Failed to save Transaction PIN' };
+    }
+  },
+
+  async verifyTransactionPin(pin: string): Promise<{ success: boolean; verified?: boolean; message?: string }> {
+    try {
+      const res = await api.post<any>('/users/transaction-pin/verify', { pin });
+      return res?.data || res;
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Incorrect PIN. Please try again.' };
+    }
+  },
 };

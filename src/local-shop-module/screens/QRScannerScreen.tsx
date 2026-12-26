@@ -82,6 +82,14 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
   const [razorpayPaymentIdFinal, setRazorpayPaymentIdFinal] = useState('');
   const [selectedTestUpi, setSelectedTestUpi] = useState<'success@razorpay' | 'failure@razorpay' | 'card'>('success@razorpay');
 
+  // 4-Digit Transaction PIN state
+  const [hasTransactionPin, setHasTransactionPin] = useState<boolean>(true);
+  const [isPinModalOpen, setIsPinModalOpen] = useState(false);
+  const [pinMode, setPinMode] = useState<'VERIFY' | 'SET'>('VERIFY');
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [verifyingPin, setVerifyingPin] = useState(false);
+
   // Fetch customer coin balance & app download wallet balance
   useEffect(() => {
     (async () => {
@@ -93,6 +101,8 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
         if ((walletData.shoppingCoins || 0) <= 0) {
           setUseCoins(false);
         }
+        const pinStatus = await LocalShopApi.getTransactionPinStatus();
+        setHasTransactionPin(Boolean(pinStatus?.hasPin));
       } catch (e) {
         // non-fatal
       }
@@ -264,6 +274,50 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
       setUseWallet(false);
       return;
     }
+
+    // Require 4-Digit Transaction PIN before authorizing Counter Scan & Pay
+    setPinInput('');
+    setPinError('');
+    setPinMode(hasTransactionPin ? 'VERIFY' : 'SET');
+    setIsPinModalOpen(true);
+  };
+
+  const handlePinSubmit = async () => {
+    const cleanPin = pinInput.replace(/\D/g, '');
+    if (cleanPin.length !== 4) {
+      setPinError('Please enter a 4-digit PIN.');
+      return;
+    }
+    setVerifyingPin(true);
+    setPinError('');
+
+    if (pinMode === 'SET') {
+      const setRes = await LocalShopApi.setTransactionPin(cleanPin);
+      if (!setRes?.success) {
+        setVerifyingPin(false);
+        setPinError(setRes?.message || 'Could not save PIN. Please try again.');
+        return;
+      }
+      setHasTransactionPin(true);
+      setVerifyingPin(false);
+      setIsPinModalOpen(false);
+      await executeAuthorizedPayment();
+      return;
+    }
+
+    const verifyRes = await LocalShopApi.verifyTransactionPin(cleanPin);
+    setVerifyingPin(false);
+    if (!verifyRes?.success || !verifyRes?.verified) {
+      setPinError(verifyRes?.message || 'Incorrect PIN. Please try again.');
+      setPinInput('');
+      return;
+    }
+    setIsPinModalOpen(false);
+    await executeAuthorizedPayment();
+  };
+
+  const executeAuthorizedPayment = async () => {
+    if (!selectedVendor) return;
 
     // Counter UPI Method for remaining amount > 0: Razorpay Payment Gateway Integration
     if (remainingMethod === 'UPI' && remainingCash > 0) {
@@ -931,6 +985,119 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <Text style={styles.confirmBtnText}>{formatPayButtonLabel()}</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* 4-Digit Transaction PIN Verification Modal */}
+      <Modal
+        visible={isPinModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsPinModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}>
+            <View style={styles.sheetHandle} />
+
+            <View style={{ alignItems: 'center', gap: 6, marginBottom: 14 }}>
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  backgroundColor: '#FFF1F7',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="lock-closed" size={22} color="#FF3B98" />
+              </View>
+              <Text style={styles.storeCodeModalTitle}>
+                {pinMode === 'SET' ? 'Set 4-Digit Transaction PIN' : 'Enter 4-Digit Transaction PIN'}
+              </Text>
+              <Text style={[styles.storeCodeModalSubtitle, { textAlign: 'center' }]}>
+                {pinMode === 'SET'
+                  ? 'Create a 4-digit PIN to authorize Counter Scan & Pay transactions.'
+                  : `Authorize payment of ₹${numAmount.toLocaleString('en-IN')} at ${selectedVendor?.name || selectedVendor?.storeName || 'Store'}`}
+              </Text>
+            </View>
+
+            <View style={{ alignItems: 'center', marginBottom: 12 }}>
+              <TextInput
+                value={pinInput}
+                onChangeText={(txt) => {
+                  setPinError('');
+                  setPinInput(txt.replace(/\D/g, '').slice(0, 4));
+                }}
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={4}
+                autoFocus
+                placeholder="••••"
+                placeholderTextColor="#94A3B8"
+                style={{
+                  width: 180,
+                  height: 54,
+                  borderRadius: 14,
+                  borderWidth: 1.5,
+                  borderColor: pinError ? '#EF4444' : '#CBD5E1',
+                  backgroundColor: '#F8FAFC',
+                  textAlign: 'center',
+                  fontSize: 26,
+                  fontWeight: '800',
+                  letterSpacing: 12,
+                  color: '#071B52',
+                }}
+              />
+              {pinError ? (
+                <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '700', marginTop: 8 }}>
+                  {pinError}
+                </Text>
+              ) : null}
+            </View>
+
+            {pinMode === 'VERIFY' && (
+              <TouchableOpacity
+                onPress={() => {
+                  setPinMode('SET');
+                  setPinInput('');
+                  setPinError('');
+                }}
+                style={{ alignSelf: 'center', marginBottom: 14 }}
+              >
+                <Text style={{ color: '#FF3B98', fontSize: 12.5, fontWeight: '700' }}>
+                  Forgot PIN? Set / Reset 4-Digit PIN
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            <View style={styles.modalBtnsRow}>
+              <TouchableOpacity
+                style={styles.cancelBtn}
+                onPress={() => setIsPinModalOpen(false)}
+                disabled={verifyingPin}
+              >
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.confirmBtn,
+                  (pinInput.length !== 4 || verifyingPin) && { opacity: 0.55 },
+                ]}
+                onPress={handlePinSubmit}
+                disabled={pinInput.length !== 4 || verifyingPin}
+              >
+                {verifyingPin ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.confirmBtnText}>
+                    {pinMode === 'SET' ? 'Save PIN & Pay →' : 'Verify & Pay →'}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>

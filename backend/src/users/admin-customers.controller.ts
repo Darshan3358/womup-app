@@ -83,6 +83,15 @@ export class AdminCustomersController {
     return this.usersService.adminGetCustomerById(id);
   }
 
+  @Post(':id/reset-pin')
+  @ApiOperation({ summary: 'Admin: Reset customer 4-digit Transaction PIN' })
+  async resetCustomerPin(
+    @Param('id') id: string,
+    @Body('pin') pin?: string,
+  ) {
+    return this.usersService.adminResetCustomerPin(id, pin);
+  }
+
   @Patch(':id')
   @ApiOperation({ summary: 'Update customer profile fields from admin modal' })
   async updateCustomerPatch(@Param('id') id: string, @Body() body: any) {

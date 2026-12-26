@@ -73,11 +73,14 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
   const [showAadhaar, setShowAadhaar] = useState(false);
   const [showPan, setShowPan] = useState(false);
   const [showBankAccount, setShowBankAccount] = useState(false);
+  const [showPin, setShowPin] = useState(false);
+  const [resettingPin, setResettingPin] = useState(false);
 
   useEffect(() => {
     setShowAadhaar(false);
     setShowPan(false);
     setShowBankAccount(false);
+    setShowPin(false);
     if (isOpen && customerId) {
       loadReviewData();
     }
@@ -104,6 +107,41 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
       return () => clearTimeout(timer);
     }
   }, [showBankAccount]);
+
+  const toggleRevealPin = () => {
+    const nextVal = !showPin;
+    setShowPin(nextVal);
+    if (nextVal && customerId) {
+      fetch(`https://womup-app-uquz.onrender.com/api/v1/admin/customers/${customerId}/reveal-sensitive`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ field: 'transaction_pin', purpose: 'Admin Support / Audit' }),
+      }).catch(() => {});
+    }
+  };
+
+  const handleAdminResetPin = async () => {
+    if (!customerId) return;
+    setResettingPin(true);
+    try {
+      const res = await fetch(`https://womup-app-uquz.onrender.com/api/v1/admin/customers/${customerId}/reset-pin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (data?.success) {
+        setCustomer((prev: any) => ({ ...prev, hasTransactionPin: true, transactionPin: data.pin }));
+        setShowPin(true);
+        Alert.alert('PIN Reset ✓', `New 4-digit Transaction PIN: ${data.pin}`);
+      } else {
+        Alert.alert('Error', data?.message || 'Failed to reset Transaction PIN');
+      }
+    } catch {
+      Alert.alert('Error', 'Network error while resetting Transaction PIN');
+    } finally {
+      setResettingPin(false);
+    }
+  };
 
   const toggleRevealPan = () => {
     const nextVal = !showPan;
@@ -321,6 +359,49 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
                       {showPan
                         ? (customer?.rawPanNumber || customer?.panNumber || customer?.customer_pan_no || 'Not Provided')
                         : (customer?.maskedPan || (customer?.panNumber ? `${customer.panNumber.slice(0, 2)}XXXXX${customer.panNumber.slice(-3)}` : 'Not Provided'))}
+                    </Text>
+                  </View>
+
+                  {/* Transaction PIN (4-Digit) with Reveal + Reset */}
+                  <View style={[styles.infoItem, { width: '100%' }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <Text style={styles.infoLabel}>TRANSACTION PIN (4-DIGIT)</Text>
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        {customer?.hasTransactionPin && (
+                          <TouchableOpacity
+                            onPress={toggleRevealPin}
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F3E8FF', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}
+                          >
+                            {showPin ? (
+                              <>
+                                <EyeOff size={12} color="#6B21A8" />
+                                <Text style={{ fontSize: 10, fontWeight: '700', color: '#6B21A8' }}>Hide</Text>
+                              </>
+                            ) : (
+                              <>
+                                <Eye size={12} color="#6B21A8" />
+                                <Text style={{ fontSize: 10, fontWeight: '700', color: '#6B21A8' }}>Reveal</Text>
+                              </>
+                            )}
+                          </TouchableOpacity>
+                        )}
+                        <TouchableOpacity
+                          onPress={handleAdminResetPin}
+                          disabled={resettingPin}
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#DBEAFE', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 }}
+                        >
+                          <Text style={{ fontSize: 10, fontWeight: '700', color: '#1D4ED8' }}>
+                            {resettingPin ? 'Resetting...' : 'Reset PIN'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                    <Text style={[styles.infoValue, showPin && { letterSpacing: 2, fontWeight: '800', color: '#1E1B4B' }]}>
+                      {!customer?.hasTransactionPin
+                        ? 'Not Set Yet'
+                        : showPin
+                        ? (customer?.transactionPin || 'Set (Re-set to view)')
+                        : '••••'}
                     </Text>
                   </View>
                 </View>

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, Optional, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import * as crypto from 'crypto';
 import { User, UserDocument } from './schemas/user.schema';
 import { Product, ProductDocument } from '../products/schemas/product.schema';
 import { IncomeTransaction, IncomeTransactionDocument } from './schemas/income-transaction.schema';
@@ -1783,6 +1784,9 @@ export class UsersService {
         maskedAadhaar,
         maskedAccount,
         sponsor,
+        hasTransactionPin: Boolean(customer.transactionPinHash),
+        transactionPin: this.decryptTransactionPin(customer.transactionPinEncrypted),
+        pinUpdatedAt: customer.pinUpdatedAt || null,
         documents: {
           frontImage: sanitizePublicDocUrl(customer.customer_image_aadhar_front || customer.aadharFrontImage || ''),
           backImage: sanitizePublicDocUrl(customer.customer_image_aadhar_back || customer.aadharBackImage || ''),
@@ -2819,6 +2823,160 @@ export class UsersService {
       success: true,
       message: `Ticket #${ticket.ticketNumber} updated to ${ticket.status}`,
       ticket,
+    };
+  }
+
+  private getPinEncryptionKey(): Buffer {
+    const raw = process.env.PIN_ENCRYPTION_SECRET || process.env.JWT_SECRET || 'womup_pin_secret_2026_key';
+    return crypto.createHash('sha256').update(raw).digest();
+  }
+
+  private hashTransactionPin(pin: string): string {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(pin, salt, 32).toString('hex');
+    return `${salt}:${derived}`;
+  }
+
+  private compareTransactionPin(pin: string, storedHash?: string): boolean {
+    if (!storedHash || !storedHash.includes(':')) return false;
+    const [salt, expectedHex] = storedHash.split(':');
+    const derived = crypto.scryptSync(pin, salt, 32);
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  }
+
+  private encryptTransactionPin(pin: string): string {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', this.getPinEncryptionKey(), iv);
+    const encrypted = Buffer.concat([cipher.update(pin, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+  }
+
+  private decryptTransactionPin(payload?: string): string {
+    if (!payload || !payload.includes(':')) return '';
+    try {
+      const [ivHex, tagHex, encHex] = payload.split(':');
+      const decipher = crypto.createDecipheriv(
+        'aes-256-gcm',
+        this.getPinEncryptionKey(),
+        Buffer.from(ivHex, 'hex'),
+      );
+      decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+      const decrypted = Buffer.concat([
+        decipher.update(Buffer.from(encHex, 'hex')),
+        decipher.final(),
+      ]);
+      return decrypted.toString('utf8');
+    } catch {
+      return '';
+    }
+  }
+
+  async getTransactionPinStatus(userId: string) {
+    const user = await this.userModel.findById(userId).select('transactionPinHash pinUpdatedAt pinFailedAttempts pinLockedUntil').lean().exec();
+    if (!user) throw new NotFoundException('User not found');
+    const now = new Date();
+    const isLocked = Boolean(user.pinLockedUntil && new Date(user.pinLockedUntil) > now);
+    return {
+      success: true,
+      hasPin: Boolean(user.transactionPinHash),
+      isLocked,
+      lockedUntil: isLocked ? user.pinLockedUntil : null,
+      pinUpdatedAt: user.pinUpdatedAt || null,
+    };
+  }
+
+  async setOrUpdateTransactionPin(userId: string, pin: string) {
+    const clean = String(pin || '').trim();
+    if (!/^\d{4}$/.test(clean)) {
+      throw new BadRequestException('Transaction PIN must be exactly 4 digits.');
+    }
+    const user = await this.userModel.findById(userId);
+    if (!user) throw new NotFoundException('User not found');
+
+    user.transactionPinHash = this.hashTransactionPin(clean);
+    user.transactionPinEncrypted = this.encryptTransactionPin(clean);
+    user.pinUpdatedAt = new Date();
+    user.pinFailedAttempts = 0;
+    user.pinLockedUntil = undefined;
+    await user.save();
+
+    return {
+      success: true,
+      hasPin: true,
+      message: '4-digit Transaction PIN saved successfully.',
+    };
+  }
+
+  async verifyTransactionPin(userId: string, pin: string) {
+    const clean = String(pin || '').trim();
+    if (!/^\d{4}$/.test(clean)) {
+      throw new BadRequestException('Please enter a valid 4-digit PIN.');
+    }
+    const user = await this.userModel.findById(userId);
+    if (!user) throw new NotFoundException('User not found');
+
+    if (!user.transactionPinHash) {
+      throw new BadRequestException('Transaction PIN is not set yet. Please set a 4-digit PIN.');
+    }
+
+    const now = new Date();
+    if (user.pinLockedUntil && user.pinLockedUntil > now) {
+      const minsLeft = Math.max(1, Math.ceil((user.pinLockedUntil.getTime() - now.getTime()) / 60000));
+      throw new BadRequestException(`Too many wrong PIN attempts. Try again in ${minsLeft} min.`);
+    }
+
+    const isMatch = this.compareTransactionPin(clean, user.transactionPinHash);
+    if (!isMatch) {
+      const nextAttempts = (user.pinFailedAttempts || 0) + 1;
+      user.pinFailedAttempts = nextAttempts;
+      if (nextAttempts >= 5) {
+        user.pinLockedUntil = new Date(now.getTime() + 15 * 60 * 1000);
+        await user.save();
+        this.logger.warn(`🔒 [PIN AUDIT] Customer ${userId} locked for 15m after 5 failed PIN attempts.`);
+        throw new BadRequestException('Too many wrong PIN attempts. Locked for 15 minutes.');
+      }
+      await user.save();
+      const left = 5 - nextAttempts;
+      this.logger.warn(`⚠️ [PIN AUDIT] Failed PIN attempt for customer ${userId} (${left} left).`);
+      throw new BadRequestException(`Incorrect PIN. Please try again. (${left} attempts left)`);
+    }
+
+    user.pinFailedAttempts = 0;
+    user.pinLockedUntil = undefined;
+    await user.save();
+    this.logger.log(`✅ [PIN AUDIT] Customer ${userId} verified Transaction PIN successfully.`);
+
+    return {
+      success: true,
+      verified: true,
+    };
+  }
+
+  async adminResetCustomerPin(id: string, customPin?: string) {
+    const user = await this.userModel.findById(id);
+    if (!user) throw new NotFoundException('Customer not found');
+
+    const finalPin =
+      customPin && /^\d{4}$/.test(customPin.trim())
+        ? customPin.trim()
+        : String(Math.floor(1000 + Math.random() * 9000));
+
+    user.transactionPinHash = this.hashTransactionPin(finalPin);
+    user.transactionPinEncrypted = this.encryptTransactionPin(finalPin);
+    user.pinUpdatedAt = new Date();
+    user.pinFailedAttempts = 0;
+    user.pinLockedUntil = undefined;
+    await user.save();
+
+    this.logger.log(`🔑 [PIN AUDIT] Admin reset Transaction PIN for customer ${id}.`);
+
+    return {
+      success: true,
+      pin: finalPin,
+      message: `Customer Transaction PIN reset to ${finalPin}`,
     };
   }
 
