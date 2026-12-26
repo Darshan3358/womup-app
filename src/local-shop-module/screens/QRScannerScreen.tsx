@@ -14,6 +14,7 @@ import {
   Linking,
   ActivityIndicator,
   Dimensions,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -999,9 +1000,20 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
         animationType="fade"
         onRequestClose={() => setIsPinModalOpen(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 24 }]}>
-            <View style={styles.sheetHandle} />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={[styles.modalBackdrop, { justifyContent: 'center', paddingHorizontal: 18 }]}
+        >
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                borderRadius: 24,
+                paddingBottom: 22,
+                paddingTop: 18,
+              },
+            ]}
+          >
 
             <View style={{ alignItems: 'center', gap: 6, marginBottom: 14 }}>
               <View
@@ -1102,7 +1114,7 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Manual Store Code Entry Modal */}
