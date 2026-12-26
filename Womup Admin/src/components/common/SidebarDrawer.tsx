@@ -57,6 +57,114 @@ const DASHBOARD_DROPDOWN_ITEMS: { tab: ActiveTab; label: string }[] = [
   { tab: 'PurchaseDashboardsPage', label: 'Purchase Dashboards' },
 ];
 
+interface ModuleSubItem {
+  key: string;
+  label: string;
+  tab?: ActiveTab;
+  subView?: ActiveSubView;
+  locationSubTab?: 'Cities' | 'Pincodes';
+}
+
+interface ModuleGroup {
+  id: string;
+  label: string;
+  icon: any;
+  iconColor: string;
+  items: ModuleSubItem[];
+}
+
+const MODULE_GROUPS: ModuleGroup[] = [
+  {
+    id: 'users_approvals',
+    label: 'Users & Approvals',
+    icon: Users,
+    iconColor: '#7C3AED',
+    items: [
+      { key: 'Approvals', label: 'Pending Approvals', tab: 'Approvals' },
+      { key: 'Users', label: 'Customer Management', tab: 'Users' },
+      { key: 'BlueTick', label: 'Blue Tick', tab: 'BlueTick' },
+    ],
+  },
+  {
+    id: 'stores_vendors',
+    label: 'Stores & Vendors',
+    icon: Store,
+    iconColor: '#EC4899',
+    items: [
+      { key: 'Stores', label: 'Dark Stores & Hubs', tab: 'Stores' },
+      { key: 'Vendors', label: 'Local Store Vendors', tab: 'Vendors' },
+      { key: 'VendorCollections', label: 'Vendor Collections & Payouts', tab: 'VendorCollections' },
+      { key: 'OfflinePurchaseHistory', label: 'Offline Purchase History', tab: 'OfflinePurchaseHistory' },
+      { key: 'Inventory', label: 'Dark Store Inventory', tab: 'Inventory' },
+    ],
+  },
+  {
+    id: 'orders_dispatch',
+    label: 'Orders & Dispatch',
+    icon: ShoppingBag,
+    iconColor: '#4F46E5',
+    items: [
+      { key: 'Orders', label: 'Live Orders & 11 Stages', tab: 'Orders' },
+      { key: 'Staff', label: 'Staff & Fleet Dispatch', tab: 'Staff' },
+    ],
+  },
+  {
+    id: 'locations_pricing',
+    label: 'Locations & Pricing',
+    icon: MapPin,
+    iconColor: '#10B981',
+    items: [
+      { key: 'Locations_Cities', label: 'Cities & Operational Areas', tab: 'Locations', locationSubTab: 'Cities' },
+      { key: 'Locations_Pincodes', label: 'GeoJSON Pincodes & Serviceability', tab: 'Locations', locationSubTab: 'Pincodes' },
+      { key: 'Prices', label: 'Area Dynamic Pricing', tab: 'Prices' },
+      { key: 'GpsRequests', label: 'GPS & Pincode Requests', tab: 'GpsRequests' },
+    ],
+  },
+  {
+    id: 'riders_payouts',
+    label: 'Riders & Payouts',
+    icon: UserCheck,
+    iconColor: '#059669',
+    items: [
+      { key: 'PayoutRates', label: 'Rider Payout Rates (Per-KM)', tab: 'PayoutRates' },
+    ],
+  },
+  {
+    id: 'catalog_marketing',
+    label: 'Catalog & Marketing',
+    icon: Megaphone,
+    iconColor: '#DB2777',
+    items: [
+      { key: 'Categories', label: 'Categories & Sub-Cats', tab: 'Categories' },
+      { key: 'Marketing', label: 'Marketing & Campaigns', tab: 'Marketing' },
+      { key: 'Banners', label: 'App Banners & Promotions', tab: 'Banners' },
+    ],
+  },
+  {
+    id: 'finance_wallets',
+    label: 'Finance & Wallets',
+    icon: Wallet,
+    iconColor: '#8B5CF6',
+    items: [
+      { key: 'Wallets', label: 'Wallets & Revenue (3-Way)', tab: 'Wallets' },
+      { key: 'ShoppingCoin', label: 'Shopping Coin Ledger', subView: 'ShoppingCoin' },
+      { key: 'TransactionReport', label: 'Transaction Report', tab: 'TransactionReport' },
+      { key: 'PointsReport', label: 'Points Purchase Report', tab: 'PointsReport' },
+    ],
+  },
+  {
+    id: 'support_system',
+    label: 'Support & System',
+    icon: LifeBuoy,
+    iconColor: '#0284C7',
+    items: [
+      { key: 'Support', label: 'Customer Support Requests', tab: 'Support' },
+      { key: 'AuditLogs', label: 'Security & Audit Logs', subView: 'AuditLogs' },
+      { key: 'Dashboard', label: 'Dashboard & Telemetry', tab: 'Dashboard' },
+    ],
+  },
+];
+
 export const SidebarDrawer: React.FC = () => {
   const {
     isSidebarOpen,
@@ -74,6 +182,30 @@ export const SidebarDrawer: React.FC = () => {
 
   const insets = useSafeAreaInsets();
   const [isDashboardsOpen, setIsDashboardsOpen] = useState(true);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+
+  const isItemActive = (item: ModuleSubItem) => {
+    if (item.subView) return subView === item.subView;
+    if (item.tab === 'Locations') {
+      if (activeTab !== 'Locations' || subView !== 'none') return false;
+      return item.locationSubTab === 'Pincodes'
+        ? locationSubTab === 'Pincodes'
+        : locationSubTab !== 'Pincodes';
+    }
+    return activeTab === item.tab && subView === 'none';
+  };
+
+  // Auto-expand the group containing the active route
+  useEffect(() => {
+    const activeGroup = MODULE_GROUPS.find((g) => g.items.some(isItemActive));
+    if (activeGroup) {
+      setOpenGroups((prev) => ({ ...prev, [activeGroup.id]: true }));
+    }
+  }, [activeTab, subView, locationSubTab]);
+
+  const toggleGroup = (id: string) => {
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
   const slideAnim = useRef(new Animated.Value(DRAWER_WIDTH)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
@@ -297,867 +429,82 @@ export const SidebarDrawer: React.FC = () => {
                 </View>
               )}
 
-              <Text style={[styles.menuSectionTitle, { marginTop: 12 }]}>PRIMARY MODULES</Text>
+              <Text style={[styles.menuSectionTitle, { marginTop: 12 }]}>MODULES</Text>
 
-                {/* 1. Dashboard */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Dashboard' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Dashboard')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Dashboard' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <LayoutDashboard
-                      size={18}
-                      color={
-                        activeTab === 'Dashboard' && subView === 'none'
-                          ? COLORS.white
-                          : COLORS.purple
-                      }
-                    />
+              {MODULE_GROUPS.map((group) => {
+                const IconComp = group.icon;
+                const hasActiveChild = group.items.some(isItemActive);
+                const isOpen = Boolean(openGroups[group.id]);
+
+                return (
+                  <View key={group.id}>
+                    <TouchableOpacity
+                      style={[styles.menuItem, hasActiveChild && styles.menuItemActive]}
+                      onPress={() => toggleGroup(group.id)}
+                      activeOpacity={0.75}
+                    >
+                      <View style={[styles.iconContainer, hasActiveChild && styles.iconActive]}>
+                        <IconComp
+                          size={18}
+                          color={hasActiveChild ? COLORS.white : group.iconColor}
+                        />
+                      </View>
+                      <Text
+                        style={[styles.menuLabel, hasActiveChild && styles.menuLabelActive]}
+                        numberOfLines={1}
+                      >
+                        {group.label}
+                      </Text>
+                      {isOpen ? (
+                        <ChevronUp size={16} color={COLORS.secondaryText} />
+                      ) : (
+                        <ChevronDown size={16} color={COLORS.secondaryText} />
+                      )}
+                    </TouchableOpacity>
+
+                    {isOpen && (
+                      <View style={styles.subMenuContainer}>
+                        {group.items.map((item) => {
+                          const isActive = isItemActive(item);
+                          return (
+                            <TouchableOpacity
+                              key={item.key}
+                              style={[styles.subMenuItem, isActive && styles.subMenuItemActive]}
+                              onPress={() => {
+                                if (item.subView) {
+                                  handleNavigateSubView(item.subView);
+                                } else if (item.tab) {
+                                  if (item.locationSubTab) {
+                                    setLocationSubTab(item.locationSubTab);
+                                  }
+                                  handleNavigateTab(item.tab);
+                                }
+                              }}
+                              activeOpacity={0.75}
+                            >
+                              <View
+                                style={[
+                                  styles.subMenuBullet,
+                                  isActive && styles.subMenuBulletActive,
+                                ]}
+                              />
+                              <Text
+                                style={[
+                                  styles.subMenuLabel,
+                                  isActive && styles.subMenuLabelActive,
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {item.label}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    )}
                   </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Dashboard' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Dashboard & Telemetry
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 2. Pending Approvals Hub */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Approvals' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Approvals')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Approvals' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <ShieldCheck
-                      size={18}
-                      color={
-                        activeTab === 'Approvals' && subView === 'none' ? COLORS.white : '#DC2626'
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Approvals' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    🛡️ Pending Approvals
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 3. Customer Management */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Users' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Users')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Users' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Users
-                      size={18}
-                      color={
-                        activeTab === 'Users' && subView === 'none' ? COLORS.white : COLORS.purple
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Users' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Customer Management
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 3c. GPS & Pincode Requests */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'GpsRequests' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('GpsRequests')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'GpsRequests' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <MapPin
-                      size={18}
-                      color={
-                        activeTab === 'GpsRequests' && subView === 'none' ? COLORS.white : '#0284C7'
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'GpsRequests' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    📍 GPS & Pincode Requests
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 4. Area Dynamic Pricing */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Prices' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Prices')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Prices' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Tag
-                      size={18}
-                      color={
-                        activeTab === 'Prices' && subView === 'none' ? COLORS.white : COLORS.purple
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Prices' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Area Dynamic Pricing
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 5. Dark Store Inventory */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Inventory' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Inventory')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Inventory' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Package
-                      size={18}
-                      color={
-                        activeTab === 'Inventory' && subView === 'none'
-                          ? COLORS.white
-                          : COLORS.purple
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Inventory' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Dark Store Inventory
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 6. Live Orders */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Orders' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Orders')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Orders' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <ShoppingBag
-                      size={18}
-                      color={
-                        activeTab === 'Orders' && subView === 'none' ? COLORS.white : COLORS.purple
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Orders' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Live Orders & 11 Stages
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 7. Staff Management */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Staff' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Staff')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Staff' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <UserCheck
-                      size={18}
-                      color={
-                        activeTab === 'Staff' && subView === 'none' ? COLORS.white : COLORS.purple
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Staff' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Staff & Fleet Dispatch
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 8. Marketing */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Marketing' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Marketing')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Marketing' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Megaphone
-                      size={18}
-                      color={
-                        activeTab === 'Marketing' && subView === 'none'
-                          ? COLORS.white
-                          : COLORS.purple
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Marketing' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Marketing & Campaigns
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 8b. App Banners & Promotions */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Banners' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Banners')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Banners' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Megaphone
-                      size={18}
-                      color={
-                        activeTab === 'Banners' && subView === 'none' ? COLORS.white : '#DB2777'
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Banners' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    App Banners & Promotions
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 9. Dark Stores & Hubs */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Stores' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Stores')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Stores' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Store
-                      size={18}
-                      color={
-                        activeTab === 'Stores' && subView === 'none' ? COLORS.white : COLORS.hotPink
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Stores' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Dark Stores & Hubs
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 10. Local Store Vendors */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Vendors' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Vendors')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Vendors' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Coins
-                      size={18}
-                      color={
-                        activeTab === 'Vendors' && subView === 'none' ? COLORS.white : '#D97706'
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Vendors' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Local Store Vendors
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 10b. Vendor Collections & Settlements */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'VendorCollections' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('VendorCollections')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'VendorCollections' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Coins
-                      size={18}
-                      color={
-                        activeTab === 'VendorCollections' && subView === 'none'
-                          ? COLORS.white
-                          : '#059669'
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'VendorCollections' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Vendor Collections & Payouts
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'OfflinePurchaseHistory' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('OfflinePurchaseHistory')}
-                  activeOpacity={0.7}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'OfflinePurchaseHistory' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Store
-                      size={18}
-                      color={
-                        activeTab === 'OfflinePurchaseHistory' && subView === 'none'
-                          ? COLORS.white
-                          : COLORS.secondary
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'OfflinePurchaseHistory' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Offline Purchase History
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'BlueTick' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('BlueTick')}
-                  activeOpacity={0.7}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'BlueTick' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Store
-                      size={18}
-                      color={
-                        activeTab === 'BlueTick' && subView === 'none'
-                          ? COLORS.white
-                          : COLORS.secondary
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'BlueTick' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Blue Tick
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'TransactionReport' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('TransactionReport')}
-                  activeOpacity={0.7}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'TransactionReport' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Store
-                      size={18}
-                      color={
-                        activeTab === 'TransactionReport' && subView === 'none'
-                          ? COLORS.white
-                          : COLORS.secondary
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'TransactionReport' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Transaction Report
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 11. Cities & Operational Areas */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Locations' &&
-                      locationSubTab !== 'Pincodes' &&
-                      subView === 'none' &&
-                      styles.menuItemActive,
-                  ]}
-                  onPress={() => {
-                    setLocationSubTab('Cities');
-                    handleNavigateTab('Locations');
-                  }}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Locations' &&
-                        locationSubTab !== 'Pincodes' &&
-                        subView === 'none' &&
-                        styles.iconActive,
-                    ]}
-                  >
-                    <MapPin
-                      size={18}
-                      color={
-                        activeTab === 'Locations' &&
-                        locationSubTab !== 'Pincodes' &&
-                        subView === 'none'
-                          ? COLORS.white
-                          : COLORS.success
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Locations' &&
-                        locationSubTab !== 'Pincodes' &&
-                        subView === 'none' &&
-                        styles.menuLabelActive,
-                    ]}
-                  >
-                    Cities & Operational Areas
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 12. GeoJSON Pincodes & Serviceability */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Locations' &&
-                      locationSubTab === 'Pincodes' &&
-                      subView === 'none' &&
-                      styles.menuItemActive,
-                  ]}
-                  onPress={() => {
-                    setLocationSubTab('Pincodes');
-                    handleNavigateTab('Locations');
-                  }}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Locations' &&
-                        locationSubTab === 'Pincodes' &&
-                        styles.iconActive,
-                    ]}
-                  >
-                    <Layers
-                      size={18}
-                      color={
-                        activeTab === 'Locations' && locationSubTab === 'Pincodes'
-                          ? COLORS.white
-                          : COLORS.purple
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Locations' &&
-                        locationSubTab === 'Pincodes' &&
-                        styles.menuLabelActive,
-                    ]}
-                  >
-                    GeoJSON Pincodes & Serviceability
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 13. Categories & Subcategories */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Categories' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Categories')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Categories' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <FolderTree
-                      size={18}
-                      color={
-                        activeTab === 'Categories' && subView === 'none'
-                          ? COLORS.white
-                          : COLORS.purple
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Categories' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Categories & Sub-Cats
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 14. Rider Per-KM Payout Rates */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'PayoutRates' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('PayoutRates')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'PayoutRates' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Coins
-                      size={18}
-                      color={
-                        activeTab === 'PayoutRates' && subView === 'none' ? COLORS.white : '#10B981'
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'PayoutRates' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Rider Payout Rates (Per-KM)
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 15. Wallets & Payment Revenue */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Wallets' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Wallets')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Wallets' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Wallet
-                      size={18}
-                      color={
-                        activeTab === 'Wallets' && subView === 'none' ? COLORS.white : '#8B5CF6'
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Wallets' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Wallets & Revenue (3-Way)
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                <Text style={[styles.menuSectionTitle, { marginTop: SPACING.md }]}>
-                  EXTENDED SYSTEMS
-                </Text>
-
-                {/* 16. Shopping Coin Ledger */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    subView === 'ShoppingCoin' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateSubView('ShoppingCoin')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      subView === 'ShoppingCoin' && styles.iconActive,
-                    ]}
-                  >
-                    <Coins
-                      size={18}
-                      color={subView === 'ShoppingCoin' ? COLORS.white : COLORS.hotPink}
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      subView === 'ShoppingCoin' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Shopping Coin Ledger
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 17. Security Audit Logs */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    subView === 'AuditLogs' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateSubView('AuditLogs')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[styles.iconContainer, subView === 'AuditLogs' && styles.iconActive]}
-                  >
-                    <ShieldCheck
-                      size={18}
-                      color={subView === 'AuditLogs' ? COLORS.white : COLORS.blue}
-                    />
-                  </View>
-                  <Text
-                    style={[styles.menuLabel, subView === 'AuditLogs' && styles.menuLabelActive]}
-                  >
-                    Security & Audit Logs
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 18. Points Purchase Report */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'PointsReport' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('PointsReport')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'PointsReport' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <Coins
-                      size={18}
-                      color={
-                        activeTab === 'PointsReport' && subView === 'none' ? COLORS.white : '#DB2777'
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'PointsReport' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Points Purchase Report
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
-
-                {/* 19. Customer Support Requests */}
-                <TouchableOpacity
-                  style={[
-                    styles.menuItem,
-                    activeTab === 'Support' && subView === 'none' && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleNavigateTab('Support')}
-                  activeOpacity={0.75}
-                >
-                  <View
-                    style={[
-                      styles.iconContainer,
-                      activeTab === 'Support' && subView === 'none' && styles.iconActive,
-                    ]}
-                  >
-                    <LifeBuoy
-                      size={18}
-                      color={
-                        activeTab === 'Support' && subView === 'none' ? COLORS.white : '#7C3AED'
-                      }
-                    />
-                  </View>
-                  <Text
-                    style={[
-                      styles.menuLabel,
-                      activeTab === 'Support' && subView === 'none' && styles.menuLabelActive,
-                    ]}
-                  >
-                    Customer Support Requests
-                  </Text>
-                  <ChevronRight size={16} color={COLORS.secondaryText} />
-                </TouchableOpacity>
+                );
+              })}
             </View>
 
             {/* Sign-out stays in the same scroll area so it is reachable on short screens. */}
