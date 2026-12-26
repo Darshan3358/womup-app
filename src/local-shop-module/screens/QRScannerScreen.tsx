@@ -66,7 +66,9 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
   const [isVerifyingCode, setIsVerifyingCode] = useState(false);
 
   const [amountInput, setAmountInput] = useState('1000');
-  const [paymentMethod, setPaymentMethod] = useState<'COIN' | 'WALLET' | 'CASH' | 'UPI'>('COIN');
+  const [useCoins, setUseCoins] = useState(true);
+  const [useWallet, setUseWallet] = useState(false);
+  const [remainingMethod, setRemainingMethod] = useState<'CASH' | 'UPI'>('CASH');
   const [coinBalance, setCoinBalance] = useState(2000);
   const [appDownloadBalance, setAppDownloadBalance] = useState(1000);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
@@ -86,7 +88,11 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
       try {
         const walletData = await LocalShopApi.getCustomerWalletData();
         setCoinBalance(walletData.shoppingCoins);
-        setAppDownloadBalance(walletData.availableIncome ?? walletData.appDownloadIncome ?? 0);
+        const wBal = walletData.availableIncome ?? walletData.appDownloadIncome ?? 0;
+        setAppDownloadBalance(wBal);
+        if ((walletData.shoppingCoins || 0) <= 0) {
+          setUseCoins(false);
+        }
       } catch (e) {
         // non-fatal
       }
@@ -194,14 +200,42 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
     }
   };
 
-  // ── Automatic Admin-Controlled Shopping Coin Benefit & Payment Math ──────────
+  // ── Combined Waterfall: Shopping Coins -> WOMUP Money (Income Wallet) -> Cash / UPI ──
   const numAmount = parseFloat(amountInput) || 0;
   const vendorBenefitPercent = selectedVendor
     ? selectedVendor.shoppingCoinPercent || selectedVendor.coinPercentage || 18
     : 18;
   const maxEligibleCoins = Math.round((numAmount * vendorBenefitPercent) / 100);
-  const coinsApplied = Math.min(maxEligibleCoins, Math.max(0, coinBalance));
-  const remainingCash = Math.max(0, numAmount - coinsApplied);
+  const coinsApplied = useCoins
+    ? Math.min(maxEligibleCoins, Math.max(0, coinBalance), numAmount)
+    : 0;
+  const remainingAfterCoins = Math.max(0, numAmount - coinsApplied);
+  const walletApplied = useWallet
+    ? Math.min(remainingAfterCoins, Math.max(0, appDownloadBalance))
+    : 0;
+  const remainingCash = Math.max(0, remainingAfterCoins - walletApplied);
+  const effectivePaymentMethod: 'COIN' | 'WALLET' | 'CASH' | 'UPI' | 'COMBINED' =
+    remainingCash > 0 && remainingMethod === 'UPI'
+      ? 'UPI'
+      : coinsApplied > 0 && walletApplied > 0
+      ? 'COMBINED'
+      : coinsApplied > 0
+      ? 'COIN'
+      : walletApplied > 0
+      ? 'WALLET'
+      : 'CASH';
+
+  const formatPayButtonLabel = () => {
+    const parts: string[] = [];
+    if (coinsApplied > 0) parts.push(`₹${coinsApplied} Coins`);
+    if (walletApplied > 0) parts.push(`₹${walletApplied} Wallet`);
+    const leftPart = parts.join(' + ');
+    if (remainingCash > 0) {
+      const remLabel = `₹${remainingCash} ${remainingMethod === 'UPI' ? 'UPI' : 'Cash'}`;
+      return leftPart ? `Pay ${leftPart} & ${remLabel}` : `Pay ${remLabel}`;
+    }
+    return leftPart ? `Pay ${leftPart}` : `Pay ₹${numAmount}`;
+  };
 
   const handleConfirmPayment = async () => {
     if (!selectedVendor) {
@@ -213,31 +247,31 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
       return;
     }
 
-    // 1. Coins Method: Customer must have at least 1 coin
-    if (paymentMethod === 'COIN' && coinBalance <= 0) {
+    if (useCoins && coinBalance <= 0) {
       Alert.alert(
         'No Shopping Coins Available',
-        'Your Shopping Coin balance is 0. Please select Cash at Store or Income Wallet.'
+        'Your Shopping Coin balance is 0. Turning off Use Coins to continue.'
       );
+      setUseCoins(false);
       return;
     }
 
-    // 2. Income Wallet Method: 100% full bill deduction
-    if (paymentMethod === 'WALLET' && appDownloadBalance < numAmount) {
+    if (useWallet && appDownloadBalance <= 0) {
       Alert.alert(
-        'Insufficient Income Wallet Balance',
-        `Your Income Wallet balance is ₹${appDownloadBalance}. You need ₹${numAmount} for 100% full bill payment.`
+        'No WOMUP Money Available',
+        'Your Income Wallet balance is ₹0. Turning off Income Wallet to continue.'
       );
+      setUseWallet(false);
       return;
     }
 
-    // 3. Counter UPI Method: Razorpay Payment Gateway Integration
-    if (paymentMethod === 'UPI') {
+    // Counter UPI Method for remaining amount > 0: Razorpay Payment Gateway Integration
+    if (remainingMethod === 'UPI' && remainingCash > 0) {
       setIsConfirming(true);
       try {
         const orderRes = await LocalShopApi.createRazorpayOrder(
           selectedVendor.id,
-          numAmount,
+          remainingCash,
           {
             vendorCode: (selectedVendor as any).vendorCode || 'VND001',
             customerName: 'Darshan Thanki',
@@ -300,12 +334,12 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
       }
     }
 
-    // 4. Coins, Income Wallet, and Cash at Store flows
+    // 4. Combined Coins + Wallet + Cash at Store flows
     setIsConfirming(true);
     try {
-      const actualCoinsUsed = paymentMethod === 'COIN' ? coinsApplied : 0;
-      const actualWalletUsed = paymentMethod === 'WALLET' ? numAmount : 0;
-      const actualCashToCollect = paymentMethod === 'COIN' ? remainingCash : paymentMethod === 'CASH' ? numAmount : 0;
+      const actualCoinsUsed = coinsApplied;
+      const actualWalletUsed = walletApplied;
+      const actualCashToCollect = remainingCash;
       const actualUpiAmount = 0;
 
       // Submit real-time collection request to vendor terminal
@@ -313,12 +347,15 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
         vendorCode: (selectedVendor as any).vendorCode || selectedVendor.id || 'VND001',
         vendorId: selectedVendor.id,
         amount: numAmount,
-        paymentMethod,
+        paymentMethod: effectivePaymentMethod,
         coinsUsed: actualCoinsUsed,
         walletUsed: actualWalletUsed,
         cashToCollect: actualCashToCollect,
         upiAmount: actualUpiAmount,
-        coinsEarned: paymentMethod === 'CASH' ? Math.floor((numAmount * ((selectedVendor as any).shoppingCoinPercent || 10)) / 100) : 0,
+        coinsEarned:
+          actualCoinsUsed === 0 && actualWalletUsed === 0
+            ? Math.floor((numAmount * ((selectedVendor as any).shoppingCoinPercent || 10)) / 100)
+            : 0,
         customerName: user?.fullNameAsPerAadhaar || user?.fullName || 'Local Shopper',
         customerPhone: user?.phoneNumber || '',
         customerId: user?._id || user?.id,
@@ -337,7 +374,7 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
           billAmount: numAmount,
           coinsUsed: actualCoinsUsed,
           cashToCollect: actualCashToCollect,
-          paymentMethod,
+          paymentMethod: effectivePaymentMethod,
         });
       } else {
         Alert.alert('Request Failed', collectionRes?.message || 'Could not send collection request to merchant terminal.');
@@ -680,41 +717,65 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
                 {
                   id: 'COIN',
                   title: 'Use Coins',
-                  sub: `${vendorBenefitPercent}% benefit`,
+                  sub: coinBalance > 0 ? `${vendorBenefitPercent}% • Bal ${coinBalance}` : '0 Coins',
                   icon: 'sparkles',
                   color: '#D97706',
                   activeBg: '#FFFBEB',
                   activeBorder: '#D97706',
+                  isToggle: true,
+                  isSelected: useCoins,
+                  onPress: () => {
+                    if (!useCoins && coinBalance <= 0) {
+                      Alert.alert('No Coins', 'Your Shopping Coin balance is 0.');
+                      return;
+                    }
+                    setUseCoins((prev) => !prev);
+                  },
                 },
                 {
                   id: 'WALLET',
                   title: 'Income Wallet',
-                  sub: 'Full bill',
+                  sub: `Bal: ₹${appDownloadBalance.toLocaleString('en-IN')}`,
                   icon: 'wallet-outline',
                   color: '#4F46E5',
                   activeBg: '#EEF2FF',
                   activeBorder: '#4F46E5',
+                  isToggle: true,
+                  isSelected: useWallet,
+                  onPress: () => {
+                    if (!useWallet && appDownloadBalance <= 0) {
+                      Alert.alert('Empty Wallet', 'Your Income Wallet (WOMUP Money) balance is ₹0.');
+                      return;
+                    }
+                    setUseWallet((prev) => !prev);
+                  },
                 },
                 {
                   id: 'CASH',
                   title: 'Cash at Store',
-                  sub: 'Full bill',
+                  sub: remainingCash > 0 ? `Pay ₹${remainingCash}` : 'Remaining ₹0',
                   icon: 'cash-outline',
                   color: '#059669',
                   activeBg: '#ECFDF5',
                   activeBorder: '#059669',
+                  isToggle: false,
+                  isSelected: remainingMethod === 'CASH',
+                  onPress: () => setRemainingMethod('CASH'),
                 },
                 {
                   id: 'UPI',
                   title: 'Counter UPI',
-                  sub: 'Full bill',
+                  sub: remainingCash > 0 ? `Pay ₹${remainingCash}` : 'Remaining ₹0',
                   icon: 'qr-code-outline',
                   color: '#0284C7',
                   activeBg: '#F0F9FF',
                   activeBorder: '#0284C7',
+                  isToggle: false,
+                  isSelected: remainingMethod === 'UPI',
+                  onPress: () => setRemainingMethod('UPI'),
                 },
               ].map((m) => {
-                const isSelected = paymentMethod === m.id;
+                const isSelected = m.isSelected;
                 return (
                   <TouchableOpacity
                     key={m.id}
@@ -726,7 +787,7 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
                         borderWidth: 1.5,
                       },
                     ]}
-                    onPress={() => setPaymentMethod(m.id as any)}
+                    onPress={m.onPress}
                     activeOpacity={0.8}
                   >
                     <View style={styles.methodCardTop}>
@@ -738,10 +799,16 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
                       <View
                         style={[
                           styles.radioCircle,
+                          m.isToggle && { borderRadius: 5 },
                           isSelected && { borderColor: m.color, backgroundColor: m.color },
                         ]}
                       >
-                        {isSelected && <View style={styles.radioDot} />}
+                        {isSelected &&
+                          (m.isToggle ? (
+                            <Ionicons name="checkmark" size={11} color="#FFFFFF" />
+                          ) : (
+                            <View style={styles.radioDot} />
+                          ))}
                       </View>
                     </View>
                     <Text
@@ -761,161 +828,87 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
               })}
             </View>
 
-            {/* Dynamic Calculation Breakdown (Single Active Method) */}
-            {paymentMethod === 'COIN' && (
-              <View style={styles.calculationCard}>
-                <View style={styles.calcHeaderRow}>
-                  <Text style={styles.calcTitle}>SHOPPING COINS CALCULATION</Text>
-                  <Text style={styles.calcBalance}>Bal: {coinBalance} Coins</Text>
-                </View>
-
-                <View style={styles.calcRow}>
-                  <Text style={styles.calcLabel}>Total shop bill</Text>
-                  <Text style={styles.calcVal}>₹{numAmount.toLocaleString('en-IN')}</Text>
-                </View>
-
-                <View style={styles.calcRow}>
-                  <Text style={styles.calcLabel}>Admin-set coin rate</Text>
-                  <Text style={styles.calcVal}>
-                    {vendorBenefitPercent}%{maxEligibleCoins > coinsApplied ? ` (Max ₹${maxEligibleCoins})` : ''}
-                  </Text>
-                </View>
-
-                <View style={styles.calcRow}>
-                  <Text style={[styles.calcLabel, { color: '#D97706', fontWeight: '700' }]}>
-                    Coins applied
-                  </Text>
-                  <Text style={[styles.calcVal, { color: '#D97706', fontWeight: '800' }]}>
-                    −₹{coinsApplied.toLocaleString('en-IN')}
-                  </Text>
-                </View>
-
-                <View style={styles.calcDivider} />
-
-                <View style={styles.calcRow}>
-                  <View>
-                    <Text style={styles.remainingCashLabel}>Remaining cash</Text>
-                    <Text style={styles.remainingCashSub}>Vendor ko pay karna hai</Text>
-                  </View>
-                  <Text style={styles.remainingCashAmount}>
-                    ₹{remainingCash.toLocaleString('en-IN')}
-                  </Text>
-                </View>
-
-                <Text style={styles.calcFootnote}>
-                  💡 Customer pays ₹{remainingCash} in physical cash. Vendor will tap "COLLECT & VERIFY".
+            {/* Combined Calculation Breakdown (Coins + WOMUP Money + Remaining Cash/UPI) */}
+            <View style={styles.calculationCard}>
+              <View style={styles.calcHeaderRow}>
+                <Text style={styles.calcTitle}>PAYMENT CALCULATION</Text>
+                <Text style={styles.calcBalance}>
+                  Coins: {coinBalance} • Wallet: ₹{appDownloadBalance}
                 </Text>
               </View>
-            )}
 
-            {paymentMethod === 'WALLET' && (
-              <View style={[styles.calculationCard, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]}>
-                <View style={styles.calcHeaderRow}>
-                  <Text style={[styles.calcTitle, { color: '#4338CA' }]}>INCOME WALLET PAYMENT</Text>
-                  <Text style={[styles.calcBalance, { color: '#4F46E5' }]}>Bal: ₹{appDownloadBalance}</Text>
-                </View>
+              <View style={styles.calcRow}>
+                <Text style={styles.calcLabel}>Total shop bill</Text>
+                <Text style={styles.calcVal}>₹{numAmount.toLocaleString('en-IN')}</Text>
+              </View>
 
-                <View style={styles.calcRow}>
-                  <Text style={styles.calcLabel}>Total shop bill</Text>
-                  <Text style={styles.calcVal}>₹{numAmount.toLocaleString('en-IN')}</Text>
-                </View>
+              {useCoins && (
+                <>
+                  <View style={styles.calcRow}>
+                    <Text style={styles.calcLabel}>Admin-set coin rate</Text>
+                    <Text style={styles.calcVal}>
+                      {vendorBenefitPercent}%{maxEligibleCoins > coinsApplied ? ` (Max ₹${maxEligibleCoins})` : ''}
+                    </Text>
+                  </View>
 
+                  <View style={styles.calcRow}>
+                    <Text style={[styles.calcLabel, { color: '#D97706', fontWeight: '700' }]}>
+                      Coins applied
+                    </Text>
+                    <Text style={[styles.calcVal, { color: '#D97706', fontWeight: '800' }]}>
+                      −₹{coinsApplied.toLocaleString('en-IN')}
+                    </Text>
+                  </View>
+                </>
+              )}
+
+              {useWallet && (
                 <View style={styles.calcRow}>
                   <Text style={[styles.calcLabel, { color: '#4338CA', fontWeight: '700' }]}>
-                    Income Wallet deduction (100%)
+                    WOMUP Money applied
                   </Text>
                   <Text style={[styles.calcVal, { color: '#4338CA', fontWeight: '800' }]}>
-                    −₹{numAmount.toLocaleString('en-IN')}
+                    −₹{walletApplied.toLocaleString('en-IN')}
                   </Text>
                 </View>
+              )}
 
-                <View style={[styles.calcDivider, { backgroundColor: '#C7D2FE' }]} />
+              {useWallet && appDownloadBalance < remainingAfterCoins && (
+                <Text style={[styles.calcFootnote, { color: '#4338CA', marginTop: 0 }]}>
+                  Wallet balance fully used (₹{walletApplied} of ₹{remainingAfterCoins} remaining).
+                </Text>
+              )}
 
-                <View style={styles.calcRow}>
-                  <View>
-                    <Text style={styles.remainingCashLabel}>Remaining cash to pay</Text>
-                    <Text style={styles.remainingCashSub}>100% paid from wallet</Text>
-                  </View>
-                  <Text style={[styles.remainingCashAmount, { color: '#059669' }]}>₹0</Text>
+              <View style={styles.calcDivider} />
+
+              <View style={styles.calcRow}>
+                <View>
+                  <Text style={styles.remainingCashLabel}>
+                    {remainingCash === 0
+                      ? 'Remaining payable'
+                      : remainingMethod === 'UPI'
+                      ? 'Remaining Counter UPI'
+                      : 'Remaining cash'}
+                  </Text>
+                  <Text style={styles.remainingCashSub}>
+                    {remainingCash === 0
+                      ? 'Fully covered by Coins & Wallet'
+                      : 'Vendor ko pay karna hai'}
+                  </Text>
                 </View>
-
-                <Text style={[styles.calcFootnote, { color: '#4F46E5' }]}>
-                  💼 100% full bill deducted from Income Wallet. Zero cash needed at counter.
+                <Text style={styles.remainingCashAmount}>
+                  ₹{remainingCash.toLocaleString('en-IN')}
                 </Text>
               </View>
-            )}
 
-            {paymentMethod === 'CASH' && (
-              <View style={[styles.calculationCard, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
-                <View style={styles.calcHeaderRow}>
-                  <Text style={[styles.calcTitle, { color: '#065F46' }]}>CASH AT STORE</Text>
-                  <Text style={[styles.calcBalance, { color: '#047857' }]}>Full Bill in Cash</Text>
-                </View>
-
-                <View style={styles.calcRow}>
-                  <Text style={styles.calcLabel}>Total shop bill</Text>
-                  <Text style={styles.calcVal}>₹{numAmount.toLocaleString('en-IN')}</Text>
-                </View>
-
-                <View style={styles.calcRow}>
-                  <Text style={styles.calcLabel}>Coins applied</Text>
-                  <Text style={styles.calcVal}>₹0</Text>
-                </View>
-
-                <View style={[styles.calcDivider, { backgroundColor: '#A7F3D0' }]} />
-
-                <View style={styles.calcRow}>
-                  <View>
-                    <Text style={styles.remainingCashLabel}>Physical Cash to Give</Text>
-                    <Text style={styles.remainingCashSub}>Vendor will collect at counter</Text>
-                  </View>
-                  <Text style={[styles.remainingCashAmount, { color: '#047857' }]}>
-                    ₹{numAmount.toLocaleString('en-IN')}
-                  </Text>
-                </View>
-
-                <Text style={[styles.calcFootnote, { color: '#047857' }]}>
-                  🤝 Give poore ₹{numAmount} physical cash to vendor. Vendor will tap "COLLECT & VERIFY".
-                </Text>
-              </View>
-            )}
-
-            {paymentMethod === 'UPI' && (
-              <View style={[styles.calculationCard, { backgroundColor: '#F0F9FF', borderColor: '#BAE6FD' }]}>
-                <View style={styles.calcHeaderRow}>
-                  <Text style={[styles.calcTitle, { color: '#0369A1' }]}>COUNTER UPI PAYMENT</Text>
-                  <Text style={[styles.calcBalance, { color: '#0284C7' }]}>Digital Gateway</Text>
-                </View>
-
-                <View style={styles.calcRow}>
-                  <Text style={styles.calcLabel}>Total shop bill</Text>
-                  <Text style={styles.calcVal}>₹{numAmount.toLocaleString('en-IN')}</Text>
-                </View>
-
-                <View style={styles.calcRow}>
-                  <Text style={[styles.calcLabel, { color: '#0369A1', fontWeight: '700' }]}>
-                    Digital UPI payment (100%)
-                  </Text>
-                  <Text style={[styles.calcVal, { color: '#0369A1', fontWeight: '800' }]}>
-                    ₹{numAmount.toLocaleString('en-IN')}
-                  </Text>
-                </View>
-
-                <View style={[styles.calcDivider, { backgroundColor: '#BAE6FD' }]} />
-
-                <View style={styles.calcRow}>
-                  <View>
-                    <Text style={styles.remainingCashLabel}>Physical cash to pay</Text>
-                    <Text style={styles.remainingCashSub}>Digital instant payment</Text>
-                  </View>
-                  <Text style={[styles.remainingCashAmount, { color: '#059669' }]}>₹0</Text>
-                </View>
-
-                <Text style={[styles.calcFootnote, { color: '#0284C7' }]}>
-                  ⚡ Pay ₹{numAmount} via UPI directly at the counter. Verified instantly via server gateway.
-                </Text>
-              </View>
-            )}
+              <Text style={styles.calcFootnote}>
+                {remainingCash === 0
+                  ? '✅ Zero cash needed. Vendor will tap "COLLECT & VERIFY" to confirm.'
+                  : remainingMethod === 'UPI'
+                  ? `⚡ Customer pays ₹${remainingCash} via Counter UPI.`
+                  : `💡 Customer pays ₹${remainingCash} in physical cash. Vendor will tap "COLLECT & VERIFY".`}
+              </Text>
+            </View>
 
             {/* Action Buttons */}
             <View style={styles.modalBtnsRow}>
@@ -937,15 +930,7 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
                 {isConfirming ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.confirmBtnText}>
-                    {paymentMethod === 'COIN'
-                      ? `Pay ₹${coinsApplied} Coins & ₹${remainingCash} Cash`
-                      : paymentMethod === 'WALLET'
-                      ? `Pay ₹${numAmount} from Wallet`
-                      : paymentMethod === 'CASH'
-                      ? `Send to Vendor (₹${numAmount} Cash)`
-                      : `Pay ₹${numAmount} via UPI`}
-                  </Text>
+                  <Text style={styles.confirmBtnText}>{formatPayButtonLabel()}</Text>
                 )}
               </TouchableOpacity>
             </View>

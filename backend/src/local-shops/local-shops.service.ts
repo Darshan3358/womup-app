@@ -1811,40 +1811,37 @@ export class LocalShopsService implements OnModuleInit {
     let upiAmount = 0;
     let coinsEarned = 0;
 
-    const method = dto.paymentMethod ? dto.paymentMethod.toUpperCase() : 'COIN';
+    const method = dto.paymentMethod ? dto.paymentMethod.toUpperCase() : 'COINS';
 
-    // 1. Shopping Coins: Admin % applies (max coinBenefit), customer uses min(coinBenefit, available coins)
-    if (method === 'COIN' || method === 'COINS') {
-      const requestedCoins = dto.coinsUsed !== undefined ? Number(dto.coinsUsed) : coinBenefit;
-      coinsUsed = Math.min(coinBenefit, Math.max(0, requestedCoins));
-      cashToCollect = Math.max(0, billAmount - coinsUsed);
-      walletUsed = 0;
-      upiAmount = 0;
-      coinsEarned = 0;
+    // Combined waterfall: Coins (capped by admin coinBenefit) -> Income Wallet -> Remaining Cash/UPI
+    const requestedCoins = Number(dto.coinsUsed || 0);
+    const requestedWallet = Number(dto.walletUsed || 0);
+
+    if (requestedCoins > 0 || method === 'COIN' || method === 'COINS') {
+      const targetCoins = dto.coinsUsed !== undefined ? requestedCoins : coinBenefit;
+      coinsUsed = Math.min(coinBenefit, Math.max(0, targetCoins));
     }
-    // 2. Income Wallet: Full 100% (₹1,000) from Income Wallet, 0 coins, 0 cash
-    else if (method === 'WALLET') {
-      walletUsed = billAmount;
+
+    const remainingAfterCoins = Math.max(0, billAmount - coinsUsed);
+
+    if (requestedWallet > 0 || method === 'WALLET') {
+      const targetWallet = dto.walletUsed !== undefined ? requestedWallet : remainingAfterCoins;
+      walletUsed = Math.min(remainingAfterCoins, Math.max(0, targetWallet));
+    }
+
+    const remainingPayable = Math.max(0, remainingAfterCoins - walletUsed);
+
+    if (method === 'UPI') {
+      upiAmount = remainingPayable;
       cashToCollect = 0;
-      coinsUsed = 0;
+    } else {
+      cashToCollect = remainingPayable;
       upiAmount = 0;
-      coinsEarned = 0;
     }
-    // 3. Counter UPI: Full 100% (₹1,000) via digital UPI gateway, zero cash
-    else if (method === 'UPI') {
-      upiAmount = billAmount;
-      cashToCollect = 0;
-      coinsUsed = 0;
-      walletUsed = 0;
-      coinsEarned = Math.floor((billAmount * (vendor.shoppingCoinPercent ?? 0)) / 100);
-    }
-    // 4. Cash at Store: Customer gives full 100% (₹1,000) physical cash to vendor
-    else {
-      cashToCollect = billAmount;
-      coinsUsed = 0;
-      walletUsed = 0;
-      upiAmount = 0;
-      coinsEarned = Math.floor((billAmount * (vendor.shoppingCoinPercent ?? 0)) / 100);
+
+    // Earn shopping coins only when paying without redeeming coins or wallet
+    if (coinsUsed === 0 && walletUsed === 0 && billAmount > 0) {
+      coinsEarned = Math.floor((billAmount * benefitRate) / 100);
     }
 
     let customerIdObj: Types.ObjectId | undefined;
