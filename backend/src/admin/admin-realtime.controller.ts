@@ -995,7 +995,7 @@ export class AdminRealtimeController {
         ],
       };
 
-      const [incomeTxs, coinTxs, vendorTxs] = await Promise.all([
+      const [incomeTxs, coinTxs, walletTxs, vendorTxs] = await Promise.all([
         db
           .collection('income_transactions')
           .find(userRefMatch)
@@ -1007,11 +1007,36 @@ export class AdminRealtimeController {
           .toArray()
           .catch(() => []),
         db
+          .collection('wallet_transactions')
+          .find(userRefMatch)
+          .toArray()
+          .catch(() => []),
+        db
           .collection('vendor_transactions')
           .find({ $or: [{ customerId: user._id }, { customerId: String(user._id) }, { userId: user._id }, ...(user.referralCode ? [{ customerCode: user.referralCode }] : [])] })
           .toArray()
           .catch(() => []),
       ]);
+
+      const seenKeys = new Set<string>();
+      for (const wt of walletTxs as any[]) {
+        const dt = wt.createdAt ? new Date(wt.createdAt) : new Date();
+        const amt = Number(wt.amount || 0);
+        const typeUpper = String(wt.type || wt.direction || '').toUpperCase();
+        const isDebit = typeUpper === 'DEBIT' || typeUpper === 'WITHDRAWAL' || amt < 0;
+        const dateKey = dt.toISOString().slice(0, 10);
+        seenKeys.add(`${dateKey}_${isDebit ? 'D' : 'C'}_${Math.abs(amt).toFixed(2)}`);
+        rawEntries.push({
+          id: String(wt.legacyId || String(wt._id).slice(-6)).toUpperCase(),
+          createdAt: dt,
+          dateStr: dt.toLocaleDateString('en-GB').replace(/\//g, '-'),
+          purchaseId: wt.purchaseId ? String(wt.purchaseId) : '',
+          remarks: wt.description || wt.remarks || wt.reason || wt.type || 'Wallet Entry',
+          percent: wt.percent ? `${wt.percent}%` : '',
+          credit: isDebit ? 0 : Math.abs(amt),
+          debit: isDebit ? Math.abs(amt) : 0,
+        });
+      }
 
       for (const tx of incomeTxs as any[]) {
         const dt = tx.createdAt ? new Date(tx.createdAt) : new Date();
@@ -1056,6 +1081,8 @@ export class AdminRealtimeController {
         const dt = vtx.createdAt ? new Date(vtx.createdAt) : new Date();
         const spent = Number(vtx.coinsUsed || vtx.pointsUsed || 0);
         if (spent <= 0) continue;
+        const dateKey = dt.toISOString().slice(0, 10);
+        if (seenKeys.has(`${dateKey}_D_${spent.toFixed(2)}`)) continue;
         rawEntries.push({
           id: String(vtx.legacyId || String(vtx._id).slice(-6)).toUpperCase(),
           createdAt: dt,
