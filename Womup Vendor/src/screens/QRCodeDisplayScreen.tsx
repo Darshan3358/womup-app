@@ -51,25 +51,86 @@ export const QRCodeDisplayScreen: React.FC<QRCodeDisplayScreenProps> = ({ isModa
       qrRef.current.toDataURL((data: string) => resolve(data || null));
     });
 
+  const writeQrPngFile = async (base64: string): Promise<string | null> => {
+    try {
+      const FileSystem = require('expo-file-system');
+      const dir = FileSystem.cacheDirectory || FileSystem.documentDirectory;
+      if (!dir) return null;
+      const fileUri = `${dir}WOMART-Counter-QR-${vendorCode}.png`;
+      await FileSystem.writeAsStringAsync(fileUri, base64, {
+        encoding: FileSystem.EncodingType?.Base64 || 'base64',
+      });
+      return fileUri;
+    } catch {
+      return null;
+    }
+  };
+
+  const buildStandeeHtml = (base64: string | null) => `
+    <html>
+      <head><title>${storeName} - WOMART Standee</title></head>
+      <body style="font-family:sans-serif;text-align:center;padding:32px;background:#fff;">
+        <div style="max-width:440px;margin:0 auto;border:3px solid #05062A;border-radius:24px;padding:32px;">
+          <div style="color:#E11D48;font-weight:800;font-size:13px;letter-spacing:1.5px;">WOMART PARTNER</div>
+          <h1 style="margin:8px 0 4px;color:#05062A;">${storeName}</h1>
+          <p style="color:#64748B;margin:0 0 24px;">Scan &amp; Pay at Counter</p>
+          ${base64 ? `<img src="data:image/png;base64,${base64}" style="width:260px;height:260px;" />` : ''}
+          <div style="margin:18px auto;display:inline-block;background:#05062A;color:#fff;padding:8px 18px;border-radius:999px;font-weight:800;letter-spacing:1px;">${qrDataText}</div>
+          <p style="background:#FEF3C7;color:#92400E;padding:10px 14px;border-radius:12px;font-weight:700;">Earn ${cashback}% Shopping Coins on every bill!</p>
+        </div>
+      </body>
+    </html>
+  `;
+
   const handleDownload = async () => {
     setBusyAction('download');
     try {
-      if (Platform.OS === 'web' && typeof document !== 'undefined') {
-        const base64 = await getQrBase64();
-        if (base64) {
-          const link = document.createElement('a');
-          link.href = `data:image/png;base64,${base64}`;
-          link.download = `WOMART-Counter-QR-${vendorCode}.png`;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          return;
+      const base64 = await getQrBase64();
+      if (Platform.OS === 'web' && typeof document !== 'undefined' && base64) {
+        const link = document.createElement('a');
+        link.href = `data:image/png;base64,${base64}`;
+        link.download = `WOMART-Counter-QR-${vendorCode}.png`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        return;
+      }
+
+      if (base64) {
+        const fileUri = await writeQrPngFile(base64);
+        if (fileUri) {
+          try {
+            const MediaLibrary = require('expo-media-library');
+            const perm = await MediaLibrary.requestPermissionsAsync();
+            if (perm?.granted) {
+              await MediaLibrary.saveToLibraryAsync(fileUri);
+              Alert.alert('QR Saved ✓', `${storeName} Counter QR saved to your Gallery!`);
+              return;
+            }
+          } catch {
+            // MediaLibrary not in older APK; try native share sheet to Save to Files/Photos
+          }
+          try {
+            const Sharing = require('expo-sharing');
+            if (await Sharing.isAvailableAsync()) {
+              await Sharing.shareAsync(fileUri, {
+                mimeType: 'image/png',
+                dialogTitle: `Save ${storeName} Counter QR`,
+              });
+              return;
+            }
+          } catch {
+            // Sharing not in older APK
+          }
         }
       }
-      // On mobile, open the official standee page in browser with download trigger
-      await Linking.openURL(`${standeeUrl}?action=download`);
+
+      Alert.alert(
+        'Native Build Required',
+        'Please install the latest Vendor APK build to save the QR image directly to your Gallery.',
+      );
     } catch {
-      Alert.alert('Download Failed', 'Unable to download QR code right now. Please try again.');
+      Alert.alert('Download Failed', 'Unable to save QR code right now. Please try again.');
     } finally {
       setBusyAction(null);
     }
@@ -78,33 +139,30 @@ export const QRCodeDisplayScreen: React.FC<QRCodeDisplayScreenProps> = ({ isModa
   const handlePrint = async () => {
     setBusyAction('print');
     try {
+      const base64 = await getQrBase64();
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const base64 = await getQrBase64();
         const win = window.open('', '_blank', 'width=720,height=920');
         if (win) {
-          win.document.write(`
-            <html>
-              <head><title>${storeName} - WOMART Standee</title></head>
-              <body style="font-family:sans-serif;text-align:center;padding:40px;background:#fff;">
-                <div style="max-width:440px;margin:0 auto;border:3px solid #05062A;border-radius:24px;padding:32px;">
-                  <div style="color:#E11D48;font-weight:800;font-size:13px;letter-spacing:1.5px;">WOMART PARTNER</div>
-                  <h1 style="margin:8px 0 4px;color:#05062A;">${storeName}</h1>
-                  <p style="color:#64748B;margin:0 0 24px;">Scan & Pay at Counter</p>
-                  ${base64 ? `<img src="data:image/png;base64,${base64}" style="width:260px;height:260px;" />` : ''}
-                  <div style="margin:18px auto;display:inline-block;background:#05062A;color:#fff;padding:8px 18px;border-radius:999px;font-weight:800;letter-spacing:1px;">${qrDataText}</div>
-                  <p style="background:#FEF3C7;color:#92400E;padding:10px 14px;border-radius:12px;font-weight:700;">Earn ${cashback}% Shopping Coins on every bill!</p>
-                </div>
-                <script>window.onload=function(){window.print();}</script>
-              </body>
-            </html>
-          `);
+          win.document.write(buildStandeeHtml(base64) + '<script>window.onload=function(){window.print();}</script>');
           win.document.close();
           return;
         }
       }
-      await Linking.openURL(`${standeeUrl}?action=print`);
+
+      try {
+        const Print = require('expo-print');
+        await Print.printAsync({ html: buildStandeeHtml(base64) });
+        return;
+      } catch {
+        // expo-print not in older APK
+      }
+
+      Alert.alert(
+        'Native Build Required',
+        'Please install the latest Vendor APK build to print the standee directly from the app.',
+      );
     } catch {
-      Alert.alert('Print Failed', 'Unable to open print standee. Please try again.');
+      Alert.alert('Print Failed', 'Unable to open print dialog. Please try again.');
     } finally {
       setBusyAction(null);
     }
@@ -114,6 +172,25 @@ export const QRCodeDisplayScreen: React.FC<QRCodeDisplayScreenProps> = ({ isModa
     setBusyAction('share');
     try {
       const base64 = await getQrBase64();
+      if (base64 && Platform.OS !== 'web') {
+        const fileUri = await writeQrPngFile(base64);
+        if (fileUri) {
+          try {
+            const Sharing = require('expo-sharing');
+            if (await Sharing.isAvailableAsync()) {
+              await Sharing.shareAsync(fileUri, {
+                mimeType: 'image/png',
+                UTI: 'public.png',
+                dialogTitle: `Share ${storeName} Counter QR`,
+              });
+              return;
+            }
+          } catch {
+            // Fall through to React Native Share
+          }
+        }
+      }
+
       const message = `Scan & Pay at ${storeName} (${vendorCode}) on WOMART and earn ${cashback}% Shopping Coins!\n\nCounter Code: ${qrDataText}\nDirect Link: ${qrDeepLink}`;
       await Share.share({
         title: `${storeName} - WOMART Counter QR`,

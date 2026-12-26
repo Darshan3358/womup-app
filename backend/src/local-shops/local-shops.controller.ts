@@ -219,7 +219,7 @@ export class LocalShopsController {
     });
   }
 
-  @Get('vendor-qr-standee/:vendorCode')
+  @Get(['vendor-qr-standee/:vendorCode', 'local-shops/vendor-qr-standee/:vendorCode'])
   @ApiOperation({ summary: 'Render printable/downloadable A4 WOMART Counter QR Standee' })
   async getVendorQrStandee(
     @Param('vendorCode') vendorCode: string,

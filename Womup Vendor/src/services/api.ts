@@ -359,7 +359,7 @@ export const VendorApi = {
   // 12. Fetch Full Store Registration Profile + Pending Update
   async getVendorFullProfile(vendorCode: string): Promise<any | null> {
     try {
-      const res = await fetch(`${API_BASE}/local-shops/admin/vendors/${encodeURIComponent(vendorCode)}/kyc-review`);
+      const res = await fetch(`${API_BASE}/admin/vendors/${encodeURIComponent(vendorCode)}/kyc-review`);
       const data = await res.json();
       if (data?.success && data?.data) return data.data;
       return data?.data || data || null;
@@ -374,7 +374,7 @@ export const VendorApi = {
     payload: Record<string, any>,
   ): Promise<{ success: boolean; noChanges?: boolean; message?: string; pendingProfileUpdate?: any }> {
     try {
-      const res = await fetch(`${API_BASE}/local-shops/vendor/${encodeURIComponent(vendorCode)}/request-profile-update`, {
+      const res = await fetch(`${API_BASE}/vendor/${encodeURIComponent(vendorCode)}/request-profile-update`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

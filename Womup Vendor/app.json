@@ -26,7 +26,8 @@
         {
           "photosPermission": "Womup Vendor needs access to photos to upload KYC documents and shop photos."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "ios": {
       "supportsTablet": true,
