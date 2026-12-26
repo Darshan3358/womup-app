@@ -8,6 +8,8 @@ import {
   ActivityIndicator,
   Platform,
   ScrollView,
+  Image,
+  Pressable,
 } from 'react-native';
 import {
   MapPin,
@@ -43,6 +45,23 @@ export const MapPicker: React.FC<MapPickerProps> = ({
   const [gettingLocation, setGettingLocation] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [resolvedAddress, setResolvedAddress] = useState<string>('');
+  const [mapLayout, setMapLayout] = useState<{ w: number; h: number }>({ w: 320, h: 320 });
+
+  const latLngToTileXY = (lat: number, lng: number, z: number) => {
+    const n = Math.pow(2, z);
+    const x = ((lng + 180) / 360) * n;
+    const latRad = (lat * Math.PI) / 180;
+    const y = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n;
+    return { x, y, n };
+  };
+
+  const tileXYToLatLng = (x: number, y: number, z: number) => {
+    const n = Math.pow(2, z);
+    const lng = (x / n) * 360 - 180;
+    const latRad = Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n)));
+    const lat = (latRad * 180) / Math.PI;
+    return { lat, lng };
+  };
 
   useEffect(() => {
     if (initialLatitude && initialLongitude) {
@@ -384,11 +403,82 @@ export const MapPicker: React.FC<MapPickerProps> = ({
             title="OpenStreetMap Delivery Pin"
           />
         ) : (
-          <View style={styles.gridOverlay}>
-            <View style={styles.horizontalLine} />
-            <View style={styles.verticalLine} />
-            <View style={styles.ring1} />
-            <View style={styles.ring2} />
+          <Pressable
+            style={styles.gridOverlay}
+            onLayout={(e) => {
+              const { width: w, height: h } = e.nativeEvent.layout;
+              if (w > 0 && h > 0) setMapLayout({ w, h });
+            }}
+            onPress={(e) => {
+              const { locationX, locationY } = e.nativeEvent;
+              const { x, y } = latLngToTileXY(latitude, longitude, zoom);
+              const newTileX = x + (locationX - mapLayout.w / 2) / 256;
+              const newTileY = y + (locationY - mapLayout.h / 2) / 256;
+              const next = tileXYToLatLng(newTileX, newTileY, zoom);
+              const nLat = Number(next.lat.toFixed(6));
+              const nLng = Number(next.lng.toFixed(6));
+              setLatitude(nLat);
+              setLongitude(nLng);
+              setConfirmed(false);
+              onLocationSelect({ latitude: nLat, longitude: nLng });
+            }}
+          >
+            {(() => {
+              const { x, y, n } = latLngToTileXY(latitude, longitude, zoom);
+              const centerTileX = Math.floor(x);
+              const centerTileY = Math.floor(y);
+              const fracX = x - centerTileX;
+              const fracY = y - centerTileY;
+              const tiles: React.ReactNode[] = [];
+              for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                  const tx = (((centerTileX + dx) % n) + n) % n;
+                  const ty = centerTileY + dy;
+                  if (ty < 0 || ty >= n) continue;
+                  const left = mapLayout.w / 2 + (dx - fracX) * 256;
+                  const top = mapLayout.h / 2 + (dy - fracY) * 256;
+                  tiles.push(
+                    <Image
+                      key={`${zoom}_${tx}_${ty}`}
+                      source={{
+                        uri: `https://tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`,
+                        headers: { 'User-Agent': 'WomupVendorApp/1.0' },
+                      }}
+                      style={{
+                        position: 'absolute',
+                        left,
+                        top,
+                        width: 256,
+                        height: 256,
+                      }}
+                    />,
+                  );
+                }
+              }
+              return tiles;
+            })()}
+
+            {/* Tap Hint Pill */}
+            <View style={styles.nativeHintPill} pointerEvents="none">
+              <Text style={styles.nativeHintText}>Tap anywhere on map to move pin</Text>
+            </View>
+
+            {/* Zoom Controls */}
+            <View style={styles.nativeZoomControls}>
+              <TouchableOpacity
+                style={styles.nativeZoomBtn}
+                onPress={() => setZoom((z) => Math.min(18, z + 1))}
+              >
+                <Text style={styles.nativeZoomText}>+</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.nativeZoomBtn, { borderTopWidth: 1, borderTopColor: '#E2E8F0' }]}
+                onPress={() => setZoom((z) => Math.max(10, z - 1))}
+              >
+                <Text style={styles.nativeZoomText}>−</Text>
+              </TouchableOpacity>
+            </View>
+
             <View style={styles.pinWrapper} pointerEvents="none">
               <View style={styles.pinBubble}>
                 <Text style={styles.pinBubbleText}>{pinTitle}</Text>
@@ -398,7 +488,7 @@ export const MapPicker: React.FC<MapPickerProps> = ({
               </View>
               <View style={styles.pinShadow} />
             </View>
-          </View>
+          </Pressable>
         )}
 
         {/* Live Coordinate Badge */}
@@ -560,6 +650,46 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
+  },
+  nativeHintPill: {
+    position: 'absolute',
+    top: 10,
+    alignSelf: 'center',
+    backgroundColor: 'rgba(17, 24, 39, 0.85)',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 16,
+    zIndex: 20,
+  },
+  nativeHintText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  nativeZoomControls: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    overflow: 'hidden',
+    zIndex: 20,
+    elevation: 4,
+  },
+  nativeZoomBtn: {
+    width: 32,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nativeZoomText: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
+    lineHeight: 20,
   },
   horizontalLine: {
     position: 'absolute',
