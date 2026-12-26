@@ -1300,22 +1300,18 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
             </View>
             <Text style={styles.successTitle}>Payment Verified!</Text>
             <Text style={styles.successSubtitle}>
-              {paymentMethod === 'COIN'
-                ? `Paid ₹${cashPaidFinal} Cash + ₹${coinsUsedFinal} Coins to ${selectedVendor?.name || selectedVendor?.storeName || 'Merchant'}`
-                : paymentMethod === 'WALLET'
-                ? `Paid ₹${numAmount} from Income Wallet to ${selectedVendor?.name || selectedVendor?.storeName || 'Merchant'}`
-                : paymentMethod === 'CASH'
-                ? `Paid ₹${cashPaidFinal} Cash to ${selectedVendor?.name || selectedVendor?.storeName || 'Merchant'}`
-                : `Paid ₹${numAmount} via UPI (Razorpay) to ${selectedVendor?.name || selectedVendor?.storeName || 'Merchant'}`}
+              {effectivePaymentMethod === 'UPI'
+                ? `Paid ₹${remainingCash} via UPI (Razorpay) to ${selectedVendor?.name || selectedVendor?.storeName || 'Merchant'}`
+                : `${formatPayButtonLabel().replace(/^Pay /, 'Paid ')} to ${selectedVendor?.name || selectedVendor?.storeName || 'Merchant'}`}
             </Text>
 
-            {paymentMethod === 'UPI' && razorpayPaymentIdFinal !== '' && (
+            {effectivePaymentMethod === 'UPI' && razorpayPaymentIdFinal !== '' && (
               <View style={{ backgroundColor: '#F1F5F9', padding: 8, borderRadius: 8, marginVertical: 6, width: '100%', alignItems: 'center' }}>
                 <Text style={{ fontSize: 11, color: '#64748B' }}>Razorpay Payment ID: {razorpayPaymentIdFinal}</Text>
               </View>
             )}
 
-            {paymentMethod === 'UPI' && (
+            {effectivePaymentMethod === 'UPI' && earnedCoinsFinal > 0 && (
               <View style={[styles.earnedRewardBox, { backgroundColor: '#ECFDF5', borderColor: '#10B981', marginVertical: 8 }]}>
                 <Ionicons name="sparkles" size={18} color="#059669" />
                 <Text style={[styles.earnedRewardText, { color: '#065F46' }]}>
@@ -1324,7 +1320,7 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
               </View>
             )}
 
-            {coinsUsedFinal > 0 && paymentMethod === 'COIN' && (
+            {coinsUsedFinal > 0 && (
               <View style={styles.earnedRewardBox}>
                 <Ionicons name="sparkles" size={18} color="#D97706" />
                 <Text style={styles.earnedRewardText}>
