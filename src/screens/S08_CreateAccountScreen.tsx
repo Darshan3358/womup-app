@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -79,20 +79,26 @@ export const S08_CreateAccountScreen: React.FC = () => {
 
   // Sponsor ID State (Optional with live validation)
   const [sponsorCode, setSponsorCode] = useState(user.sponsorCode || tempRegistration?.sponsorCode || '');
+  const manualSponsorEditRef = useRef(false);
 
   // Auto-fill Sponsor ID from Google Play Install Referrer, deep link, or clipboard
   useEffect(() => {
     let active = true;
-    const applyCode = (code?: string | null) => {
-      if (active && code) {
+    const applyInitialCode = (code?: string | null) => {
+      if (active && code && !manualSponsorEditRef.current) {
         setSponsorCode((prev) => (prev && prev.trim().length > 0 ? prev : code));
       }
     };
+    const applyIncomingLinkCode = (code?: string | null) => {
+      if (active && code && !manualSponsorEditRef.current) {
+        setSponsorCode(code);
+      }
+    };
 
-    getAndCacheInstallReferrer().then(applyCode).catch(() => {});
+    getAndCacheInstallReferrer().then(applyInitialCode).catch(() => {});
 
     const sub = Linking.addEventListener('url', (event) => {
-      cacheReferralCode(event?.url).then(applyCode).catch(() => {});
+      cacheReferralCode(event?.url).then(applyIncomingLinkCode).catch(() => {});
     });
 
     return () => {
@@ -811,6 +817,7 @@ export const S08_CreateAccountScreen: React.FC = () => {
               maxLength={10}
               value={sponsorCode}
               onChangeText={(text) => {
+                manualSponsorEditRef.current = true;
                 const upper = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
                 setSponsorCode(upper);
                 if (errors.sponsor) setErrors((prev) => ({ ...prev, sponsor: undefined }));

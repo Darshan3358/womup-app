@@ -3,7 +3,30 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 
 const INSTALL_REFERRER_KEY = '@wormup_install_referrer';
+const PLAY_REFERRER_CHECKED_KEY = '@wormup_play_referrer_checked';
 let inFlightReferrerPromise: Promise<string | null> | null = null;
+
+const NON_SPONSOR_TOKENS = new Set([
+  'UTM_SOURCE',
+  'UTM_MEDIUM',
+  'UTM_CAMPAIGN',
+  'GOOGLE-PLAY',
+  'ORGANIC',
+  'WHATSAPP',
+  'REFERRAL',
+  'NOT_SET',
+  'NONE',
+  'NULL',
+  'UNDEFINED',
+]);
+
+function isValidExtractedCode(code?: string | null): code is string {
+  if (!code) return false;
+  const upper = code.trim().toUpperCase();
+  if (upper.length < 3 || upper.length > 24) return false;
+  if (NON_SPONSOR_TOKENS.has(upper)) return false;
+  return /^[A-Z0-9_-]+$/.test(upper);
+}
 
 export async function clearCachedReferralCode(): Promise<void> {
   await AsyncStorage.removeItem(INSTALL_REFERRER_KEY).catch(() => {});
@@ -18,16 +41,17 @@ export async function cacheReferralCode(rawText?: string | null): Promise<string
 }
 
 /**
- * Extracts a clean sponsor/referral code from the raw Google Play Install Referrer string.
- * Supports plain codes ("WOM69973") and query strings ("referrer=WOM69973", "utm_source=...&code=WOM69973").
+ * Extracts a clean sponsor/referral code from the raw Google Play Install Referrer string or URL.
+ * Supports plain codes ("WMP000289"), /r/WMP000289, and nested Play Store URLs
+ * ("https://play.google.com/...&referrer=utm_source%3Dwhatsapp%26sponsor%3DWMP000289").
  */
-export function extractReferralCode(rawReferrer?: string | null): string | null {
-  if (!rawReferrer || typeof rawReferrer !== 'string') return null;
+export function extractReferralCode(rawReferrer?: string | null, depth = 0): string | null {
+  if (!rawReferrer || typeof rawReferrer !== 'string' || depth > 2) return null;
   let decoded = rawReferrer.trim();
   if (!decoded) return null;
 
   try {
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       const next = decodeURIComponent(decoded);
       if (next === decoded) break;
       decoded = next;
@@ -39,27 +63,34 @@ export function extractReferralCode(rawReferrer?: string | null): string | null 
   // Ignore default organic Play Store values without sponsor/referral params
   if (
     /utm_source=google-play/i.test(decoded) &&
-    !/(?:referrer|code|sponsor|sponsorId|referralCode|referral|ref)=/i.test(decoded)
+    !/(?:sponsor|sponsorId|code|referralCode|referral|ref)=/i.test(decoded)
   ) {
     return null;
   }
 
-  // Support ?referrer=CODE / /r/CODE / custom scheme deep links
+  // 1. Support /r/CODE paths
   const pathMatch = decoded.match(/\/r\/([A-Za-z0-9_-]{3,24})/i);
-  if (pathMatch?.[1]) {
+  if (pathMatch?.[1] && isValidExtractedCode(pathMatch[1])) {
     return pathMatch[1].trim().toUpperCase();
   }
 
-  // Try structured key=value format (e.g. utm_source=whatsapp&utm_medium=referral&sponsor=WOM69973)
-  const paramMatch = decoded.match(
-    /(?:^|[?&])(?:sponsor|sponsorId|code|referralCode|referral|ref|referrer)=([A-Za-z0-9_-]{3,24})/i,
+  // 2. Check explicit sponsor/code keys FIRST (before generic referrer=)
+  const explicitMatch = decoded.match(
+    /(?:^|[?&])(?:sponsor|sponsorId|code|referralCode|referral|ref)=([A-Za-z0-9_-]{3,24})(?:&|$|#)/i,
   );
-  if (paramMatch?.[1]) {
-    return paramMatch[1].trim().toUpperCase();
+  if (explicitMatch?.[1] && isValidExtractedCode(explicitMatch[1])) {
+    return explicitMatch[1].trim().toUpperCase();
   }
 
-  // Plain referral code (e.g. WOM69973)
-  if (/^[A-Za-z0-9]{3,20}$/.test(decoded)) {
+  // 3. Unwrap referrer=... (may contain a plain code OR nested utm_source=...&sponsor=...)
+  const referrerParamMatch = decoded.match(/(?:^|[?&])referrer=([^#]+)/i);
+  if (referrerParamMatch?.[1]) {
+    const inner = extractReferralCode(referrerParamMatch[1], depth + 1);
+    if (inner) return inner;
+  }
+
+  // 4. Plain referral code (e.g. WMP000289, WOM69973)
+  if (/^[A-Za-z0-9]{3,20}$/.test(decoded) && isValidExtractedCode(decoded)) {
     return decoded.toUpperCase();
   }
 
@@ -67,22 +98,19 @@ export function extractReferralCode(rawReferrer?: string | null): string | null 
 }
 
 /**
- * Strict validator for clipboard-based referral detection on iOS so arbitrary copied text is ignored.
+ * Strict validator for clipboard-based referral detection so arbitrary copied text is ignored.
  */
 function extractClipboardReferralCode(rawText?: string | null): string | null {
   if (!rawText || typeof rawText !== 'string') return null;
   const trimmed = rawText.trim();
   if (!trimmed) return null;
 
-  // Support explicit key=value or smart-link URL copied into clipboard
-  const urlMatch = trimmed.match(
-    /(?:\/r\/|[?&](?:referrer|code|sponsor|sponsorId|referralCode|referral|ref)=)([A-Za-z0-9_-]{4,24})/i,
-  );
-  if (urlMatch?.[1]) {
-    return urlMatch[1].trim().toUpperCase();
+  // Try structured URL / smart link extraction first
+  if (/(?:\/r\/|[?&](?:referrer|code|sponsor|sponsorId|referralCode|referral|ref)=)/i.test(trimmed)) {
+    return extractReferralCode(trimmed);
   }
 
-  // Support plain Womart / Womup referral codes (e.g., WMP041861, WOM001, WORMUP001)
+  // Support plain Womart / Womup referral codes (e.g., WMP000289, WOM69973, WORMUP001)
   if (/^(?:WMP|WOM|WORMUP|WRM)[A-Za-z0-9]{3,14}$/i.test(trimmed)) {
     return trimmed.toUpperCase();
   }
@@ -91,10 +119,11 @@ function extractClipboardReferralCode(rawText?: string | null): string | null {
 }
 
 /**
- * Reads the referral code on fresh install:
- * - Android: Google Play Install Referrer API (native build)
- * - iOS: One-time clipboard check (pairs with smart /r/:code landing page)
- * Caches result in AsyncStorage so it's only read once.
+ * Reads the referral code on launch / registration:
+ * 1. Deep Link URL (cold start / App Link) — always authoritative and updates cache
+ * 2. Android Google Play Install Referrer API (read once on fresh install)
+ * 3. Cached referral code in AsyncStorage
+ * 4. Clipboard fallback (iOS & Android)
  */
 export function getAndCacheInstallReferrer(): Promise<string | null> {
   if (inFlightReferrerPromise) {
@@ -115,13 +144,22 @@ export function getAndCacheInstallReferrer(): Promise<string | null> {
         return urlCode;
       }
 
-      // 2. On Android, read authoritative Google Play Install Referrer API BEFORE cache
-      if (Platform.OS === 'android') {
+      // 2. Check cached referral code first if Play Referrer was already checked on this device
+      const alreadyCheckedPlay = await AsyncStorage.getItem(PLAY_REFERRER_CHECKED_KEY).catch(() => null);
+      const cached = await AsyncStorage.getItem(INSTALL_REFERRER_KEY).catch(() => null);
+      if (cached && alreadyCheckedPlay) {
+        console.log('[REFERRAL] Using cached sponsor:', cached);
+        return cached;
+      }
+
+      // 3. On Android, read Google Play Install Referrer API on fresh install (once)
+      if (Platform.OS === 'android' && !alreadyCheckedPlay) {
         const nativeModule = NativeModules?.InstallReferrerModule;
         console.log('[REFERRAL] Native module available:', !!nativeModule);
         if (nativeModule && typeof nativeModule.getInstallReferrer === 'function') {
           const raw: string | null = await nativeModule.getInstallReferrer();
           console.log('[REFERRAL] Raw Play response:', raw);
+          await AsyncStorage.setItem(PLAY_REFERRER_CHECKED_KEY, '1').catch(() => {});
           const code = extractReferralCode(raw);
           console.log('[REFERRAL] Extracted sponsor:', code);
           if (code) {
@@ -131,8 +169,6 @@ export function getAndCacheInstallReferrer(): Promise<string | null> {
         }
       }
 
-      // 3. Fallback to cached referral code
-      const cached = await AsyncStorage.getItem(INSTALL_REFERRER_KEY);
       if (cached) {
         console.log('[REFERRAL] Using cached sponsor:', cached);
         return cached;
