@@ -175,15 +175,29 @@ export const SettingsScreen: React.FC = () => {
         talukaId: d.talukaId || d.taluka || '',
         city: d.city || vendor?.city || '',
         pincode: d.pincode || d.businessPincode || vendor?.pincode || '',
-        latitude: d.latitude ? String(d.latitude) : vendor?.latitude ? String(vendor.latitude) : '',
-        longitude: d.longitude ? String(d.longitude) : vendor?.longitude ? String(vendor.longitude) : '',
+        latitude:
+          d.latitude !== undefined && d.latitude !== '' && d.latitude !== null
+            ? String(d.latitude)
+            : d.location?.coordinates?.[1]
+              ? String(d.location.coordinates[1])
+              : vendor?.latitude
+                ? String(vendor.latitude)
+                : '',
+        longitude:
+          d.longitude !== undefined && d.longitude !== '' && d.longitude !== null
+            ? String(d.longitude)
+            : d.location?.coordinates?.[0]
+              ? String(d.location.coordinates[0])
+              : vendor?.longitude
+                ? String(vendor.longitude)
+                : '',
         aadharNumber: d.aadharNumber || d.vendorAadharNo || '',
         panNumber: d.panNumber || '',
-        gstNumber: d.gstNumber || '',
+        gstNumber: d.gstNumber || d.vendorGstNo || '',
         tradeLicenseNumber: d.tradeLicenseNumber || '',
         bankName: d.bankName || d.bankAccount?.bankName || '',
         bankBranch: d.bankBranch || '',
-        accountHolderName: d.accountHolderName || d.ownerName || '',
+        accountHolderName: d.accountHolderName || d.ownerName || d.vendorOwnerName || '',
         accountNumber: d.accountNumber || d.bankAccount?.accountNumber || '',
         ifscCode: d.ifscCode || d.bankAccount?.ifscCode || '',
         upiId: d.upiId || vendor?.upiId || '',

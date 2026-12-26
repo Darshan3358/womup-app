@@ -254,6 +254,34 @@ export class Vendor {
   @Prop({ default: '' })
   ifscCode?: string;
 
+  // Additional Profile & KYC Fields (for full persistence)
+  @Prop({ default: '' })
+  gstNumber?: string;
+
+  @Prop({ default: '' })
+  panNumber?: string;
+
+  @Prop({ default: '' })
+  aadharNumber?: string;
+
+  @Prop({ default: '' })
+  tradeLicenseNumber?: string;
+
+  @Prop({ default: '' })
+  vendorAltMobile?: string;
+
+  @Prop({ default: '' })
+  state?: string;
+
+  @Prop({ default: '' })
+  district?: string;
+
+  @Prop({ default: '' })
+  taluka?: string;
+
+  @Prop({ default: '' })
+  landmark?: string;
+
   // KYC Document Images (8+ images)
   @Prop({ default: '' })
   cancelledChequeImage?: string;

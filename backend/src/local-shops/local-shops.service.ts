@@ -840,7 +840,15 @@ export class LocalShopsService implements OnModuleInit {
   }
 
   async adminGetVendorKycReview(id: string): Promise<any> {
-    const vendor = (await this.vendorModel.findById(id).lean()) as any;
+    const clean = String(id || '').trim();
+    const vendor = (await this.vendorModel
+      .findOne({
+        $or: [
+          { vendorCode: new RegExp(`^${clean}$`, 'i') },
+          ...(Types.ObjectId.isValid(clean) ? [{ _id: new Types.ObjectId(clean) }] : []),
+        ],
+      })
+      .lean()) as any;
     if (!vendor) throw new NotFoundException('Vendor not found');
 
     const aadharFront =
@@ -910,6 +918,19 @@ export class LocalShopsService implements OnModuleInit {
       success: true,
       data: {
         ...vendor,
+        mobile: vendor.mobile || vendor.vendorMobile || vendor.ownerPhone || '',
+        email: vendor.email || vendor.vendorEmail || '',
+        state: vendor.state || vendor.stateId || '',
+        districtId: vendor.districtId || vendor.district || '',
+        talukaId: vendor.talukaId || vendor.taluka || '',
+        businessLandmark: vendor.businessLandmark || vendor.landmark || '',
+        gstNumber: vendor.gstNumber || vendor.vendorGstNo || '',
+        aadharNumber: vendor.aadharNumber || vendor.vendorAadharNo || '',
+        panNumber: vendor.panNumber || '',
+        tradeLicenseNumber: vendor.tradeLicenseNumber || '',
+        vendorAltMobile: vendor.vendorAltMobile || vendor.vendorAlternateMobile || '',
+        latitude: vendor.latitude ?? vendor.location?.coordinates?.[1] ?? '',
+        longitude: vendor.longitude ?? vendor.location?.coordinates?.[0] ?? '',
         vendorAadharFrontImage: aadharFront,
         vendor_aadhar_front_image: aadharFront,
         aadharFrontImage: aadharFront,
@@ -1558,10 +1579,33 @@ export class LocalShopsService implements OnModuleInit {
     const updates: Record<string, any> = {};
     const changedLabels: string[] = [];
 
+    const resolveCurrent = (key: string): any => {
+      const v = vendor as any;
+      switch (key) {
+        case 'mobile': return v.mobile || v.vendorMobile || v.ownerPhone || '';
+        case 'vendorAltMobile': return v.vendorAltMobile || v.vendorAlternateMobile || '';
+        case 'email': return v.email || v.vendorEmail || '';
+        case 'address': return v.address || v.businessAddress || '';
+        case 'businessLandmark': return v.businessLandmark || v.landmark || '';
+        case 'state': return v.state || v.stateId || '';
+        case 'districtId': return v.districtId || v.district || '';
+        case 'talukaId': return v.talukaId || v.taluka || '';
+        case 'pincode': return v.pincode || v.businessPincode || '';
+        case 'gstNumber': return v.gstNumber || v.vendorGstNo || '';
+        case 'aadharNumber': return v.aadharNumber || v.vendorAadharNo || '';
+        case 'latitude': return v.latitude ?? v.location?.coordinates?.[1] ?? '';
+        case 'longitude': return v.longitude ?? v.location?.coordinates?.[0] ?? '';
+        case 'bankName': return v.bankName || v.bankAccount?.bankName || '';
+        case 'accountNumber': return v.accountNumber || v.bankAccount?.accountNumber || '';
+        case 'ifscCode': return v.ifscCode || v.bankAccount?.ifscCode || '';
+        default: return v[key] ?? '';
+      }
+    };
+
     for (const [key, label] of Object.entries(fieldLabels)) {
       if (body[key] === undefined) continue;
       const newVal = body[key];
-      const currentVal = (vendor as any)[key] ?? '';
+      const currentVal = resolveCurrent(key);
       if (String(newVal ?? '').trim() !== String(currentVal ?? '').trim()) {
         updates[key] = typeof newVal === 'string' ? newVal.trim() : newVal;
         if (!changedLabels.includes(label)) changedLabels.push(label);
@@ -1614,18 +1658,44 @@ export class LocalShopsService implements OnModuleInit {
 
     const updates = pending.updates || {};
     for (const [k, v] of Object.entries(updates)) {
+      if (k === 'latitude' || k === 'longitude') {
+        const num = Number(v);
+        if (!Number.isNaN(num) && String(v).trim() !== '') {
+          (vendor as any)[k] = num;
+        }
+        continue;
+      }
       (vendor as any)[k] = v;
       if (k === 'storeName') vendor.vendorFirmName = v;
       if (k === 'ownerName') vendor.vendorOwnerName = v;
       if (k === 'address') vendor.businessAddress = v;
+      if (k === 'businessLandmark') vendor.landmark = v;
       if (k === 'pincode') vendor.businessPincode = v;
-      if (k === 'mobile') vendor.vendorMobile = v;
+      if (k === 'mobile') {
+        vendor.ownerPhone = v;
+        vendor.vendorMobile = v;
+      }
+      if (k === 'vendorAltMobile') vendor.vendorAlternateMobile = v;
       if (k === 'email') vendor.vendorEmail = v;
+      if (k === 'state') vendor.stateId = v;
+      if (k === 'districtId') vendor.district = v;
+      if (k === 'talukaId') vendor.taluka = v;
+      if (k === 'gstNumber') vendor.vendorGstNo = v;
+      if (k === 'aadharNumber') vendor.vendorAadharNo = v;
     }
-    if (updates.latitude !== undefined && updates.longitude !== undefined) {
-      const lat = Number(updates.latitude);
-      const lng = Number(updates.longitude);
+    if (updates.bankName !== undefined || updates.accountNumber !== undefined || updates.ifscCode !== undefined) {
+      vendor.bankAccount = {
+        bankName: vendor.bankName || vendor.bankAccount?.bankName || '',
+        accountNumber: vendor.accountNumber || vendor.bankAccount?.accountNumber || '',
+        ifscCode: vendor.ifscCode || vendor.bankAccount?.ifscCode || '',
+      };
+    }
+    if (updates.latitude !== undefined || updates.longitude !== undefined) {
+      const lat = Number(updates.latitude ?? vendor.latitude ?? vendor.location?.coordinates?.[1]);
+      const lng = Number(updates.longitude ?? vendor.longitude ?? vendor.location?.coordinates?.[0]);
       if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+        vendor.latitude = lat;
+        vendor.longitude = lng;
         vendor.location = { type: 'Point', coordinates: [lng, lat] };
       }
     }
