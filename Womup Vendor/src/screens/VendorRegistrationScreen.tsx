@@ -10,10 +10,9 @@ import {
   Alert,
   Platform,
   KeyboardAvoidingView,
-  Keyboard,
-  Dimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardAutoScroll } from '../hooks/useKeyboardAutoScroll';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
   Store,
@@ -73,49 +72,7 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
 }) => {
   const { setVendorProfile } = useVendor();
   const insets = useSafeAreaInsets();
-  const scrollViewRef = useRef<any>(null);
-  const scrollYRef = useRef(0);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const showSub = Keyboard.addListener(showEvent as any, (e: any) => {
-      const kbH = e?.endCoordinates?.height || 280;
-      setKeyboardHeight(kbH);
-
-      setTimeout(() => {
-        const stateApi = (TextInput as any).State;
-        const focused = stateApi && stateApi.currentlyFocusedInput ? stateApi.currentlyFocusedInput() : null;
-        if (focused && typeof focused.measureInWindow === 'function') {
-          focused.measureInWindow((_x: number, y: number, _w: number, h: number) => {
-            const winH = Dimensions.get('window').height;
-            const visibleBottom = winH - kbH - 28;
-            if (y + h > visibleBottom) {
-              const delta = y + h - visibleBottom;
-              const sv = scrollViewRef.current;
-              if (sv) {
-                sv.scrollTo({
-                  y: Math.max(0, scrollYRef.current + delta),
-                  animated: true,
-                });
-              }
-            }
-          });
-        }
-      }, 80);
-    });
-
-    const hideSub = Keyboard.addListener(hideEvent as any, () => {
-      setKeyboardHeight(0);
-    });
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
+  const { scrollViewRef, scrollYRef, keyboardHeight } = useKeyboardAutoScroll();
 
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [submitting, setSubmitting] = useState(false);

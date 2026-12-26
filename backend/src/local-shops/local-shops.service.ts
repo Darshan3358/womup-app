@@ -1452,14 +1452,11 @@ export class LocalShopsService implements OnModuleInit {
         ifscCode: vendor.ifscCode || '',
       } : null),
       pendingProfileUpdate: vendor.pendingProfileUpdate || null,
-      openingTime: vendor.openingTime || '08:00 AM',
-      closingTime: vendor.closingTime || '09:00 PM',
-      upiId: vendor.upiId || '',
-      gstNumber: vendor.gstNumber || '',
-      panNumber: vendor.panNumber || '',
-      aadharNumber: vendor.aadharNumber || '',
-      tradeLicenseNumber: vendor.tradeLicenseNumber || '',
-      vendorAltMobile: vendor.vendorAltMobile || '',
+      gstNumber: (vendor as any).gstNumber || vendor.vendorGstNo || '',
+      panNumber: (vendor as any).panNumber || '',
+      aadharNumber: (vendor as any).aadharNumber || vendor.vendorAadharNo || '',
+      tradeLicenseNumber: (vendor as any).tradeLicenseNumber || '',
+      vendorAltMobile: (vendor as any).vendorAltMobile || vendor.vendorAlternateMobile || '',
       businessType: vendor.businessType || '',
     };
   }
@@ -1596,8 +1593,20 @@ export class LocalShopsService implements OnModuleInit {
     };
   }
 
+  private async findVendorFlexible(id: string) {
+    const clean = String(id || '').trim();
+    const vendor = await this.vendorModel.findOne({
+      $or: [
+        { vendorCode: new RegExp(`^${clean}$`, 'i') },
+        ...(Types.ObjectId.isValid(clean) ? [{ _id: new Types.ObjectId(clean) }] : []),
+      ],
+    });
+    if (!vendor) throw new NotFoundException(`Vendor ${clean} not found`);
+    return vendor;
+  }
+
   async adminApproveProfileUpdate(id: string) {
-    const vendor = await this.findVendorByAnyId(id);
+    const vendor = await this.findVendorFlexible(id);
     const pending = vendor.pendingProfileUpdate;
     if (!pending || pending.status !== 'PENDING') {
       throw new BadRequestException('No pending profile update found for this vendor');
@@ -1635,7 +1644,7 @@ export class LocalShopsService implements OnModuleInit {
   }
 
   async adminRejectProfileUpdate(id: string, reason?: string) {
-    const vendor = await this.findVendorByAnyId(id);
+    const vendor = await this.findVendorFlexible(id);
     const pending = vendor.pendingProfileUpdate;
     if (!pending || pending.status !== 'PENDING') {
       throw new BadRequestException('No pending profile update found for this vendor');

@@ -51,13 +51,15 @@ export const VendorSupportScreen: React.FC<VendorSupportScreenProps> = ({ onClos
   const [tickets, setTickets] = useState<any[]>([]);
   const [loadingTickets, setLoadingTickets] = useState(false);
 
+  const vendorMobile = vendor?.vendorMobile || vendor?.ownerPhone || '';
+
   const loadTickets = useCallback(async () => {
-    if (!vendor?.vendorCode && !vendor?.mobile) return;
+    if (!vendor?.vendorCode && !vendorMobile) return;
     setLoadingTickets(true);
-    const list = await VendorApi.getVendorSupportTickets(vendor?.vendorCode, vendor?.mobile);
+    const list = await VendorApi.getVendorSupportTickets(vendor?.vendorCode, vendorMobile);
     setTickets(list);
     setLoadingTickets(false);
-  }, [vendor?.vendorCode, vendor?.mobile]);
+  }, [vendor?.vendorCode, vendorMobile]);
 
   useEffect(() => {
     loadTickets();
@@ -76,8 +78,8 @@ export const VendorSupportScreen: React.FC<VendorSupportScreenProps> = ({ onClos
     setSubmitting(true);
     const res = await VendorApi.submitSupportTicket({
       customerName: `[VENDOR] ${vendor?.storeName || 'Store'} (${vendor?.vendorCode || ''})`,
-      customerPhone: vendor?.mobile || vendor?.vendorCode || '0000000000',
-      customerEmail: vendor?.email || '',
+      customerPhone: vendorMobile || vendor?.vendorCode || '0000000000',
+      customerEmail: vendor?.vendorEmail || '',
       category,
       subject: subject.trim(),
       message: message.trim(),
