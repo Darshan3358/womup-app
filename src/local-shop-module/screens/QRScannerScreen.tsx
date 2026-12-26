@@ -88,6 +88,7 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [pinMode, setPinMode] = useState<'VERIFY' | 'SET'>('VERIFY');
   const [pinInput, setPinInput] = useState('');
+  const [confirmPinInput, setConfirmPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const [verifyingPin, setVerifyingPin] = useState(false);
 
@@ -278,6 +279,7 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
 
     // Require 4-Digit Transaction PIN before authorizing Counter Scan & Pay
     setPinInput('');
+    setConfirmPinInput('');
     setPinError('');
     setPinMode(hasTransactionPin ? 'VERIFY' : 'SET');
     setIsPinModalOpen(true);
@@ -293,6 +295,15 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
     setPinError('');
 
     if (pinMode === 'SET') {
+      const cleanConfirm = confirmPinInput.replace(/\D/g, '');
+      if (cleanConfirm.length !== 4) {
+        setPinError('Please confirm your 4-digit PIN.');
+        return;
+      }
+      if (cleanPin !== cleanConfirm) {
+        setPinError('PINs do not match. Please enter the same 4-digit PIN.');
+        return;
+      }
       const setRes = await LocalShopApi.setTransactionPin(cleanPin);
       if (!setRes?.success) {
         setVerifyingPin(false);
@@ -1038,7 +1049,12 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
               </Text>
             </View>
 
-            <View style={{ alignItems: 'center', marginBottom: 12 }}>
+            <View style={{ alignItems: 'center', marginBottom: 12, gap: 10 }}>
+              {pinMode === 'SET' && (
+                <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#475569' }}>
+                  Enter 4-Digit PIN
+                </Text>
+              )}
               <TextInput
                 value={pinInput}
                 onChangeText={(txt) => {
@@ -1053,20 +1069,52 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
                 placeholderTextColor="#94A3B8"
                 style={{
                   width: 180,
-                  height: 54,
+                  height: 50,
                   borderRadius: 14,
                   borderWidth: 1.5,
                   borderColor: pinError ? '#EF4444' : '#CBD5E1',
                   backgroundColor: '#F8FAFC',
                   textAlign: 'center',
-                  fontSize: 26,
+                  fontSize: 24,
                   fontWeight: '800',
                   letterSpacing: 12,
                   color: '#071B52',
                 }}
               />
+              {pinMode === 'SET' && (
+                <>
+                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#475569', marginTop: 2 }}>
+                    Confirm 4-Digit PIN
+                  </Text>
+                  <TextInput
+                    value={confirmPinInput}
+                    onChangeText={(txt) => {
+                      setPinError('');
+                      setConfirmPinInput(txt.replace(/\D/g, '').slice(0, 4));
+                    }}
+                    keyboardType="number-pad"
+                    secureTextEntry
+                    maxLength={4}
+                    placeholder="••••"
+                    placeholderTextColor="#94A3B8"
+                    style={{
+                      width: 180,
+                      height: 50,
+                      borderRadius: 14,
+                      borderWidth: 1.5,
+                      borderColor: pinError ? '#EF4444' : '#CBD5E1',
+                      backgroundColor: '#F8FAFC',
+                      textAlign: 'center',
+                      fontSize: 24,
+                      fontWeight: '800',
+                      letterSpacing: 12,
+                      color: '#071B52',
+                    }}
+                  />
+                </>
+              )}
               {pinError ? (
-                <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '700', marginTop: 8 }}>
+                <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '700', marginTop: 4, textAlign: 'center' }}>
                   {pinError}
                 </Text>
               ) : null}
@@ -1077,6 +1125,7 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
                 onPress={() => {
                   setPinMode('SET');
                   setPinInput('');
+                  setConfirmPinInput('');
                   setPinError('');
                 }}
                 style={{ alignSelf: 'center', marginBottom: 14 }}
@@ -1099,10 +1148,10 @@ export const QRScannerScreen: React.FC<QRScannerScreenProps> = ({
               <TouchableOpacity
                 style={[
                   styles.confirmBtn,
-                  (pinInput.length !== 4 || verifyingPin) && { opacity: 0.55 },
+                  (pinInput.length !== 4 || (pinMode === 'SET' && confirmPinInput.length !== 4) || verifyingPin) && { opacity: 0.55 },
                 ]}
                 onPress={handlePinSubmit}
-                disabled={pinInput.length !== 4 || verifyingPin}
+                disabled={pinInput.length !== 4 || (pinMode === 'SET' && confirmPinInput.length !== 4) || verifyingPin}
               >
                 {verifyingPin ? (
                   <ActivityIndicator color="#FFFFFF" size="small" />
