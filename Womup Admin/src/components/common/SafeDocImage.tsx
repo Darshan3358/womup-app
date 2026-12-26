@@ -73,7 +73,7 @@ export const SafeDocImage: React.FC<SafeDocImageProps> = ({
 
   if (onPress) {
     return (
-      <TouchableOpacity activeOpacity={0.85} onPress={onPress}>
+      <TouchableOpacity activeOpacity={0.85} onPress={onPress} style={{ width: '100%' }}>
         {content}
       </TouchableOpacity>
     );
@@ -84,6 +84,7 @@ export const SafeDocImage: React.FC<SafeDocImageProps> = ({
 
 const styles = StyleSheet.create({
   wrapper: {
+    width: '100%',
     position: 'relative',
     overflow: 'hidden',
     borderRadius: 8,
