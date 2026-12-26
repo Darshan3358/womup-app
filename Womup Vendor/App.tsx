@@ -2,6 +2,8 @@ import React from 'react';
 import { StyleSheet, View, StatusBar, Modal } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { VendorAuthProvider, useVendor } from './src/context/VendorAuthContext';
+import { OtaProvider } from './src/context/OtaContext';
+import { OtaUpdateBanner } from './src/components/OtaUpdateBanner';
 import { COLORS } from './src/theme';
 
 // Components
@@ -105,9 +107,14 @@ const MainNavigator: React.FC = () => {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <VendorAuthProvider>
-        <MainNavigator />
-      </VendorAuthProvider>
+      <OtaProvider>
+        <VendorAuthProvider>
+          <View style={{ flex: 1 }}>
+            <MainNavigator />
+            <OtaUpdateBanner />
+          </View>
+        </VendorAuthProvider>
+      </OtaProvider>
     </SafeAreaProvider>
   );
 }

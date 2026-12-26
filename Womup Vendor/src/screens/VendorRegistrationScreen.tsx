@@ -127,7 +127,7 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
   const [termsAccepted, setTermsAccepted] = useState(false);
 
   // ── Step 6: Post-Registration Result ──
-  const [registeredVendorCode, setRegisteredVendorCode] = useState('VND001');
+  const [registeredVendorCode, setRegisteredVendorCode] = useState('');
 
   // ── Toastify State & Methods ──
   const [toast, setToast] = useState<{
@@ -220,7 +220,7 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
       setCurrentStep(2);
       showToast(
         'OTP Sent ✉️',
-        `A 6-digit code has been sent to ${cleanEmail}. ${res.devOtp ? `(Dev Code: ${res.devOtp})` : ''}`,
+        `A 6-digit code has been sent to ${cleanEmail}.`,
         'success',
       );
     } else {
@@ -245,7 +245,7 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
       showToast('Email Verified ✓', 'OTP verified successfully. Now pin your store location.', 'success');
       setCurrentStep(3);
     } else {
-      showToast('Verification Failed', res.error || 'Invalid OTP code. Master test OTP is 123456.', 'error');
+      showToast('Verification Failed', res.error || 'Invalid or expired OTP code. Please try again.', 'error');
     }
   };
 

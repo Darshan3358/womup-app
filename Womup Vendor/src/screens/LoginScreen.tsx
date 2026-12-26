@@ -42,8 +42,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => 
   const [loading, setLoading] = useState(false);
 
   // Password Login state
-  const [mobileOrId, setMobileOrId] = useState('9876543210');
-  const [password, setPassword] = useState('admin123');
+  const [mobileOrId, setMobileOrId] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const passwordRef = useRef<TextInput>(null);
 
@@ -79,7 +79,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => 
   const handlePasswordLogin = async () => {
     const trimmed = mobileOrId.trim();
     if (!trimmed) {
-      Alert.alert('Required', 'Please enter your Mobile Number or Store ID (e.g. VND001).');
+      Alert.alert('Required', 'Please enter your Mobile Number or Store Code.');
       return;
     }
     if (!password) {
@@ -93,7 +93,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => 
     if (!success) {
       Alert.alert(
         'Login Failed',
-        'Invalid credentials. Please verify your mobile number or password.\n\nTip: You can also use "Login with OTP" or demo account VND001 / admin123',
+        'Invalid credentials. Please verify your mobile number, store code, or password.',
       );
     }
   };
@@ -116,7 +116,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => 
       setOtpTimer(60);
       Alert.alert(
         'OTP Sent ✉️',
-        `A 6-digit verification code was sent to your email:\n${cleanEmail}\n\n${res.devOtp ? `(Dev Code: ${res.devOtp})` : ''}`,
+        `A 6-digit verification code was sent to your email:\n${cleanEmail}`,
       );
     } else {
       Alert.alert('OTP Failed', res.error || 'Could not send OTP. Please check your registered email.');
@@ -137,7 +137,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => 
     setLoading(false);
 
     if (!success) {
-      Alert.alert('Verification Failed', 'Incorrect or expired OTP. You can use 123456 as master test OTP.');
+      Alert.alert('Verification Failed', 'Incorrect or expired OTP. Please check your email and try again.');
     }
   };
 
@@ -183,7 +183,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => 
     setForgotLoading(false);
     if (res.success) {
       setForgotOtpSent(true);
-      Alert.alert('OTP Sent ✉️', `Reset OTP sent to:\n${cleanEmail}\n\n${res.devOtp ? `(Dev Code: ${res.devOtp})` : ''}`);
+      Alert.alert('OTP Sent ✉️', `Reset OTP sent to:\n${cleanEmail}`);
     } else {
       Alert.alert('Failed', res.error || 'Could not send reset OTP.');
     }
@@ -280,7 +280,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => 
                       style={styles.input}
                       value={mobileOrId}
                       onChangeText={setMobileOrId}
-                      placeholder="+91 98765 43210 or VND001"
+                      placeholder="Enter mobile number or store code"
                       placeholderTextColor="#94A3B8"
                       autoCapitalize="characters"
                       returnKeyType="next"
@@ -444,14 +444,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => 
               </View>
             )}
 
-            {/* Quick Demo Pill */}
-            <View style={styles.demoPill}>
-              <ShieldCheck size={14} color="#10B981" />
-              <Text style={styles.demoText}>
-                Demo Store: <Text style={{ fontWeight: '800' }}>VND001</Text> · Pass: <Text style={{ fontWeight: '800' }}>admin123</Text> · Test OTP: <Text style={{ fontWeight: '800' }}>123456</Text>
-              </Text>
-            </View>
-
             {/* Register New Store CTA */}
             {onRegisterPress && (
               <View style={styles.registerContainer}>
@@ -518,7 +510,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => 
                       style={styles.input}
                       value={forgotOtp}
                       onChangeText={setForgotOtp}
-                      placeholder="e.g. 123456"
+                      placeholder="Enter 6-digit OTP"
                       placeholderTextColor="#94A3B8"
                       keyboardType="number-pad"
                     />

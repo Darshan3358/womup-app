@@ -263,11 +263,12 @@ export const VendorDashboardsPage: React.FC = () => {
             ) : null}
 
             <ScrollView
-              horizontal
+              horizontal={!isWide}
               showsHorizontalScrollIndicator={false}
+              style={{ width: '100%' }}
               contentContainerStyle={{ flexGrow: 1, width: '100%' }}
             >
-              <View style={[styles.barChartRow, { flex: 1, width: '100%' }]}>
+              <View style={[styles.barChartRow, { width: '100%' }]}>
                 {revenueMonthly.map((m, idx) => (
                   <TouchableOpacity
                     key={m.label}
@@ -385,11 +386,12 @@ export const VendorDashboardsPage: React.FC = () => {
               </View>
 
               <ScrollView
-                horizontal
+                horizontal={!isWide}
                 showsHorizontalScrollIndicator={true}
+                style={{ width: '100%' }}
                 contentContainerStyle={{ flexGrow: 1, width: '100%' }}
               >
-                <View style={{ minWidth: 960, width: '100%', flex: 1 }}>
+                <View style={{ minWidth: isWide ? undefined : 960, width: '100%' }}>
                   <View style={styles.tHead}>
                     {['ID', 'Date & Time', 'Type', 'Purchase ID', 'Total Amount', 'Vendor Amount', 'Vendor %', 'Remark', 'Available Balance'].map((h) => (
                       <Text key={h} style={[styles.tHeadCell, { flex: h === 'Remark' ? 1.8 : 1 }]}>
@@ -535,11 +537,12 @@ export const VendorDashboardsPage: React.FC = () => {
               </View>
 
               <ScrollView
-                horizontal
+                horizontal={!isWide}
                 showsHorizontalScrollIndicator={true}
+                style={{ width: '100%' }}
                 contentContainerStyle={{ flexGrow: 1, width: '100%' }}
               >
-                <View style={{ minWidth: 1220, width: '100%', flex: 1 }}>
+                <View style={{ minWidth: isWide ? undefined : 1220, width: '100%' }}>
                   <View style={styles.tHead}>
                     {['ID', 'Status', 'Date & Time', 'Customer', 'Number', 'Code', 'Vendor', 'Number', 'Code', 'Agent', 'Number', 'Code', 'Total Amount'].map((h, i) => (
                       <Text key={i} style={[styles.tHeadCell, { flex: 1 }]}>

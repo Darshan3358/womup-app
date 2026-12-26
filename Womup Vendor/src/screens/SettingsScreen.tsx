@@ -21,14 +21,46 @@ import {
   Sparkles,
   ShieldCheck,
   ChevronRight,
+  RefreshCw,
 } from 'lucide-react-native';
 import { COLORS } from '../theme';
 import { useVendor } from '../context/VendorAuthContext';
+import { useOta } from '../context/OtaContext';
 
 export const SettingsScreen: React.FC = () => {
   const { vendor, logout } = useVendor();
+  const {
+    isOtaSupported,
+    isChecking,
+    isDownloading,
+    isUpdatePending,
+    channel,
+    runtimeVersion,
+    checkAndDownloadUpdate,
+    applyUpdate,
+  } = useOta();
   const [audioNotification, setAudioNotification] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleCheckUpdate = async () => {
+    const status = await checkAndDownloadUpdate({ manual: true });
+    if (status === 'updated') {
+      Alert.alert(
+        'Update Ready',
+        'A new update has been downloaded. Tap Restart to apply it now.',
+        [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Restart', onPress: applyUpdate },
+        ],
+      );
+    } else if (status === 'up-to-date') {
+      Alert.alert('Up to Date', 'You are running the latest version of WOMART Vendor.');
+    } else if (status === 'unsupported') {
+      Alert.alert('Unavailable', 'OTA updates are only supported on installed native builds.');
+    } else {
+      Alert.alert('Update Check Failed', 'Could not check for updates right now. Please try again.');
+    }
+  };
 
   const performLogout = async () => {
     setIsLoggingOut(true);
@@ -156,6 +188,45 @@ export const SettingsScreen: React.FC = () => {
         </View>
       </View>
 
+      {/* App Updates (OTA) */}
+      <View style={styles.card}>
+        <Text style={styles.cardHeader}>APP UPDATES</Text>
+
+        <View style={styles.rowItem}>
+          <Text style={styles.itemLabel}>Channel / Runtime</Text>
+          <Text style={styles.itemVal}>
+            {channel} • v{runtimeVersion}
+          </Text>
+        </View>
+
+        {isUpdatePending ? (
+          <TouchableOpacity
+            style={styles.updateRestartBtn}
+            onPress={applyUpdate}
+            activeOpacity={0.85}
+          >
+            <RefreshCw size={16} color="#FFFFFF" />
+            <Text style={styles.updateRestartText}>Restart to Apply Update</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={[styles.updateCheckBtn, (isChecking || isDownloading || !isOtaSupported) && { opacity: 0.7 }]}
+            onPress={handleCheckUpdate}
+            disabled={isChecking || isDownloading}
+            activeOpacity={0.85}
+          >
+            {isChecking || isDownloading ? (
+              <ActivityIndicator size="small" color={COLORS.navy} />
+            ) : (
+              <RefreshCw size={16} color={COLORS.navy} />
+            )}
+            <Text style={styles.updateCheckText}>
+              {isDownloading ? 'Downloading Update...' : isChecking ? 'Checking...' : 'Check for Updates'}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
       {/* Logout */}
       <TouchableOpacity
         style={[styles.logoutBtn, isLoggingOut && { opacity: 0.6 }]}
@@ -280,5 +351,35 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: '#EF4444',
+  },
+  updateCheckBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    gap: 8,
+  },
+  updateCheckText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: COLORS.navy,
+  },
+  updateRestartBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.hotPink,
+    paddingVertical: 12,
+    borderRadius: 12,
+    gap: 8,
+  },
+  updateRestartText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
 });

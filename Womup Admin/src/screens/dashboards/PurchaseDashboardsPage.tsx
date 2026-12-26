@@ -306,8 +306,13 @@ export const PurchaseDashboardsPage: React.FC = () => {
           <View style={styles.tableCard}>
             <Text style={styles.tableTitle}>Customer-wise Purchase Summary</Text>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }} style={{ marginTop: 12 }}>
-              <View style={{ minWidth: 880, width: '100%', flex: 1 }}>
+            <ScrollView
+              horizontal={!isWide}
+              showsHorizontalScrollIndicator={true}
+              style={{ width: '100%', marginTop: 12 }}
+              contentContainerStyle={{ flexGrow: 1, width: '100%' }}
+            >
+              <View style={{ minWidth: isWide ? undefined : 880, width: '100%' }}>
                 <View style={styles.tHead}>
                   <Text style={[styles.tHeadCell, { width: 42 }]} />
                   <Text style={[styles.tHeadCell, { width: 46 }]}>#</Text>

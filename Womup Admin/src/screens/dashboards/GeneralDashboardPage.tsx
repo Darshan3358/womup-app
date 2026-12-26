@@ -519,7 +519,7 @@ export const GeneralDashboardPage: React.FC = () => {
               'Day of Month',
               true,
               activeDailyIdx,
-              (idx) => setActiveDailyIdx(activeDailyIdx === idx ? null : idx),
+              (idx) => setActiveDailyIdx(idx),
             )}
             {renderBarGraph(
               `Monthly New Registration Graph – ${yearLabel}`,
@@ -527,7 +527,7 @@ export const GeneralDashboardPage: React.FC = () => {
               'Month',
               false,
               activeMonthlyIdx,
-              (idx) => setActiveMonthlyIdx(activeMonthlyIdx === idx ? null : idx),
+              (idx) => setActiveMonthlyIdx(idx),
             )}
           </View>
 
