@@ -28,9 +28,9 @@ export const VendorHeader: React.FC = () => {
               resizeMode="contain"
             />
           </View>
-          <View>
+          <View style={styles.storeInfoWrap}>
             <View style={styles.storeNameRow}>
-              <Text style={styles.storeName}>{vendor?.storeName || 'Vendor Store'}</Text>
+              <Text style={styles.storeName} numberOfLines={1}>{vendor?.storeName || 'Vendor Store'}</Text>
               <TouchableOpacity
                 style={[styles.onlineBadge, !isOnline && styles.offlineBadge]}
                 onPress={handleToggleOnline}
@@ -43,21 +43,21 @@ export const VendorHeader: React.FC = () => {
                 </Text>
               </TouchableOpacity>
             </View>
-            <Text style={styles.vendorCode}>
+            <Text style={styles.vendorCode} numberOfLines={2}>
               ID: {vendor?.vendorCode || 'VND001'} • WOMART Partner • {vendor?.city}
             </Text>
           </View>
         </View>
 
         <View style={styles.rightActions}>
-          {/* Quick Counter QR Button */}
+          {/* Quick Counter QR Button (Icon Only) */}
           <TouchableOpacity
             style={styles.qrButton}
             onPress={() => setIsQRModalVisible(true)}
             activeOpacity={0.8}
+            accessibilityLabel="Counter QR"
           >
             <QrCode size={18} color={COLORS.white} />
-            <Text style={styles.qrButtonText}>Counter QR</Text>
           </TouchableOpacity>
 
           {/* Real Notification Bell with Pending Badge */}
@@ -90,12 +90,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
   },
   leftInfo: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     flex: 1,
+    minWidth: 0,
+  },
+  storeInfoWrap: {
+    flex: 1,
+    minWidth: 0,
   },
   logoPill: {
     width: 38,
@@ -123,6 +129,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     color: COLORS.white,
+    flexShrink: 1,
   },
   onlineBadge: {
     flexDirection: 'row',
@@ -164,18 +171,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   qrButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: COLORS.rose,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    gap: 6,
-  },
-  qrButtonText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.white,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   bellButton: {
     width: 36,
