@@ -262,8 +262,12 @@ export const VendorDashboardsPage: React.FC = () => {
               </View>
             ) : null}
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={styles.barChartRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ flexGrow: 1, width: '100%' }}
+            >
+              <View style={[styles.barChartRow, { flex: 1, width: '100%' }]}>
                 {revenueMonthly.map((m, idx) => (
                   <TouchableOpacity
                     key={m.label}
@@ -275,7 +279,7 @@ export const VendorDashboardsPage: React.FC = () => {
                         style={[
                           styles.bar,
                           {
-                            height: Math.max(m.totalSales > 0 ? 4 : 0, (m.totalSales / maxBar) * 145),
+                            height: Math.max(m.totalSales > 0 ? 4 : 0, (m.totalSales / maxBar) * 200),
                             backgroundColor: BRAND.indigo,
                           },
                         ]}
@@ -284,7 +288,7 @@ export const VendorDashboardsPage: React.FC = () => {
                         style={[
                           styles.bar,
                           {
-                            height: Math.max(m.collections > 0 ? 4 : 0, (m.collections / maxBar) * 145),
+                            height: Math.max(m.collections > 0 ? 4 : 0, (m.collections / maxBar) * 200),
                             backgroundColor: BRAND.green,
                           },
                         ]}
@@ -293,7 +297,7 @@ export const VendorDashboardsPage: React.FC = () => {
                         style={[
                           styles.bar,
                           {
-                            height: Math.max(m.pointsUsed > 0 ? 4 : 0, (m.pointsUsed / maxBar) * 145),
+                            height: Math.max(m.pointsUsed > 0 ? 4 : 0, (m.pointsUsed / maxBar) * 200),
                             backgroundColor: BRAND.pink,
                           },
                         ]}
@@ -380,8 +384,12 @@ export const VendorDashboardsPage: React.FC = () => {
                 </View>
               </View>
 
-              <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-                <View style={{ minWidth: 960, width: '100%' }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={true}
+                contentContainerStyle={{ flexGrow: 1, width: '100%' }}
+              >
+                <View style={{ minWidth: 960, width: '100%', flex: 1 }}>
                   <View style={styles.tHead}>
                     {['ID', 'Date & Time', 'Type', 'Purchase ID', 'Total Amount', 'Vendor Amount', 'Vendor %', 'Remark', 'Available Balance'].map((h) => (
                       <Text key={h} style={[styles.tHeadCell, { flex: h === 'Remark' ? 1.8 : 1 }]}>
@@ -526,8 +534,12 @@ export const VendorDashboardsPage: React.FC = () => {
                 </View>
               </View>
 
-              <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-                <View style={{ minWidth: 1220, width: '100%' }}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={true}
+                contentContainerStyle={{ flexGrow: 1, width: '100%' }}
+              >
+                <View style={{ minWidth: 1220, width: '100%', flex: 1 }}>
                   <View style={styles.tHead}>
                     {['ID', 'Status', 'Date & Time', 'Customer', 'Number', 'Code', 'Vendor', 'Number', 'Code', 'Agent', 'Number', 'Code', 'Total Amount'].map((h, i) => (
                       <Text key={i} style={[styles.tHeadCell, { flex: 1 }]}>
@@ -597,7 +609,7 @@ export const VendorDashboardsPage: React.FC = () => {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BRAND.slateBg },
-  content: { padding: 16, paddingBottom: 36, gap: 14 },
+  content: { padding: 16, paddingBottom: 115, gap: 14 },
   pageEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2, color: BRAND.pink },
   pageTitle: { fontSize: 20, fontWeight: '800', color: BRAND.navy },
   filterCard: { backgroundColor: BRAND.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: BRAND.border },
@@ -621,10 +633,10 @@ const styles = StyleSheet.create({
   navyTooltip: { backgroundColor: BRAND.navy, borderRadius: 8, padding: 10, marginBottom: 10, alignSelf: 'flex-start' },
   tooltipTitle: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', marginBottom: 4 },
   tooltipLine: { color: '#E2E8F0', fontSize: 11.5, fontWeight: '600' },
-  barChartRow: { flexDirection: 'row', alignItems: 'flex-end', height: 170, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: BRAND.border, gap: 18 },
-  barGroup: { alignItems: 'center', minWidth: 46 },
-  barPair: { flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 145 },
-  bar: { width: 11, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  barChartRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', height: 240, paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: BRAND.border, gap: 18 },
+  barGroup: { alignItems: 'center', flex: 1, minWidth: 46 },
+  barPair: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 200 },
+  bar: { width: 14, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   xTick: { fontSize: 10.5, color: BRAND.muted, fontWeight: '600', marginTop: 4 },
   tableWrapCard: { backgroundColor: BRAND.surface, borderRadius: 14, borderWidth: 1, borderColor: BRAND.border, overflow: 'hidden' },
   bannerHeader: { paddingHorizontal: 16, paddingVertical: 12 },

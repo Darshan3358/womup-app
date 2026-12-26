@@ -2073,6 +2073,168 @@ export class AdminRealtimeController {
   }
 
   /**
+   * Purchase Dashboard (Customer-wise Purchase Summary + Expandable Category Breakdown)
+   */
+  @Get([
+    'api/v1/admin/purchase-dashboard',
+    'api/admin/purchase-dashboard',
+    'admin/purchase-dashboard',
+  ])
+  @ApiOperation({ summary: 'Get Customer-wise Purchase Summary and Category Breakdown' })
+  async getPurchaseDashboard(
+    @Query('year') yearRaw?: string,
+    @Query('month') monthRaw?: string,
+    @Query('customerQuery') customerQueryRaw?: string,
+  ) {
+    const db = this.db;
+    const now = new Date();
+    const targetYear = yearRaw && /^\d{4}$/.test(yearRaw.trim()) ? Number(yearRaw.trim()) : now.getFullYear();
+
+    const fullMonths = [
+      'january', 'february', 'march', 'april', 'may', 'june',
+      'july', 'august', 'september', 'october', 'november', 'december',
+    ];
+    const mClean = (monthRaw || '').trim().toLowerCase();
+    const monthIdx =
+      mClean && !mClean.startsWith('all')
+        ? fullMonths.findIndex((m) => m.startsWith(mClean.slice(0, 3)))
+        : -1;
+
+    const startDate =
+      monthIdx >= 0
+        ? new Date(targetYear, monthIdx, 1, 0, 0, 0, 0)
+        : new Date(targetYear, 0, 1, 0, 0, 0, 0);
+    const endDate =
+      monthIdx >= 0
+        ? new Date(targetYear, monthIdx + 1, 0, 23, 59, 59, 999)
+        : new Date(targetYear, 11, 31, 23, 59, 59, 999);
+
+    const q = (customerQueryRaw || '').trim().toLowerCase();
+
+    const [txs, vendors] = await Promise.all([
+      db
+        .collection('vendor_transactions')
+        .find({ createdAt: { $gte: startDate, $lte: endDate } })
+        .toArray()
+        .catch(() => []),
+      db
+        .collection('vendors')
+        .find({}, { projection: { categoryName: 1, storeName: 1 } })
+        .toArray()
+        .catch(() => []),
+    ]);
+
+    const vendorMap = new Map<string, any>();
+    for (const v of vendors as any[]) vendorMap.set(String(v._id), v);
+
+    const customerMap = new Map<
+      string,
+      {
+        customerName: string;
+        code: string;
+        mobile: string;
+        purchases: number;
+        totalAmount: number;
+        totalDiscount: number;
+        customerPaid: number;
+        categories: Map<
+          string,
+          { category: string; purchases: number; totalAmount: number; discount: number; customerPaid: number }
+        >;
+      }
+    >();
+
+    for (const tx of txs as any[]) {
+      const status = String(tx.status || 'Approved').toUpperCase();
+      if (['FAILED', 'REJECTED', 'CANCELLED'].includes(status)) continue;
+
+      const custCode = String(tx.customerCode || tx.referralCode || '-').trim();
+      const custMobile = String(tx.customerPhone || tx.customerMobile || '-').trim();
+      const custName = String(tx.customerName || 'Customer').trim();
+
+      if (q && !custCode.toLowerCase().includes(q) && !custMobile.toLowerCase().includes(q) && !custName.toLowerCase().includes(q)) {
+        continue;
+      }
+
+      const bill = Number(tx.billAmount || tx.totalAmount || 0);
+      const discount = Number(tx.coinsUsed || tx.pointsUsed || tx.discountAmount || 0);
+      const paid = Math.max(0, bill - discount);
+
+      const vDoc = vendorMap.get(String(tx.vendorId));
+      const category = String(tx.categoryName || vDoc?.categoryName || tx.storeName || vDoc?.storeName || 'General').trim();
+
+      const key = `${custCode}|${custMobile}`;
+      let row = customerMap.get(key);
+      if (!row) {
+        row = {
+          customerName: custName,
+          code: custCode,
+          mobile: custMobile,
+          purchases: 0,
+          totalAmount: 0,
+          totalDiscount: 0,
+          customerPaid: 0,
+          categories: new Map(),
+        };
+        customerMap.set(key, row);
+      }
+      row.purchases += 1;
+      row.totalAmount += bill;
+      row.totalDiscount += discount;
+      row.customerPaid += paid;
+
+      const catRow = row.categories.get(category) || {
+        category,
+        purchases: 0,
+        totalAmount: 0,
+        discount: 0,
+        customerPaid: 0,
+      };
+      catRow.purchases += 1;
+      catRow.totalAmount += bill;
+      catRow.discount += discount;
+      catRow.customerPaid += paid;
+      row.categories.set(category, catRow);
+    }
+
+    const rows = Array.from(customerMap.values())
+      .sort((a, b) => b.totalAmount - a.totalAmount)
+      .map((r, idx) => ({
+        rank: idx + 1,
+        customerName: r.customerName,
+        code: r.code,
+        mobile: r.mobile,
+        purchases: r.purchases,
+        totalAmount: r.totalAmount,
+        totalDiscount: r.totalDiscount,
+        customerPaid: r.customerPaid,
+        breakdown: Array.from(r.categories.values()).sort((a, b) => b.totalAmount - a.totalAmount),
+      }));
+
+    const totalCustomers = rows.length;
+    const totalPurchases = rows.reduce((s, r) => s + r.purchases, 0);
+    const totalAmount = rows.reduce((s, r) => s + r.totalAmount, 0);
+    const avgPerCustomer = totalCustomers > 0 ? totalAmount / totalCustomers : 0;
+
+    const periodLabel =
+      monthIdx >= 0
+        ? `${startDate.toLocaleString('en-US', { month: 'long' })} ${targetYear}`
+        : `All Months ${targetYear}`;
+
+    return {
+      success: true,
+      periodLabel,
+      kpis: {
+        totalCustomers,
+        totalPurchases,
+        totalAmount,
+        avgPerCustomer,
+      },
+      rows,
+    };
+  }
+
+  /**
    * Daily Income Distribution - Get Execution History
    */
   @Get([

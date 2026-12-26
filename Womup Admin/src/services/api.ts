@@ -216,6 +216,20 @@ export const ApiService = {
     return res.json();
   },
 
+  async getPurchaseDashboard(params?: {
+    year?: string;
+    month?: string;
+    customerQuery?: string;
+  }): Promise<any> {
+    const qs = new URLSearchParams();
+    if (params?.year) qs.set('year', params.year);
+    if (params?.month) qs.set('month', params.month);
+    if (params?.customerQuery) qs.set('customerQuery', params.customerQuery);
+    const res = await fetch(`${API_BASE_URL}/api/admin/purchase-dashboard?${qs.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+
   getInitialData(): LiveDbData {
     return {
       customers: [],

@@ -28,6 +28,7 @@ import {
   Info,
 } from 'lucide-react-native';
 import { ApiService } from '../../services/api';
+import { DatePickerInput } from '../../components/common/DatePickerInput';
 
 const BRAND = {
   pink: '#FF3B98',
@@ -211,8 +212,8 @@ export const CustomerDashboardsPage: React.FC = () => {
             </View>
           ))}
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, width: '100%' }}>
+          <View style={{ flex: 1, minWidth: chartW }}>
             <Svg width={chartW} height={chartH}>
               {[0, 0.25, 0.5, 0.75, 1].map((r, i) => (
                 <SvgLine
@@ -315,11 +316,11 @@ export const CustomerDashboardsPage: React.FC = () => {
           </View>
           <View style={[styles.filterField, { width: isWide ? '18%' : '48%' }]}>
             <Text style={styles.filterLabel}>Start Date</Text>
-            <TextInput style={styles.filterInput} value={startDate} onChangeText={setStartDate} />
+            <DatePickerInput value={startDate} onChange={setStartDate} />
           </View>
           <View style={[styles.filterField, { width: isWide ? '18%' : '48%' }]}>
             <Text style={styles.filterLabel}>End Date</Text>
-            <TextInput style={styles.filterInput} value={endDate} onChangeText={setEndDate} />
+            <DatePickerInput value={endDate} onChange={setEndDate} />
           </View>
           <View style={styles.filterActions}>
             <TouchableOpacity style={styles.searchBtn} onPress={handleSearch} activeOpacity={0.85}>
@@ -422,8 +423,8 @@ export const CustomerDashboardsPage: React.FC = () => {
                 <Text style={styles.legendText}>Points Used</Text>
               </View>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={styles.barRow}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, width: '100%' }}>
+              <View style={[styles.barRow, { flex: 1, width: '100%' }]}>
                 {(data.charts?.monthlyPointsOverview || []).map((m: any) => {
                   const maxOv = Math.max(
                     1,
@@ -505,8 +506,8 @@ export const CustomerDashboardsPage: React.FC = () => {
               </View>
             </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-              <View style={{ minWidth: 960, width: '100%' }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }}>
+              <View style={{ minWidth: 960, width: '100%', flex: 1 }}>
                 <View style={styles.tHead}>
                   {['Status', 'Date', 'Vendor', 'Code', 'Number', 'Bill Amount', 'Customer %', 'Points Used', 'Vendor %', 'Admin Collection', 'Net Amount'].map((h) => (
                     <Text key={h} style={[styles.tHeadCell, { flex: h === 'Vendor' ? 1.5 : 1 }]}>{h}</Text>
@@ -550,8 +551,8 @@ export const CustomerDashboardsPage: React.FC = () => {
           {/* Referral Customers */}
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Referral Customers (People you referred)</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={true} style={{ marginTop: 10 }}>
-              <View style={{ minWidth: 680, width: '100%' }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }} style={{ marginTop: 10 }}>
+              <View style={{ minWidth: 680, width: '100%', flex: 1 }}>
                 <View style={styles.tHead}>
                   <Text style={[styles.tHeadCell, { flex: 1.5 }]}>Name</Text>
                   <Text style={[styles.tHeadCell, { flex: 1 }]}>Code</Text>
@@ -613,8 +614,8 @@ export const CustomerDashboardsPage: React.FC = () => {
               />
             </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-              <View style={{ minWidth: 780, width: '100%' }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }}>
+              <View style={{ minWidth: 780, width: '100%', flex: 1 }}>
                 <View style={styles.tHead}>
                   <Text style={[styles.tHeadCell, { width: 145 }]}>Date</Text>
                   <Text style={[styles.tHeadCell, { width: 120 }]}>Type</Text>
@@ -672,7 +673,7 @@ export const CustomerDashboardsPage: React.FC = () => {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BRAND.slateBg },
-  content: { padding: 16, paddingBottom: 36, gap: 14 },
+  content: { padding: 16, paddingBottom: 115, gap: 14 },
   pageEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2, color: BRAND.pink },
   pageTitle: { fontSize: 20, fontWeight: '800', color: BRAND.navy },
   filterCard: { backgroundColor: BRAND.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: BRAND.border },

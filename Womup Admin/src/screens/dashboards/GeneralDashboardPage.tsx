@@ -525,8 +525,8 @@ export const GeneralDashboardPage: React.FC = () => {
             </View>
 
             {/* Horizontal scrollable table */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-              <View style={{ minWidth: isWide ? 820 : 680, width: '100%' }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }}>
+              <View style={{ minWidth: isWide ? 820 : 680, width: '100%', flex: 1 }}>
                 {/* Header */}
                 <View style={styles.tHead}>
                   <Text style={[styles.tHeadCell, { width: 48 }]}>#</Text>
@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: SPACING.md,
-    paddingBottom: 32,
+    paddingBottom: 115,
     gap: 16,
   },
   heroBanner: {

@@ -30,6 +30,7 @@ import {
   Info,
 } from 'lucide-react-native';
 import { ApiService } from '../../services/api';
+import { DatePickerInput } from '../../components/common/DatePickerInput';
 
 const BRAND = {
   pink: '#FF3B98',
@@ -213,138 +214,170 @@ export const FinancialReportPage: React.FC = () => {
       ? metrics.pointsPurchaseInr / metrics.successfulPurchases
       : 0;
 
-  // 4 Logical WOMART Color Families for 13 KPI Cards
-  const row1Cards = [
+  const kpiSections: {
+    heading: string;
+    cards: {
+      label: string;
+      value: string;
+      badge?: string;
+      accent: string;
+      tint: string;
+      Icon: any;
+    }[];
+  }[] = [
     {
-      label: 'Points Purchase (INR)',
-      value: formatInr(metrics.pointsPurchaseInr),
-      badge: `${metrics.pointsPurchasePts.toFixed(2)} points  •  ${successRate}% success`,
-      colors: [BRAND.pink, BRAND.pinkLight] as [string, string],
-      Icon: IndianRupee,
+      heading: 'Points Purchase Summary',
+      cards: [
+        {
+          label: 'Points Purchase (INR)',
+          value: formatInr(metrics.pointsPurchaseInr),
+          badge: `${metrics.pointsPurchasePts.toFixed(2)} pts • ${successRate}% success`,
+          accent: BRAND.pink,
+          tint: BRAND.softPinkBg,
+          Icon: IndianRupee,
+        },
+        {
+          label: 'Successful Purchases',
+          value: String(metrics.successfulPurchases),
+          badge: `${formatInr(avgPurchase)} avg`,
+          accent: BRAND.green,
+          tint: '#ECFDF5',
+          Icon: CheckCircle2,
+        },
+        {
+          label: 'Failed Purchases',
+          value: String(metrics.failedPurchases),
+          badge: `${formatInr(metrics.failedInr)} | ${metrics.failedPts.toFixed(2)} pts`,
+          accent: BRAND.red,
+          tint: '#FEF2F2',
+          Icon: XCircle,
+        },
+        {
+          label: 'Points Used',
+          value: formatInr(metrics.pointsUsed),
+          badge: 'Redeemed in Period',
+          accent: BRAND.pink,
+          tint: BRAND.softPinkBg,
+          Icon: Tag,
+        },
+      ],
     },
     {
-      label: 'Successful Purchases',
-      value: String(metrics.successfulPurchases),
-      badge: `${formatInr(avgPurchase)} avg`,
-      colors: [BRAND.green, '#34D399'] as [string, string],
-      Icon: CheckCircle2,
+      heading: 'Points & Referrals Allocation',
+      cards: [
+        {
+          label: 'Monthly Credits',
+          value: formatInr(metrics.monthlyCredits),
+          accent: BRAND.indigo,
+          tint: '#EEF2FF',
+          Icon: CreditCard,
+        },
+        {
+          label: 'Customer Referral Points',
+          value: formatInr(metrics.customerReferralPoints),
+          accent: BRAND.violet,
+          tint: '#F3E8FF',
+          Icon: Share2,
+        },
+        {
+          label: 'Agent Referral Points',
+          value: formatInr(metrics.agentReferralPoints),
+          accent: BRAND.indigo,
+          tint: '#EEF2FF',
+          Icon: Share2,
+        },
+        {
+          label: 'Total Allocated Points',
+          value: formatInr(metrics.totalAllocatedPoints),
+          badge: 'Total Liability Summary',
+          accent: BRAND.navy,
+          tint: '#E2E8F0',
+          Icon: Layers,
+        },
+      ],
     },
     {
-      label: 'Failed Purchases',
-      value: String(metrics.failedPurchases),
-      badge: `${formatInr(metrics.failedInr)} | ${metrics.failedPts.toFixed(2)} points`,
-      colors: [BRAND.red, '#F87171'] as [string, string],
-      Icon: XCircle,
+      heading: 'Vendor, Collections & Profit',
+      cards: [
+        {
+          label: 'Vendor Outstanding',
+          value: formatInr(metrics.vendorOutstanding),
+          badge: `Token ${formatInr(metrics.vendorOutstandingToken)} • Disc ${formatInr(metrics.vendorOutstandingDiscount)}`,
+          accent: BRAND.amber,
+          tint: '#FFFBEB',
+          Icon: Store,
+        },
+        {
+          label: 'Vendor Collections',
+          value: formatInr(metrics.vendorCollections),
+          accent: BRAND.green,
+          tint: '#ECFDF5',
+          Icon: UserCheck,
+        },
+        {
+          label: 'Total Collection',
+          value: formatInr(metrics.totalCollection),
+          accent: BRAND.greenDark,
+          tint: '#ECFDF5',
+          Icon: Wallet,
+        },
+        {
+          label: 'Total Shopping Amount',
+          value: formatInr(metrics.totalShoppingAmount),
+          accent: BRAND.navy,
+          tint: '#E2E8F0',
+          Icon: ShoppingCart,
+        },
+        {
+          label: 'Gross Profit',
+          value: formatInr(metrics.grossProfit),
+          badge: 'Net Margin Earned',
+          accent: BRAND.greenDark,
+          tint: '#ECFDF5',
+          Icon: TrendingUp,
+        },
+      ],
     },
   ];
 
-  const row2Cards = [
-    {
-      label: 'Monthly Credits',
-      value: formatInr(metrics.monthlyCredits),
-      colors: [BRAND.indigo, BRAND.indigoLight] as [string, string],
-      Icon: CreditCard,
-    },
-    {
-      label: 'Customer Referral Points',
-      value: formatInr(metrics.customerReferralPoints),
-      colors: [BRAND.violet, '#EC4899'] as [string, string],
-      Icon: Share2,
-    },
-    {
-      label: 'Agent Referral Points',
-      value: formatInr(metrics.agentReferralPoints),
-      colors: ['#6D28D9', '#9333EA'] as [string, string],
-      Icon: Share2,
-    },
-    {
-      label: 'Total Allocated Points',
-      value: formatInr(metrics.totalAllocatedPoints),
-      badge: 'Total Liability Summary',
-      colors: [BRAND.navy, '#1E3A8A'] as [string, string],
-      Icon: Layers,
-    },
-  ];
-
-  const row3Cards = [
-    {
-      label: 'Vendor Outstanding',
-      value: formatInr(metrics.vendorOutstanding),
-      badge: `Token ${formatInr(metrics.vendorOutstandingToken)} • Discount ${formatInr(metrics.vendorOutstandingDiscount)}`,
-      colors: [BRAND.amber, '#FBBF24'] as [string, string],
-      Icon: Store,
-    },
-    {
-      label: 'Vendor Collections',
-      value: formatInr(metrics.vendorCollections),
-      colors: [BRAND.sky, '#38BDF8'] as [string, string],
-      Icon: UserCheck,
-    },
-    {
-      label: 'Total Collection',
-      value: formatInr(metrics.totalCollection),
-      colors: [BRAND.greenDark, BRAND.green] as [string, string],
-      Icon: Wallet,
-    },
-  ];
-
-  const row4Cards = [
-    {
-      label: 'Total Shopping Amount',
-      value: formatInr(metrics.totalShoppingAmount),
-      colors: [BRAND.navy, '#1E293B'] as [string, string],
-      Icon: ShoppingCart,
-    },
-    {
-      label: 'Points Used',
-      value: formatInr(metrics.pointsUsed),
-      colors: ['#D97706', BRAND.amber] as [string, string],
-      Icon: Tag,
-    },
-    {
-      label: 'Gross Profit',
-      value: formatInr(metrics.grossProfit),
-      colors: [BRAND.teal, BRAND.green] as [string, string],
-      Icon: TrendingUp,
-    },
-  ];
-
-  const renderKpiRow = (cards: any[], cols: number) => (
-    <View style={styles.kpiRow}>
-      {cards.map((c) => {
-        const IconComp = c.Icon;
-        const cardWidth = isWide
-          ? cols === 4
-            ? '24.1%'
-            : '32.4%'
-          : cols === 4
-          ? '48.5%'
-          : '100%';
-        return (
-          <LinearGradient
-            key={c.label}
-            colors={c.colors}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.kpiCard, { width: cardWidth }]}
-          >
-            <View style={styles.kpiIconWrap}>
-              <IconComp size={20} color="#FFFFFF" />
+  const renderKpiSection = (section: (typeof kpiSections)[0]) => (
+    <View key={section.heading} style={styles.kpiSectionWrap}>
+      <Text style={styles.kpiSectionHeading}>{section.heading}</Text>
+      <View style={styles.kpiRow}>
+        {section.cards.map((c) => {
+          const IconComp = c.Icon;
+          const isHighlightLast = section.cards.length === 5 && c.label === 'Gross Profit';
+          const cardWidth = isWide
+            ? isHighlightLast
+              ? '100%'
+              : '24%'
+            : isHighlightLast
+            ? '100%'
+            : '48.4%';
+          return (
+            <View
+              key={c.label}
+              style={[styles.kpiCard, { width: cardWidth }]}
+            >
+              <View style={[styles.kpiAccentTop, { backgroundColor: c.accent }]} />
+              <View style={[styles.kpiIconWrap, { backgroundColor: c.tint }]}>
+                <IconComp size={20} color={c.accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.kpiValue} numberOfLines={1}>
+                  {c.value}
+                </Text>
+                <Text style={styles.kpiLabel}>{c.label}</Text>
+                {c.badge ? (
+                  <View style={[styles.kpiPill, { backgroundColor: c.tint }]}>
+                    <Text style={[styles.kpiPillText, { color: c.accent }]}>{c.badge}</Text>
+                  </View>
+                ) : null}
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.kpiValue} numberOfLines={1}>
-                {c.value}
-              </Text>
-              <Text style={styles.kpiLabel}>{c.label}</Text>
-              {c.badge ? (
-                <View style={styles.kpiPill}>
-                  <Text style={styles.kpiPillText}>{c.badge}</Text>
-                </View>
-              ) : null}
-            </View>
-          </LinearGradient>
-        );
-      })}
+          );
+        })}
+      </View>
     </View>
   );
 
@@ -366,8 +399,8 @@ export const FinancialReportPage: React.FC = () => {
     onSelectIdx: (i: number) => void,
     tooltipFormatter: (idx: number) => string[],
   ) => {
-    const chartW = Math.max(320, labels.length * (labels.length > 15 ? 24 : 52));
-    const chartH = 170;
+    const chartW = Math.max(isWide ? 560 : 340, labels.length * (labels.length > 15 ? 28 : 64));
+    const chartH = 240;
     const padL = 16;
     const padR = 16;
     const padT = 16;
@@ -399,8 +432,12 @@ export const FinancialReportPage: React.FC = () => {
           </View>
         ) : null}
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ flexGrow: 1 }}
+        >
+          <View style={{ flex: 1, minWidth: chartW }}>
             <Svg width={chartW} height={chartH}>
               {[0, 0.25, 0.5, 0.75, 1].map((r, i) => {
                 const y = padT + innerH * r;
@@ -530,24 +567,12 @@ export const FinancialReportPage: React.FC = () => {
 
           <View style={[styles.filterField, { width: isWide ? '18%' : '48%' }]}>
             <Text style={styles.filterLabel}>Start Date</Text>
-            <TextInput
-              style={styles.filterInput}
-              value={startDate}
-              onChangeText={setStartDate}
-              placeholder="DD-MM-YYYY"
-              placeholderTextColor={BRAND.muted}
-            />
+            <DatePickerInput value={startDate} onChange={setStartDate} />
           </View>
 
           <View style={[styles.filterField, { width: isWide ? '18%' : '48%' }]}>
             <Text style={styles.filterLabel}>End Date</Text>
-            <TextInput
-              style={styles.filterInput}
-              value={endDate}
-              onChangeText={setEndDate}
-              placeholder="DD-MM-YYYY"
-              placeholderTextColor={BRAND.muted}
-            />
+            <DatePickerInput value={endDate} onChange={setEndDate} />
           </View>
 
           <View style={styles.filterActions}>
@@ -571,11 +596,8 @@ export const FinancialReportPage: React.FC = () => {
         </View>
       ) : (
         <>
-          {/* 13 KPI Cards (4 Branded Rows) */}
-          {renderKpiRow(row1Cards, 3)}
-          {renderKpiRow(row2Cards, 4)}
-          {renderKpiRow(row3Cards, 3)}
-          {renderKpiRow(row4Cards, 3)}
+          {/* 13 KPI Cards (Uniform WOMART 4-Column Sections) */}
+          {kpiSections.map(renderKpiSection)}
 
           {/* Points Purchase Analytics & Status Distribution */}
           <View style={[styles.twoCol, isWide && styles.twoColWide]}>
@@ -659,8 +681,12 @@ export const FinancialReportPage: React.FC = () => {
             </View>
             {renderDataSourceStrip()}
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-              <View style={{ minWidth: 740, width: '100%' }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={true}
+              contentContainerStyle={{ flexGrow: 1, width: '100%' }}
+            >
+              <View style={{ minWidth: 740, width: '100%', flex: 1 }}>
                 <View style={styles.tHead}>
                   <Text style={[styles.tHeadCell, { width: 64 }]}>Rank</Text>
                   <Text style={[styles.tHeadCell, { flex: 1.4 }]}>Customer Name</Text>
@@ -764,8 +790,12 @@ export const FinancialReportPage: React.FC = () => {
               </View>
             ) : null}
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={styles.barChartRow}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ flexGrow: 1, width: '100%' }}
+            >
+              <View style={[styles.barChartRow, { flex: 1, width: '100%' }]}>
                 {revenueMonthly.map((m, i) => {
                   const maxRev = Math.max(
                     1,
@@ -885,7 +915,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
-    paddingBottom: 36,
+    paddingBottom: 115,
     gap: 14,
   },
   pageHeader: {
@@ -979,42 +1009,62 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: BRAND.muted,
   },
+  kpiSectionWrap: {
+    gap: 8,
+  },
+  kpiSectionHeading: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: BRAND.navy,
+    letterSpacing: 0.3,
+  },
   kpiRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
-    justifyContent: 'space-between',
+    gap: 12,
+    justifyContent: 'flex-start',
   },
   kpiCard: {
-    borderRadius: 15,
+    backgroundColor: BRAND.surface,
+    borderRadius: 14,
     padding: 16,
+    minHeight: 112,
+    borderWidth: 1,
+    borderColor: BRAND.border,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  kpiAccentTop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
   },
   kpiIconWrap: {
     width: 42,
     height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   kpiValue: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: BRAND.navy,
   },
   kpiLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: 'rgba(255,255,255,0.9)',
+    color: BRAND.muted,
     marginTop: 2,
   },
   kpiPill: {
     alignSelf: 'flex-start',
     marginTop: 6,
-    backgroundColor: 'rgba(255,255,255,0.2)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 999,
@@ -1022,7 +1072,6 @@ const styles = StyleSheet.create({
   kpiPillText: {
     fontSize: 10.5,
     fontWeight: '700',
-    color: '#FFFFFF',
   },
   twoCol: {
     gap: 14,
@@ -1200,24 +1249,26 @@ const styles = StyleSheet.create({
   barChartRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    height: 170,
-    paddingHorizontal: 8,
+    justifyContent: 'space-around',
+    height: 240,
+    paddingHorizontal: 12,
     borderBottomWidth: 1,
     borderBottomColor: BRAND.border,
     gap: 16,
   },
   revBarGroup: {
     alignItems: 'center',
+    flex: 1,
     minWidth: 44,
   },
   revBarsPair: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 4,
-    height: 140,
+    gap: 5,
+    height: 200,
   },
   revBar: {
-    width: 10,
+    width: 14,
     borderTopLeftRadius: 4,
     borderTopRightRadius: 4,
   },

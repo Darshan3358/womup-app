@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { ApiService } from '../../services/api';
+import { DatePickerInput } from '../../components/common/DatePickerInput';
 
 const BRAND = {
   pink: '#FF3B98',
@@ -349,12 +350,12 @@ export const TransactionPage: React.FC = () => {
 
           <View style={[styles.filterField, { width: isWide ? '20%' : '48%' }]}>
             <Text style={styles.filterLabel}>Start Date</Text>
-            <TextInput style={styles.filterInput} value={startDate} onChangeText={setStartDate} />
+            <DatePickerInput value={startDate} onChange={setStartDate} />
           </View>
 
           <View style={[styles.filterField, { width: isWide ? '20%' : '48%' }]}>
             <Text style={styles.filterLabel}>End Date</Text>
-            <TextInput style={styles.filterInput} value={endDate} onChangeText={setEndDate} />
+            <DatePickerInput value={endDate} onChange={setEndDate} />
           </View>
 
           <View style={styles.filterActions}>
@@ -496,8 +497,8 @@ export const TransactionPage: React.FC = () => {
             <Text style={styles.loadingText}>Loading transaction ledger...</Text>
           </View>
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-            <View style={{ minWidth: 940, width: '100%' }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }}>
+            <View style={{ minWidth: 940, width: '100%', flex: 1 }}>
               {/* Table Header */}
               <View style={styles.tHead}>
                 {(
@@ -713,7 +714,7 @@ export const TransactionPage: React.FC = () => {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BRAND.slateBg },
-  content: { padding: 16, paddingBottom: 36, gap: 14 },
+  content: { padding: 16, paddingBottom: 115, gap: 14 },
   pageEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2, color: BRAND.pink },
   pageTitle: { fontSize: 20, fontWeight: '800', color: BRAND.navy },
   filterCard: {

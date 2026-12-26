@@ -27,6 +27,7 @@ import {
   Info,
 } from 'lucide-react-native';
 import { ApiService } from '../../services/api';
+import { DatePickerInput } from '../../components/common/DatePickerInput';
 
 const BRAND = {
   pink: '#FF3B98',
@@ -139,8 +140,8 @@ export const AgentDashboardsPage: React.FC = () => {
             </View>
           ))}
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, width: '100%' }}>
+          <View style={{ flex: 1, minWidth: chartW }}>
             <Svg width={chartW} height={chartH}>
               {[0, 0.25, 0.5, 0.75, 1].map((r, i) => (
                 <SvgLine
@@ -215,8 +216,8 @@ export const AgentDashboardsPage: React.FC = () => {
             <Text style={styles.legendText}>Achieved</Text>
           </View>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View style={styles.barRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, width: '100%' }}>
+          <View style={[styles.barRow, { flex: 1, width: '100%' }]}>
             {items.map((m) => (
               <View key={m.label} style={styles.barGroup}>
                 <View style={styles.barPair}>
@@ -306,11 +307,11 @@ export const AgentDashboardsPage: React.FC = () => {
           </View>
           <View style={[styles.filterField, { width: isWide ? '18%' : '48%' }]}>
             <Text style={styles.filterLabel}>Start Date</Text>
-            <TextInput style={styles.filterInput} value={startDate} onChangeText={setStartDate} />
+            <DatePickerInput value={startDate} onChange={setStartDate} />
           </View>
           <View style={[styles.filterField, { width: isWide ? '18%' : '48%' }]}>
             <Text style={styles.filterLabel}>End Date</Text>
-            <TextInput style={styles.filterInput} value={endDate} onChangeText={setEndDate} />
+            <DatePickerInput value={endDate} onChange={setEndDate} />
           </View>
 
           <View style={styles.filterActions}>
@@ -441,8 +442,8 @@ export const AgentDashboardsPage: React.FC = () => {
           {/* Table 1: Transaction List */}
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Transaction List</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={true} style={{ marginTop: 10 }}>
-              <View style={{ minWidth: 880, width: '100%' }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }} style={{ marginTop: 10 }}>
+              <View style={{ minWidth: 880, width: '100%', flex: 1 }}>
                 <View style={styles.tHead}>
                   {['ID', 'Date', 'Agent', 'Amount', 'Agent Amount', 'Vendor Amount', 'Customer Amount', 'Agent %', 'Remark', 'Available Balance'].map((h) => (
                     <Text key={h} style={[styles.tHeadCell, { flex: 1 }]}>{h}</Text>
@@ -473,8 +474,8 @@ export const AgentDashboardsPage: React.FC = () => {
           {/* Table 2: Collection List */}
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Collection List</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={true} style={{ marginTop: 10 }}>
-              <View style={{ minWidth: 1050, width: '100%' }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }} style={{ marginTop: 10 }}>
+              <View style={{ minWidth: 1050, width: '100%', flex: 1 }}>
                 <View style={styles.tHead}>
                   {['ID', 'Date', 'Time', 'Agent', 'Vendor', 'Amount', 'Tokens', 'Payment Type', 'Status', 'Collected Amount', 'Collected By', 'Remark', 'Image', 'Admin Remark'].map((h) => (
                     <Text key={h} style={[styles.tHeadCell, { flex: 1 }]}>{h}</Text>
@@ -511,8 +512,8 @@ export const AgentDashboardsPage: React.FC = () => {
           {/* Table 3: Target Details */}
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Target Details</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={true} style={{ marginTop: 10 }}>
-              <View style={{ minWidth: 780, width: '100%' }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }} style={{ marginTop: 10 }}>
+              <View style={{ minWidth: 780, width: '100%', flex: 1 }}>
                 <View style={styles.tHead}>
                   {['Date', 'Vendor Target', 'Vendor Achieved', 'Vendor %', 'Customer Target', 'Customer Achieved', 'Customer %', 'Status'].map((h) => (
                     <Text key={h} style={[styles.tHeadCell, { flex: 1 }]}>{h}</Text>
@@ -549,8 +550,8 @@ export const AgentDashboardsPage: React.FC = () => {
           {/* Table 4: Customers */}
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Customers</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={true} style={{ marginTop: 10 }}>
-              <View style={{ minWidth: 680, width: '100%' }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }} style={{ marginTop: 10 }}>
+              <View style={{ minWidth: 680, width: '100%', flex: 1 }}>
                 <View style={styles.tHead}>
                   <Text style={[styles.tHeadCell, { width: 80 }]}>ID</Text>
                   <Text style={[styles.tHeadCell, { flex: 1.5 }]}>Name</Text>
@@ -580,8 +581,8 @@ export const AgentDashboardsPage: React.FC = () => {
           {/* Table 5: Vendors */}
           <View style={styles.sectionCard}>
             <Text style={styles.sectionTitle}>Vendors</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={true} style={{ marginTop: 10 }}>
-              <View style={{ minWidth: 740, width: '100%' }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={{ flexGrow: 1, width: '100%' }} style={{ marginTop: 10 }}>
+              <View style={{ minWidth: 740, width: '100%', flex: 1 }}>
                 <View style={styles.tHead}>
                   <Text style={[styles.tHeadCell, { width: 70 }]}>ID</Text>
                   <Text style={[styles.tHeadCell, { flex: 1.4 }]}>Firm Name</Text>
@@ -617,7 +618,7 @@ export const AgentDashboardsPage: React.FC = () => {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BRAND.slateBg },
-  content: { padding: 16, paddingBottom: 36, gap: 14 },
+  content: { padding: 16, paddingBottom: 115, gap: 14 },
   pageEyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 1.2, color: BRAND.pink },
   pageTitle: { fontSize: 20, fontWeight: '800', color: BRAND.navy },
   filterCard: { backgroundColor: BRAND.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: BRAND.border },
