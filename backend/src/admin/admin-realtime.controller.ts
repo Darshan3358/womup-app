@@ -1637,6 +1637,442 @@ export class AdminRealtimeController {
   }
 
   /**
+   * Vendor Dashboard (Revenue Analytics Year, Transaction List, Purchase List)
+   */
+  @Get([
+    'api/v1/admin/vendor-dashboard',
+    'api/admin/vendor-dashboard',
+    'admin/vendor-dashboard',
+  ])
+  @ApiOperation({ summary: 'Get Vendor Dashboard Revenue Analytics, Transaction List, and Purchase List' })
+  async getVendorDashboard(
+    @Query('vendorQuery') vendorQueryRaw?: string,
+    @Query('city') city?: string,
+    @Query('year') yearRaw?: string,
+  ) {
+    const db = this.db;
+    const now = new Date();
+    const targetYear = yearRaw && /^\d{4}$/.test(yearRaw.trim()) ? Number(yearRaw.trim()) : now.getFullYear();
+    const q = (vendorQueryRaw || '').trim();
+    const cityFilter = city && !city.toLowerCase().startsWith('all') ? city.trim().toLowerCase() : '';
+
+    const vendorFilter: any = {};
+    if (cityFilter) vendorFilter.city = new RegExp(cityFilter, 'i');
+    if (q) {
+      vendorFilter.$or = [
+        { vendorCode: new RegExp(q, 'i') },
+        { ownerPhone: new RegExp(q, 'i') },
+        { storeName: new RegExp(q, 'i') },
+      ];
+    }
+
+    const matchingVendors = await db.collection('vendors').find(vendorFilter).toArray().catch(() => []);
+    const vendorMap = new Map<string, any>();
+    for (const v of matchingVendors as any[]) vendorMap.set(String(v._id), v);
+
+    const hasScope = Boolean(q || cityFilter);
+    const vendorIds = (matchingVendors as any[]).map((v) => v._id);
+
+    const txFilter: any = hasScope
+      ? { $or: [{ vendorId: { $in: vendorIds } }, { vendorId: { $in: vendorIds.map(String) } }] }
+      : {};
+
+    const [vendorTxs, collections] = await Promise.all([
+      db.collection('vendor_transactions').find(txFilter).sort({ createdAt: 1 }).toArray().catch(() => []),
+      db.collection('vendor_collection_requests').find(txFilter).sort({ createdAt: 1 }).toArray().catch(() => []),
+    ]);
+
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const revenueMonthly = monthNames.map((label) => ({
+      label,
+      totalSales: 0,
+      collections: 0,
+      pointsUsed: 0,
+    }));
+
+    let runningBalance = 0;
+    const transactions: any[] = [];
+    const purchases: any[] = [];
+
+    for (const tx of vendorTxs as any[]) {
+      const dt = tx.createdAt ? new Date(tx.createdAt) : new Date();
+      const totalAmt = Number(tx.billAmount || tx.totalAmount || 0);
+      const ptsUsed = Number(tx.coinsUsed || tx.pointsUsed || 0);
+      const pct = Number(tx.vendorCustomerPersantage || tx.coinPercent || tx.commissionPercent || 10);
+      const vendorAmt = Number(tx.vendorAmount ?? (totalAmt * pct) / 100);
+
+      if (!isNaN(dt.getTime()) && dt.getFullYear() === targetYear) {
+        revenueMonthly[dt.getMonth()].totalSales += totalAmt;
+        revenueMonthly[dt.getMonth()].pointsUsed += ptsUsed;
+      }
+
+      runningBalance += vendorAmt;
+      const vDoc = vendorMap.get(String(tx.vendorId));
+
+      transactions.push({
+        id: String(tx.legacyId || String(tx._id).slice(-6)).toUpperCase(),
+        date: dt.toLocaleDateString('en-GB').replace(/\//g, '-'),
+        time: dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        type: 'Credit',
+        purchaseId: String(tx.purchaseCode || tx.legacyId || String(tx._id).slice(-4)).toUpperCase(),
+        totalAmount: totalAmt,
+        vendorAmount: vendorAmt,
+        vendorPct: `${pct.toFixed(2)}%`,
+        remark: tx.remarks || `Sale ₹${totalAmt} to ${tx.customerName || 'Customer'}`,
+        availableBalance: runningBalance,
+        createdAt: dt,
+      });
+
+      purchases.push({
+        id: String(tx.purchaseCode || tx.legacyId || String(tx._id).slice(-4)).toUpperCase(),
+        status: tx.status || 'Approved',
+        date: dt.toLocaleDateString('en-GB').replace(/\//g, '-'),
+        time: dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+        customerName: tx.customerName || 'Customer',
+        customerNumber: tx.customerPhone || tx.customerMobile || '-',
+        customerCode: tx.customerCode || '-',
+        vendorName: tx.storeName || vDoc?.storeName || 'Vendor',
+        vendorNumber: vDoc?.ownerPhone || '-',
+        vendorCode: vDoc?.vendorCode || '-',
+        agentName: tx.agentName || '-',
+        agentNumber: tx.agentPhone || '',
+        agentCode: tx.agentCode || '',
+        totalAmount: totalAmt,
+        createdAt: dt,
+      });
+    }
+
+    for (const col of collections as any[]) {
+      const dt = col.createdAt ? new Date(col.createdAt) : new Date();
+      const amt = Number(col.amount || 0);
+      if (
+        ['COLLECTED', 'APPROVED', 'COMPLETED'].includes(String(col.status || '').toUpperCase()) &&
+        !isNaN(dt.getTime()) &&
+        dt.getFullYear() === targetYear
+      ) {
+        revenueMonthly[dt.getMonth()].collections += amt;
+      }
+    }
+
+    transactions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    purchases.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    return {
+      success: true,
+      year: targetYear,
+      revenueMonthly,
+      transactions: transactions.slice(0, 200),
+      purchases: purchases.slice(0, 200),
+    };
+  }
+
+  /**
+   * Customer Dashboard (10 KPIs, 4 Charts, Points Purchase History, Purchase History, Referrals, Credit/Debit Ledger)
+   */
+  @Get([
+    'api/v1/admin/customer-dashboard',
+    'api/admin/customer-dashboard',
+    'admin/customer-dashboard',
+  ])
+  @ApiOperation({ summary: 'Get complete Customer Dashboard KPIs, charts, referrals, and transactions' })
+  async getCustomerDashboard(
+    @Query('customerQuery') customerQueryRaw?: string,
+    @Query('startDate') startDateStr?: string,
+    @Query('endDate') endDateStr?: string,
+  ) {
+    const db = this.db;
+    const q = (customerQueryRaw || '').trim();
+    if (!q) {
+      return { success: true, found: false, customer: null };
+    }
+
+    const now = new Date();
+    const parseFlexDate = (raw?: string, endOfDay = false): Date | null => {
+      if (!raw) return null;
+      const clean = raw.trim();
+      let d: Date | null = null;
+      const dmy = clean.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+      if (dmy) d = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+      else {
+        const parsed = new Date(clean);
+        if (!isNaN(parsed.getTime())) d = parsed;
+      }
+      if (!d || isNaN(d.getTime())) return null;
+      if (endOfDay) d.setHours(23, 59, 59, 999);
+      else d.setHours(0, 0, 0, 0);
+      return d;
+    };
+
+    const startDate =
+      parseFlexDate(startDateStr, false) || new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    const endDate =
+      parseFlexDate(endDateStr, true) || new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+    const user: any = await db.collection('users').findOne({
+      $or: [
+        { referralCode: new RegExp(`^${q}$`, 'i') },
+        { phoneNumber: new RegExp(`^${q}$`, 'i') },
+        { phone: new RegExp(`^${q}$`, 'i') },
+      ],
+    });
+
+    if (!user) {
+      return { success: true, found: false, customer: null };
+    }
+
+    const customerCode = user.referralCode || '-';
+    const currentBalance = Number(user.shoppingCoins ?? user.walletBalance ?? 0);
+
+    const [incomeTxs, vendorTxs, pointsPurchases, referredUsers, allVendors] = await Promise.all([
+      db
+        .collection('income_transactions')
+        .find({ $or: [{ userId: user._id }, { userId: String(user._id) }] })
+        .toArray()
+        .catch(() => []),
+      db
+        .collection('vendor_transactions')
+        .find({ $or: [{ customerId: user._id }, { customerId: String(user._id) }, { userId: user._id }] })
+        .toArray()
+        .catch(() => []),
+      db
+        .collection('points_purchases')
+        .find({ $or: [{ userId: user._id }, { userId: String(user._id) }, { customerCode: new RegExp(`^${customerCode}$`, 'i') }] })
+        .toArray()
+        .catch(() => []),
+      db
+        .collection('users')
+        .find({ sponsorCode: new RegExp(`^${customerCode}$`, 'i') })
+        .sort({ createdAt: -1 })
+        .toArray()
+        .catch(() => []),
+      db.collection('vendors').find({}, { projection: { storeName: 1, vendorCode: 1, ownerPhone: 1 } }).toArray().catch(() => []),
+    ]);
+
+    const vendorMap = new Map<string, any>();
+    for (const v of allVendors as any[]) vendorMap.set(String(v._id), v);
+
+    const inRange = (dRaw: any) => {
+      if (!dRaw) return false;
+      const d = new Date(dRaw);
+      return !isNaN(d.getTime()) && d >= startDate && d <= endDate;
+    };
+
+    const scopedIncome = (incomeTxs as any[]).filter((t) => inRange(t.createdAt));
+    const scopedPurchases = (vendorTxs as any[]).filter((t) => inRange(t.createdAt));
+    const scopedPp = (pointsPurchases as any[]).filter((t) => inRange(t.createdAt));
+    const scopedReferrals = (referredUsers as any[]).filter((u) => inRange(u.createdAt));
+
+    let totalPointsEarned = 0;
+    let totalPointsCredits = 0;
+    let totalPointsReferrals = 0;
+    let totalPointsUsed = 0;
+    const ledgerRows: any[] = [];
+
+    for (const tx of scopedIncome) {
+      const amt = Number(tx.amount || tx.coins || 0);
+      const isDebit = String(tx.direction || tx.txType || '').toUpperCase() === 'DEBIT' || amt < 0;
+      const absAmt = Math.abs(amt);
+      if (isDebit) {
+        totalPointsUsed += absAmt;
+      } else {
+        totalPointsEarned += absAmt;
+        totalPointsCredits += absAmt;
+        if (String(tx.type || tx.category || '').toUpperCase().includes('REFERRAL')) {
+          totalPointsReferrals += absAmt;
+        }
+      }
+      const dt = tx.createdAt ? new Date(tx.createdAt) : new Date();
+      ledgerRows.push({
+        date: dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        type: isDebit ? 'Points Used' : 'Credits Earned',
+        description: tx.remarks || tx.description || tx.title || tx.type || 'Credit',
+        points: absAmt,
+        amount: absAmt,
+        isDebit,
+        createdAt: dt,
+      });
+    }
+
+    const purchaseHistory: any[] = [];
+    for (const vtx of scopedPurchases) {
+      const bill = Number(vtx.billAmount || vtx.totalAmount || 0);
+      const ptsUsed = Number(vtx.coinsUsed || vtx.pointsUsed || 0);
+      const custPct = Number(vtx.customerPercent || vtx.coinPercent || 10);
+      const vendPct = Number(vtx.vendorPercent || vtx.commissionPercent || 15);
+      const adminCol = Number(vtx.adminCollection || (bill * vendPct) / 100);
+      const netAmt = Number(vtx.netAmount || bill - adminCol);
+      const vDoc = vendorMap.get(String(vtx.vendorId));
+      const dt = vtx.createdAt ? new Date(vtx.createdAt) : new Date();
+
+      totalPointsUsed += ptsUsed;
+
+      purchaseHistory.push({
+        status: vtx.status || 'Approved',
+        date: dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+        vendor: vtx.storeName || vDoc?.storeName || 'Partner Store',
+        code: vDoc?.vendorCode || vtx.vendorCode || '-',
+        number: vDoc?.ownerPhone || '-',
+        billAmount: bill,
+        customerPct: `${custPct.toFixed(2)}%`,
+        pointsUsed: ptsUsed,
+        vendorPct: `${vendPct.toFixed(2)}%`,
+        adminCollection: adminCol,
+        netAmount: netAmt,
+        createdAt: dt,
+      });
+
+      if (ptsUsed > 0) {
+        ledgerRows.push({
+          date: dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+          type: 'Points Used',
+          description: `Purchase ₹${bill} at ${vtx.storeName || vDoc?.storeName || 'Store'} (${vtx.status || 'Approved'})`,
+          points: ptsUsed,
+          amount: bill,
+          isDebit: true,
+          createdAt: dt,
+        });
+      }
+    }
+
+    let ppSuccessful = 0;
+    let ppPending = 0;
+    let ppFailed = 0;
+    let totalPurchasedInr = 0;
+    let totalPurchasedPoints = 0;
+    const pointsPurchaseHistory: any[] = [];
+
+    for (const pp of scopedPp) {
+      const st = String(pp.status || 'Pending').toUpperCase();
+      const inr = Number(pp.amountInr || pp.amount || 0);
+      const pts = Number(pp.points || pp.coins || inr);
+      if (['SUCCESS', 'COMPLETED', 'APPROVED', 'PAID'].includes(st)) {
+        ppSuccessful += 1;
+        totalPurchasedInr += inr;
+        totalPurchasedPoints += pts;
+      } else if (['FAILED', 'REJECTED'].includes(st)) {
+        ppFailed += 1;
+      } else {
+        ppPending += 1;
+      }
+      const dt = pp.createdAt ? new Date(pp.createdAt) : new Date();
+      pointsPurchaseHistory.push({
+        date: dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+        time: dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+        amountInr: inr,
+        points: pts,
+        status: pp.status || 'Pending',
+        paymentId: pp.paymentId || pp.razorpayPaymentId || '-',
+      });
+    }
+
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const targetYear = startDate.getFullYear();
+    const monthlyPointsPurchase = monthNames.map((label) => ({ label, revenue: 0, points: 0, transactions: 0 }));
+    const monthlyPointsOverview = monthNames.map((label) => ({ label, earned: 0, used: 0 }));
+    const monthlyPurchaseAmount = monthNames.map((label) => ({ label, amount: 0 }));
+
+    for (const tx of scopedIncome) {
+      const dt = new Date(tx.createdAt);
+      if (isNaN(dt.getTime()) || dt.getFullYear() !== targetYear) continue;
+      const amt = Math.abs(Number(tx.amount || tx.coins || 0));
+      const isDebit = String(tx.direction || '').toUpperCase() === 'DEBIT' || Number(tx.amount || 0) < 0;
+      if (isDebit) monthlyPointsOverview[dt.getMonth()].used += amt;
+      else monthlyPointsOverview[dt.getMonth()].earned += amt;
+    }
+
+    for (const vtx of scopedPurchases) {
+      const dt = new Date(vtx.createdAt);
+      if (isNaN(dt.getTime()) || dt.getFullYear() !== targetYear) continue;
+      monthlyPurchaseAmount[dt.getMonth()].amount += Number(vtx.billAmount || vtx.totalAmount || 0);
+      monthlyPointsOverview[dt.getMonth()].used += Number(vtx.coinsUsed || vtx.pointsUsed || 0);
+    }
+
+    for (const pp of scopedPp) {
+      const dt = new Date(pp.createdAt);
+      if (isNaN(dt.getTime()) || dt.getFullYear() !== targetYear) continue;
+      monthlyPointsPurchase[dt.getMonth()].revenue += Number(pp.amountInr || pp.amount || 0);
+      monthlyPointsPurchase[dt.getMonth()].points += Number(pp.points || pp.coins || 0);
+      monthlyPointsPurchase[dt.getMonth()].transactions += 1;
+    }
+
+    const daysInStartMonth = new Date(startDate.getFullYear(), startDate.getMonth() + 1, 0).getDate();
+    const dailyPointsActivity = Array.from({ length: daysInStartMonth }, (_, i) => {
+      const day = i + 1;
+      let earned = 0;
+      let used = 0;
+      for (const l of ledgerRows) {
+        const d = new Date(l.createdAt);
+        if (d.getFullYear() === startDate.getFullYear() && d.getMonth() === startDate.getMonth() && d.getDate() === day) {
+          if (l.isDebit) used += l.points;
+          else earned += l.points;
+        }
+      }
+      return {
+        label: `${String(day).padStart(2, '0')} ${monthNames[startDate.getMonth()]}`,
+        earned,
+        used,
+      };
+    });
+
+    ledgerRows.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    purchaseHistory.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    const fmtDate = (d: Date) =>
+      d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+    return {
+      success: true,
+      found: true,
+      customer: {
+        id: String(user._id),
+        name: user.fullName || 'Customer',
+        code: customerCode,
+        mobile: user.phoneNumber || user.phone || '-',
+        currentBalance,
+        periodLabel: `${fmtDate(startDate)} – ${fmtDate(endDate)}`,
+        startMonthLabel: startDate.toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+      },
+      kpis: {
+        totalPointsEarned,
+        totalPointsCredits,
+        totalPointsReferrals,
+        totalPointsPurchase: totalPurchasedInr,
+        totalPointsUsed,
+        referralCustomersCount: scopedReferrals.length,
+        referralPointsGiven: 0,
+        availablePoints: currentBalance,
+        totalPurchasedInr,
+        totalPurchasedPoints,
+      },
+      charts: {
+        monthlyPointsPurchase,
+        dailyPointsActivity,
+        monthlyPointsOverview,
+        monthlyPurchaseAmount,
+      },
+      pointsPurchaseSummary: {
+        successful: ppSuccessful,
+        pending: ppPending,
+        failed: ppFailed,
+        average: ppSuccessful > 0 ? totalPurchasedInr / ppSuccessful : 0,
+      },
+      pointsPurchaseHistory,
+      purchaseHistory,
+      referralPointsGivenList: [],
+      referralCustomers: (referredUsers as any[]).slice(0, 100).map((r) => ({
+        name: r.fullName || 'Customer',
+        code: r.referralCode || '-',
+        mobile: r.phoneNumber || r.phone || '-',
+        joinDate: r.createdAt
+          ? new Date(r.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+          : '-',
+        pointsEarned: 0,
+      })),
+      transactionHistory: ledgerRows.slice(0, 200),
+    };
+  }
+
+  /**
    * Daily Income Distribution - Get Execution History
    */
   @Get([

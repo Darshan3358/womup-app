@@ -188,6 +188,34 @@ export const ApiService = {
     return res.json();
   },
 
+  async getVendorDashboard(params?: {
+    vendorQuery?: string;
+    city?: string;
+    year?: string;
+  }): Promise<any> {
+    const qs = new URLSearchParams();
+    if (params?.vendorQuery) qs.set('vendorQuery', params.vendorQuery);
+    if (params?.city) qs.set('city', params.city);
+    if (params?.year) qs.set('year', params.year);
+    const res = await fetch(`${API_BASE_URL}/api/admin/vendor-dashboard?${qs.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+
+  async getCustomerDashboard(params: {
+    customerQuery: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<any> {
+    const qs = new URLSearchParams();
+    qs.set('customerQuery', params.customerQuery);
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
+    const res = await fetch(`${API_BASE_URL}/api/admin/customer-dashboard?${qs.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  },
+
   getInitialData(): LiveDbData {
     return {
       customers: [],
