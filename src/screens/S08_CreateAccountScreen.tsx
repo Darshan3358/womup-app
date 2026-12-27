@@ -107,6 +107,14 @@ export const S08_CreateAccountScreen: React.FC = () => {
   const [sponsorName, setSponsorName] = useState<string>('');
   const [sponsorStatusText, setSponsorStatusText] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const justVerifiedAutoTriggeredRef = useRef(false);
+
+  // Reset stale OTP verification flag on fresh entry without verificationId
+  useEffect(() => {
+    if (!authVerificationId && (user as any)?.isOtpVerified) {
+      setUser({ ...user, isOtpVerified: false, justVerifiedOtp: false } as any);
+    }
+  }, []);
 
   // Registration Timing State
   const [timingAllowed, setTimingAllowed] = useState(true);
@@ -540,6 +548,18 @@ export const S08_CreateAccountScreen: React.FC = () => {
       return;
     }
   };
+
+  // Auto-complete registration immediately when returning from OTP Verification
+  useEffect(() => {
+    if ((user as any)?.justVerifiedOtp && authVerificationId && !justVerifiedAutoTriggeredRef.current) {
+      justVerifiedAutoTriggeredRef.current = true;
+      setUser({ ...user, justVerifiedOtp: false } as any);
+      const t = setTimeout(() => {
+        handleContinue();
+      }, 150);
+      return () => clearTimeout(t);
+    }
+  }, [(user as any)?.justVerifiedOtp, authVerificationId]);
 
   const handleCopySponsorId = async () => {
     if (!registeredSponsorId) return;

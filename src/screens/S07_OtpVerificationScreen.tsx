@@ -140,6 +140,7 @@ export const S07_OtpVerificationScreen: React.FC = () => {
             phoneNumber: res.phoneNumber || user.phoneNumber || '',
             phone: res.phone || user.phone || '',
             isOtpVerified: true,
+            justVerifiedOtp: true,
           } as any;
           setUser(nextUser);
           setActiveScreen('C08_CreateAccount');
