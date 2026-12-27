@@ -139,7 +139,8 @@ export const S07_OtpVerificationScreen: React.FC = () => {
             email: res.email || user.email || '',
             phoneNumber: res.phoneNumber || user.phoneNumber || '',
             phone: res.phone || user.phone || '',
-          };
+            isOtpVerified: true,
+          } as any;
           setUser(nextUser);
           setActiveScreen('C08_CreateAccount');
         }

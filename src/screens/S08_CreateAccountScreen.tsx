@@ -45,18 +45,19 @@ export const S08_CreateAccountScreen: React.FC = () => {
     goBack,
     setTempRegistration,
     authVerificationId,
+    setAuthVerificationId,
     tempRegistration,
   } = useApp();
-  const [firstName, setFirstName] = useState(user.firstName || (user.fullName ? user.fullName.split(' ')[0] : ''));
-  const [surname, setSurname] = useState(user.surname || (user.fullName ? user.fullName.split(' ').slice(1).join(' ') : ''));
-  const [fullName, setFullName] = useState(user.fullName || '');
-  const [email, setEmail] = useState(user.email || '');
-  const [phone, setPhone] = useState(() => (user.phoneNumber || (user as any).phone || '').replace(/\D/g, '').slice(-10));
-  const [pincode, setPincode] = useState(user.registrationPincode || '');
+  const [firstName, setFirstName] = useState(user.firstName || tempRegistration?.firstName || (user.fullName ? user.fullName.split(' ')[0] : ''));
+  const [surname, setSurname] = useState(user.surname || tempRegistration?.surname || (user.fullName ? user.fullName.split(' ').slice(1).join(' ') : ''));
+  const [fullName, setFullName] = useState(user.fullName || tempRegistration?.fullName || '');
+  const [email, setEmail] = useState(user.email || tempRegistration?.email || '');
+  const [phone, setPhone] = useState(() => (user.phoneNumber || (user as any).phone || tempRegistration?.phone || '').replace(/\D/g, '').slice(-10));
+  const [pincode, setPincode] = useState(user.registrationPincode || tempRegistration?.pincode || '');
 
   // Password fields for Account Security
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [password, setPassword] = useState((tempRegistration as any)?.password || '');
+  const [confirmPassword, setConfirmPassword] = useState((tempRegistration as any)?.password || '');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -405,10 +406,37 @@ export const S08_CreateAccountScreen: React.FC = () => {
       preferredCityId: selectedCityId || undefined,
       preferredCityName: selectedCityName,
       sponsorCode: finalSponsor,
-    });
+      password: password.trim(),
+    } as any);
 
-    // If authVerificationId is present, execute backend registration immediately
-    if (authVerificationId) {
+    const sendOtpAndNavigate = async (targetPhone: string, targetEmail: string) => {
+      if (!targetEmail && targetPhone.length !== 10) {
+        Alert.alert('Contact Required', 'Please enter a valid mobile number and email address to receive your verification OTP.');
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        const otpRes =
+          targetPhone.length === 10
+            ? await AuthService.sendOtp(targetPhone, 'SIGNUP', targetEmail || undefined)
+            : await AuthService.sendOtp(targetEmail, 'SIGNUP');
+        setIsSubmitting(false);
+        if (otpRes.success) {
+          if (otpRes.verificationId) {
+            setAuthVerificationId(otpRes.verificationId);
+          }
+          setActiveScreen('C07_OtpVerification');
+        } else {
+          Alert.alert('OTP Failed', otpRes.message || 'Could not send verification OTP. Please try again.');
+        }
+      } catch (e: any) {
+        setIsSubmitting(false);
+        Alert.alert('OTP Error', e?.message || 'Could not send verification OTP. Please check your internet connection.');
+      }
+    };
+
+    // Only execute backend registration if OTP has actually been verified for this session
+    if (authVerificationId && (user as any)?.isOtpVerified) {
       setIsSubmitting(true);
       try {
         const res = await AuthService.register(
@@ -469,6 +497,10 @@ export const S08_CreateAccountScreen: React.FC = () => {
           setShowSuccessModal(true);
           return;
         } else {
+          if (res.message?.includes('verified with OTP')) {
+            await sendOtpAndNavigate(cleanPhone, email.trim());
+            return;
+          }
           const isConflict = res.message?.includes('already registered') || res.message?.includes('already exists') || res.message?.includes('Delivery') || res.message?.includes('Store') || res.message?.includes('Vendor');
           Alert.alert(
             isConflict ? 'Account Already Exists' : 'Registration Notice',
@@ -486,6 +518,10 @@ export const S08_CreateAccountScreen: React.FC = () => {
         setIsSubmitting(false);
         console.warn('Registration error:', e);
         const msg = e?.message || 'Could not complete registration. Please check your network and try again.';
+        if (msg.includes('verified with OTP')) {
+          await sendOtpAndNavigate(cleanPhone, email.trim());
+          return;
+        }
         const isConflict = msg.includes('already registered') || msg.includes('already exists') || msg.includes('Delivery') || msg.includes('Store') || msg.includes('Vendor');
         Alert.alert(
           isConflict ? 'Account Already Exists' : 'Registration Error',
@@ -500,29 +536,7 @@ export const S08_CreateAccountScreen: React.FC = () => {
         return;
       }
     } else {
-      // Send OTP to BOTH Mobile Number AND Email so user receives verification code on both
-      const cleanEmail = email.trim();
-      const cleanPhone = (user.phoneNumber || user.phone || phone || '').replace(/\D/g, '').slice(-10);
-      if (!cleanEmail && cleanPhone.length !== 10) {
-        Alert.alert('Contact Required', 'Please enter a valid mobile number and email address to receive your verification OTP.');
-        return;
-      }
-      setIsSubmitting(true);
-      try {
-        const otpRes =
-          cleanPhone.length === 10
-            ? await AuthService.sendOtp(cleanPhone, 'SIGNUP', cleanEmail || undefined)
-            : await AuthService.sendOtp(cleanEmail, 'SIGNUP');
-        setIsSubmitting(false);
-        if (otpRes.success) {
-          setActiveScreen('C07_OtpVerification');
-        } else {
-          Alert.alert('OTP Failed', otpRes.message || 'Could not send verification OTP. Please try again.');
-        }
-      } catch (e: any) {
-        setIsSubmitting(false);
-        Alert.alert('OTP Error', e?.message || 'Could not send verification OTP. Please check your internet connection.');
-      }
+      await sendOtpAndNavigate(cleanPhone, email.trim());
       return;
     }
   };
