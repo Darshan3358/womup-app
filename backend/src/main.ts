@@ -161,6 +161,7 @@ async function bootstrap() {
       <div class="code-val" id="refCode">${safeCode}</div>
     </div>
     <button class="btn btn-ghost" id="copyBtn" onclick="copyCode()">Copy Referral Code</button>
+    <a class="btn btn-primary" id="openAppBtn" href="womup://r/${encodeURIComponent(safeCode)}">Open in WOMART App</a>
     ` : ''}
     <button class="btn btn-primary" id="iosBtn" onclick="openIOS()">Continue to App Store (iPhone)</button>
     <a class="btn btn-dark" id="androidBtn" href="${androidUrl}">Continue to Google Play (Android)</a>
@@ -224,10 +225,14 @@ async function bootstrap() {
       document.getElementById('statusText').innerText = 'Opening WOMART / Google Play Store...';
       if (refCode) {
         fallbackCopy(refCode);
-        var schemeUrl = 'com.womup.customerapp://?referrer=' + encodeURIComponent(refCode);
+        var schemeUrl = 'womup://r/' + encodeURIComponent(refCode);
         window.location.href = schemeUrl;
       }
-      setTimeout(function() { window.location.href = androidUrl; }, 650);
+      setTimeout(function() {
+        if (!document.hidden) {
+          window.location.href = androidUrl;
+        }
+      }, 900);
     } else if (isIOS) {
       if (refCode) fallbackCopy(refCode);
       document.getElementById('statusText').innerText = 'Tap Continue to App Store — your referral code will be copied automatically.';
@@ -256,6 +261,22 @@ async function bootstrap() {
         },
       },
     ]);
+  });
+
+  httpInstance.get('/.well-known/apple-app-site-association', (_req: any, res: any) => {
+    const appId = process.env.IOS_APP_ID || 'TEAMID.com.womup.customerapp';
+    res.setHeader('Content-Type', 'application/json');
+    return res.status(200).json({
+      applinks: {
+        apps: [],
+        details: [
+          {
+            appID: appId,
+            paths: ['/r/*', '/r'],
+          },
+        ],
+      },
+    });
   });
 
   httpInstance.get('/r/:code', (req: any, res: any) => renderReferralPage(req.params?.code || '', res));
