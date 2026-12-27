@@ -8,12 +8,13 @@ import {
   Animated,
   Dimensions,
   Platform,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { StorageService } from '../services/storageService';
-import { getAndCacheInstallReferrer } from '../utils/installReferrer';
+import { extractReferralCode, getAndCacheInstallReferrer } from '../utils/installReferrer';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -50,15 +51,24 @@ export const S01_SplashScreen: React.FC = () => {
           false
         );
 
-        if (authStateRef.current.isAuthenticated || isOnboardingDone) {
+        if (authStateRef.current.isAuthenticated) {
           setActiveScreenRef.current('Blinkit_Home');
         } else {
-          // If installed/opened via a Sponsor link, jump straight to the Registration Form
-          const refCode = await getAndCacheInstallReferrer().catch(() => null);
-          if (refCode) {
+          // If launched via a fresh referral deep link while logged out, go straight to Create Account
+          const initialUrl = await Linking.getInitialURL().catch(() => null);
+          const deepLinkCode = extractReferralCode(initialUrl);
+          if (deepLinkCode) {
+            await getAndCacheInstallReferrer().catch(() => null);
             setActiveScreenRef.current('C08_CreateAccount');
+          } else if (isOnboardingDone) {
+            setActiveScreenRef.current('Blinkit_Home');
           } else {
-            setActiveScreenRef.current('C02_Onboarding1');
+            const refCode = await getAndCacheInstallReferrer().catch(() => null);
+            if (refCode) {
+              setActiveScreenRef.current('C08_CreateAccount');
+            } else {
+              setActiveScreenRef.current('C02_Onboarding1');
+            }
           }
         }
       } catch (e) {

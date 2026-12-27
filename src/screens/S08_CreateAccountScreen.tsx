@@ -84,21 +84,16 @@ export const S08_CreateAccountScreen: React.FC = () => {
   // Auto-fill Sponsor ID from Google Play Install Referrer, deep link, or clipboard
   useEffect(() => {
     let active = true;
-    const applyInitialCode = (code?: string | null) => {
-      if (active && code && !manualSponsorEditRef.current) {
-        setSponsorCode((prev) => (prev && prev.trim().length > 0 ? prev : code));
-      }
-    };
-    const applyIncomingLinkCode = (code?: string | null) => {
+    const applyReferrerCode = (code?: string | null) => {
       if (active && code && !manualSponsorEditRef.current) {
         setSponsorCode(code);
       }
     };
 
-    getAndCacheInstallReferrer().then(applyInitialCode).catch(() => {});
+    getAndCacheInstallReferrer().then(applyReferrerCode).catch(() => {});
 
     const sub = Linking.addEventListener('url', (event) => {
-      cacheReferralCode(event?.url).then(applyIncomingLinkCode).catch(() => {});
+      cacheReferralCode(event?.url).then(applyReferrerCode).catch(() => {});
     });
 
     return () => {
