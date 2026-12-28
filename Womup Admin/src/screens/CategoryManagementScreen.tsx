@@ -562,15 +562,15 @@ export const CategoryManagementScreen: React.FC = () => {
           <View style={styles.modalCard}>
             {/* Modal Header */}
             <View style={styles.modalHeader}>
-              <View style={styles.modalHeaderLeft}>
-                <View style={[styles.modalEmojiBox, { backgroundColor: editBgColor }]}>
-                  <Text style={styles.modalEmojiText}>{editIcon || '🥦'}</Text>
+              <View style={[styles.modalHeaderLeft, { flex: 1, minWidth: 0 }]}>
+                <View style={[styles.modalEmojiBox, { backgroundColor: editBgColor, overflow: 'hidden' }]}>
+                  <Text style={styles.modalEmojiText}>{editIcon && editIcon.length <= 4 ? editIcon : '🛍️'}</Text>
                 </View>
-                <View>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={styles.modalTitle} numberOfLines={1}>
                     Edit Category: {editingCat?.name}
                   </Text>
-                  <Text style={styles.modalSubtitle}>ID: {editingCat?.id || editingCat?._id}</Text>
+                  <Text style={styles.modalSubtitle} numberOfLines={1}>ID: {editingCat?.id || editingCat?._id}</Text>
                 </View>
               </View>
               <TouchableOpacity onPress={() => setEditingCat(null)} style={styles.modalCloseBtn}>
