@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,11 +8,14 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { API_BASE_URL } from '../../services/api';
 
 export interface WomupCategoryItem {
   id: string;
   name: string;
+  slug?: string;
   bgColor: string;
+  imageUrl?: string;
   localImage?: any;
 }
 
@@ -106,6 +109,57 @@ const WomupCategoryGridComponent: React.FC<WomupCategoryGridProps> = ({
   onViewAll,
 }) => {
   const { width } = useWindowDimensions();
+  const [liveCategories, setLiveCategories] = useState<WomupCategoryItem[]>(CATEGORIES_DATA);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE_URL}/categories`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (!active) return;
+        const rows = Array.isArray(json) ? json : (json?.data || json?.categories || []);
+        if (!Array.isArray(rows) || rows.length === 0) return;
+
+        // Match against home Shop-by-Category items or show top active Admin-managed categories
+        const mapped: WomupCategoryItem[] = rows
+          .filter((c: any) => c.isActive !== false)
+          .sort((a: any, b: any) => Number(a.sortOrder ?? 99) - Number(b.sortOrder ?? 99))
+          .map((c: any) => {
+            const rawName = String(c.name || '').trim();
+            const slug = String(c.slug || '').toLowerCase();
+            const fallback = ALL_CATEGORIES_DATA.find(
+              (f) =>
+                f.name.replace('\n', ' ').toLowerCase() === rawName.toLowerCase() ||
+                (slug && f.name.replace('\n', ' ').toLowerCase().includes(slug.split('-')[0])),
+            );
+            return {
+              id: String(c.id || c._id || fallback?.id || rawName),
+              name: rawName,
+              slug,
+              bgColor: c.bgColor || fallback?.bgColor || '#F4F4FC',
+              imageUrl: c.imageUrl || c.image || undefined,
+              localImage: fallback?.localImage || CATEGORIES_DATA[9].localImage,
+            };
+          });
+
+        // Keep 9 top categories + "More" tile at the end (10 items for 5x2 grid)
+        const nonMore = mapped.filter(
+          (m) => m.slug !== 'more' && !m.name.toLowerCase().includes('more'),
+        );
+        const moreItem =
+          mapped.find((m) => m.slug === 'more' || m.name.toLowerCase() === 'more') ||
+          CATEGORIES_DATA[9];
+        const finalGrid = [...nonMore.slice(0, 9), moreItem];
+        if (finalGrid.length > 0) {
+          setLiveCategories(finalGrid);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const containerWidth = Math.min(width - 24, 1400);
 
   // Exactly 5 columns x 2 rows (9 categories + 1 More = 10 items)
@@ -133,59 +187,62 @@ const WomupCategoryGridComponent: React.FC<WomupCategoryGridProps> = ({
 
         {/* Grid: 5 columns x 2 rows = 10 items */}
         <View style={styles.gridContainer}>
-          {CATEGORIES_DATA.map((cat) => (
-            <TouchableOpacity
-              key={cat.id}
-              activeOpacity={0.85}
-              onPress={() => {
-                if (cat.id === 'c12' || cat.name.toLowerCase().includes('more')) {
-                  if (onViewAll) {
-                    onViewAll();
+          {liveCategories.map((cat) => {
+            const isMore = cat.id === 'c12' || cat.slug === 'more' || cat.name.toLowerCase().includes('more');
+            return (
+              <TouchableOpacity
+                key={cat.id}
+                activeOpacity={0.85}
+                onPress={() => {
+                  if (isMore) {
+                    if (onViewAll) {
+                      onViewAll();
+                    } else {
+                      onSelectCategory(cat.name.replace('\n', ' '), cat.id);
+                    }
                   } else {
                     onSelectCategory(cat.name.replace('\n', ' '), cat.id);
                   }
-                } else {
-                  onSelectCategory(cat.name.replace('\n', ' '), cat.id);
-                }
-              }}
-              style={[
-                styles.card,
-                {
-                  width: cardWidth,
-                  height: Math.round(cardWidth * 1.22),
-                  backgroundColor: cat.bgColor,
-                  paddingVertical: isSmall ? 6 : 8,
-                  paddingHorizontal: 2,
-                  borderRadius: isSmall ? 12 : 14,
-                  marginBottom: gap,
-                },
-              ]}
-              accessibilityLabel={cat.name.replace('\n', ' ')}
-            >
-              <Image
-                source={cat.localImage}
+                }}
                 style={[
-                  styles.categoryImage,
+                  styles.card,
                   {
-                    width: cat.id === 'c12' ? Math.round(cardWidth * 0.38) : Math.round(cardWidth * 0.70),
-                    height: cat.id === 'c12' ? Math.round(cardWidth * 0.38) : Math.round(cardWidth * 0.58),
-                    marginBottom: isSmall ? 3 : 5,
+                    width: cardWidth,
+                    height: Math.round(cardWidth * 1.22),
+                    backgroundColor: cat.bgColor,
+                    paddingVertical: isSmall ? 6 : 8,
+                    paddingHorizontal: 2,
+                    borderRadius: isSmall ? 12 : 14,
+                    marginBottom: gap,
                   },
                 ]}
-                resizeMode="contain"
-              />
-
-              <Text
-                style={[
-                  styles.categoryName,
-                  isSmall && { fontSize: 9.5, lineHeight: 11.5 },
-                ]}
-                numberOfLines={2}
+                accessibilityLabel={cat.name.replace('\n', ' ')}
               >
-                {cat.name}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <Image
+                  source={cat.imageUrl ? { uri: cat.imageUrl } : cat.localImage}
+                  style={[
+                    styles.categoryImage,
+                    {
+                      width: isMore ? Math.round(cardWidth * 0.38) : Math.round(cardWidth * 0.70),
+                      height: isMore ? Math.round(cardWidth * 0.38) : Math.round(cardWidth * 0.58),
+                      marginBottom: isSmall ? 3 : 5,
+                    },
+                  ]}
+                  resizeMode="contain"
+                />
+
+                <Text
+                  style={[
+                    styles.categoryName,
+                    isSmall && { fontSize: 9.5, lineHeight: 11.5 },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {cat.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </View>
     </View>
