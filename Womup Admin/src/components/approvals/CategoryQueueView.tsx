@@ -38,6 +38,7 @@ import { DocumentViewerModal } from './DocumentViewerModal';
 import { ApproveModal } from './ApproveModal';
 import { RejectModal } from './RejectModal';
 import { VendorKycReviewModal } from '../../screens/modals/VendorKycReviewModal';
+import { CustomerKycReviewModal } from '../../screens/modals/CustomerKycReviewModal';
 import { DateRangeFilter, DateFilterRange } from '../common/DateRangeFilter';
 
 interface CategoryQueueViewProps {
@@ -68,6 +69,7 @@ export const CategoryQueueView: React.FC<CategoryQueueViewProps> = ({
   const [activeItemForApprove, setActiveItemForApprove] = useState<ApprovalQueueItem | null>(null);
   const [activeItemForReject, setActiveItemForReject] = useState<ApprovalQueueItem | null>(null);
   const [reviewVendorId, setReviewVendorId] = useState<string | null>(null);
+  const [reviewCustomerId, setReviewCustomerId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
 
   // Fetch queue items
@@ -463,6 +465,16 @@ export const CategoryQueueView: React.FC<CategoryQueueViewProps> = ({
                       </TouchableOpacity>
                     )}
 
+                    {categoryKey === 'kyc' && (
+                      <TouchableOpacity
+                        style={styles.viewFullProfileBtn}
+                        onPress={() => setReviewCustomerId(item.id)}
+                      >
+                        <Eye size={13} color="#FFFFFF" />
+                        <Text style={styles.viewFullProfileBtnText}>Details</Text>
+                      </TouchableOpacity>
+                    )}
+
                     {item.documents && item.documents.length > 0 && (
                       <TouchableOpacity
                         style={styles.viewDocsBtn}
@@ -537,6 +549,25 @@ export const CategoryQueueView: React.FC<CategoryQueueViewProps> = ({
           }}
           onRejected={() => {
             setReviewVendorId(null);
+            loadQueue();
+            onRefreshSummary();
+          }}
+        />
+      )}
+
+      {/* Full Screen Customer KYC & Personal Info Details Modal */}
+      {categoryKey === 'kyc' && (
+        <CustomerKycReviewModal
+          isOpen={reviewCustomerId !== null}
+          customerId={reviewCustomerId}
+          onClose={() => setReviewCustomerId(null)}
+          onApproved={() => {
+            setReviewCustomerId(null);
+            loadQueue();
+            onRefreshSummary();
+          }}
+          onRejected={() => {
+            setReviewCustomerId(null);
             loadQueue();
             onRefreshSummary();
           }}
