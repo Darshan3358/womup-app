@@ -6882,6 +6882,205 @@ export class AdminRealtimeController {
     } catch {}
     return { success: true };
   }
+
+  // ── Category Page Sections & Tiles (Customer Categories Tab) ──
+  private async ensureDefaultCategorySections() {
+    const col = this.db.collection('category_sections');
+    const count = await col.countDocuments();
+    if (count > 0) return;
+    const now = new Date();
+    const defaults = [
+      {
+        title: 'Grocery & Kitchen',
+        subtitle: 'Fresh essentials delivered to your doorstep',
+        sortOrder: 1,
+        isActive: true,
+        items: [
+          { id: 'c1', title: 'Vegetables & Fruits', bgColor: '#ECF6F8', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467133/wormup/categories/darkstore/zbke90lao7f1bh9x56pc.png', sortOrder: 1, isActive: true },
+          { id: 'c_atta', title: 'Atta, Rice & Dal', bgColor: '#FEF7ED', imageUrl: '', sortOrder: 2, isActive: true },
+          { id: 'c4', title: 'Oil, Ghee & Masala', bgColor: '#FEF7ED', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467165/wormup/categories/darkstore/uhahcazz5fakygyojdag.png', sortOrder: 3, isActive: true },
+          { id: 'c3', title: 'Dairy, Bread & Eggs', bgColor: '#F4F4FC', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467157/wormup/categories/darkstore/ni2w4liyp1qvrm5gsfys.png', sortOrder: 4, isActive: true },
+          { id: 'c5', title: 'Bakery & Biscuits', bgColor: '#F7F1FB', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467174/wormup/categories/darkstore/spmjkobhvsfbbp6xmcl0.png', sortOrder: 5, isActive: true },
+          { id: 'c_dry', title: 'Dry Fruits & Cereals', bgColor: '#FBF6F0', imageUrl: '', sortOrder: 6, isActive: true },
+          { id: 'c_meat', title: 'Chicken, Meat & Fish', bgColor: '#FEF2F2', imageUrl: '', sortOrder: 7, isActive: true },
+          { id: 'c_kitchen', title: 'Kitchenware & Appliances', bgColor: '#E8F2FB', imageUrl: '', sortOrder: 8, isActive: true },
+        ],
+      },
+      {
+        title: 'Snacks & Drinks',
+        subtitle: 'Munchies, cold beverages & sweets',
+        sortOrder: 2,
+        isActive: true,
+        items: [
+          { id: 'c2', title: 'Chips & Crisps', bgColor: '#FBF6F0', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467151/wormup/categories/darkstore/a7en4t2kzylda2vjkgne.png', sortOrder: 1, isActive: true },
+          { id: 'c6', title: 'Cold Drinks & Juices', bgColor: '#FBF0F4', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467182/wormup/categories/darkstore/q5n34pdq5k9zjtrxeu7e.png', sortOrder: 2, isActive: true },
+          { id: 'c_choc', title: 'Chocolates & Candies', bgColor: '#FEF7ED', imageUrl: '', sortOrder: 3, isActive: true },
+          { id: 'c_nood', title: 'Noodles & Pasta', bgColor: '#FFF1F7', imageUrl: '', sortOrder: 4, isActive: true },
+        ],
+      },
+      {
+        title: 'Beauty & Personal Care',
+        subtitle: 'Skincare, haircare & hygiene favorites',
+        sortOrder: 3,
+        isActive: true,
+        items: [
+          { id: 'c_bath', title: 'Bath & Body', bgColor: '#F4EFFB', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467195/wormup/categories/darkstore/iynnanpo29nor5edhdzw.png', sortOrder: 1, isActive: true },
+          { id: 'c_hair', title: 'Hair Care', bgColor: '#F4EFFB', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467195/wormup/categories/darkstore/iynnanpo29nor5edhdzw.png', sortOrder: 2, isActive: true },
+          { id: 'c_skin', title: 'Skin Care', bgColor: '#F4EFFB', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467195/wormup/categories/darkstore/iynnanpo29nor5edhdzw.png', sortOrder: 3, isActive: true },
+          { id: 'c9', title: 'Baby Care', bgColor: '#F4F0FE', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467200/wormup/categories/darkstore/kzdoz2xnmwgylvjcxzfx.png', sortOrder: 4, isActive: true },
+        ],
+      },
+      {
+        title: 'Household Essentials',
+        subtitle: 'Home, kitchen & cleaning supplies',
+        sortOrder: 4,
+        isActive: true,
+        items: [
+          { id: 'c7', title: 'Household Essentials', bgColor: '#E8F2FB', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467188/wormup/categories/darkstore/ontshznxax1yik230egz.png', sortOrder: 1, isActive: true },
+          { id: 'c8', title: 'Personal Care', bgColor: '#F4EFFB', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467195/wormup/categories/darkstore/iynnanpo29nor5edhdzw.png', sortOrder: 2, isActive: true },
+          { id: 'c10', title: 'Pet Care', bgColor: '#EFF9F6', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467203/wormup/categories/darkstore/qs1p2x6hr0mtzunvrtmz.png', sortOrder: 3, isActive: true },
+          { id: 'c11', title: 'Frozen Foods', bgColor: '#EAF1FD', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467206/wormup/categories/darkstore/rverezd3lhnz18q9b1wk.png', sortOrder: 4, isActive: true },
+        ],
+      },
+      {
+        title: 'Picks for Your Lifestyle',
+        subtitle: 'Specialty curated categories',
+        sortOrder: 5,
+        isActive: true,
+        items: [
+          { id: 'c_spirit', title: 'Spiritual Needs', bgColor: '#FEF7ED', imageUrl: '', sortOrder: 1, isActive: true },
+          { id: 'c_pet2', title: 'Pet Store', bgColor: '#EFF9F6', imageUrl: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798467203/wormup/categories/darkstore/qs1p2x6hr0mtzunvrtmz.png', sortOrder: 2, isActive: true },
+          { id: 'c_fash', title: 'Fashion Basics', bgColor: '#F3E8FF', imageUrl: '', sortOrder: 3, isActive: true },
+          { id: 'c_toy', title: 'Toy Store', bgColor: '#FCE7F3', imageUrl: '', sortOrder: 4, isActive: true },
+        ],
+      },
+    ];
+    await col.insertMany(defaults.map((d) => ({ ...d, createdAt: now, updatedAt: now })));
+  }
+
+  @Get([
+    'api/v1/category-sections',
+    'api/v1/admin/category-sections',
+    'api/admin/category-sections',
+    'admin/category-sections',
+  ])
+  @ApiOperation({ summary: 'List all Category Page Sections and their category tiles' })
+  async listCategorySections() {
+    await this.ensureDefaultCategorySections();
+    const docs = await this.db
+      .collection('category_sections')
+      .find({})
+      .sort({ sortOrder: 1, createdAt: 1 })
+      .toArray();
+    return {
+      success: true,
+      data: docs.map((d: any) => ({
+        id: String(d._id),
+        title: d.title || '',
+        subtitle: d.subtitle || '',
+        sortOrder: Number(d.sortOrder || 0),
+        isActive: d.isActive !== false,
+        items: (Array.isArray(d.items) ? d.items : []).sort(
+          (a: any, b: any) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0),
+        ),
+      })),
+    };
+  }
+
+  @Post(['api/v1/admin/category-sections', 'api/admin/category-sections', 'admin/category-sections'])
+  @ApiOperation({ summary: 'Create a Category Page Section' })
+  async createCategorySection(@Body() body: any) {
+    const title = String(body?.title || '').trim();
+    if (!title) return { success: false, error: 'Section title is required' };
+    const col = this.db.collection('category_sections');
+    const count = await col.countDocuments();
+    const now = new Date();
+    const doc = {
+      title,
+      subtitle: String(body?.subtitle || '').trim(),
+      sortOrder: Number(body?.sortOrder ?? count + 1),
+      isActive: body?.isActive !== false,
+      items: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    const res = await col.insertOne(doc);
+    return { success: true, data: { id: String(res.insertedId), ...doc } };
+  }
+
+  @Put(['api/v1/admin/category-sections/:id', 'api/admin/category-sections/:id', 'admin/category-sections/:id'])
+  @ApiOperation({ summary: 'Update a Category Page Section' })
+  async updateCategorySection(@Param('id') id: string, @Body() body: any) {
+    const q: any = Types.ObjectId.isValid(id) ? { _id: new Types.ObjectId(id) } : { _id: id };
+    const updates: any = { updatedAt: new Date() };
+    if (body?.title !== undefined) updates.title = String(body.title).trim();
+    if (body?.subtitle !== undefined) updates.subtitle = String(body.subtitle).trim();
+    if (body?.sortOrder !== undefined) updates.sortOrder = Number(body.sortOrder);
+    if (body?.isActive !== undefined) updates.isActive = Boolean(body.isActive);
+    await this.db.collection('category_sections').updateOne(q, { $set: updates });
+    return { success: true };
+  }
+
+  @Delete(['api/v1/admin/category-sections/:id', 'api/admin/category-sections/:id', 'admin/category-sections/:id'])
+  @ApiOperation({ summary: 'Delete a Category Page Section' })
+  async deleteCategorySection(@Param('id') id: string) {
+    const q: any = Types.ObjectId.isValid(id) ? { _id: new Types.ObjectId(id) } : { _id: id };
+    await this.db.collection('category_sections').deleteOne(q);
+    return { success: true };
+  }
+
+  @Post(['api/v1/admin/category-sections/:id/items', 'api/admin/category-sections/:id/items', 'admin/category-sections/:id/items'])
+  @ApiOperation({ summary: 'Add a category tile to a section' })
+  async addSectionCategoryItem(@Param('id') id: string, @Body() body: any) {
+    const title = String(body?.title || '').trim();
+    if (!title) return { success: false, error: 'Category title is required' };
+    const q: any = Types.ObjectId.isValid(id) ? { _id: new Types.ObjectId(id) } : { _id: id };
+    const item = {
+      id: `cat_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      imageUrl: String(body?.imageUrl || '').trim(),
+      bgColor: String(body?.bgColor || '#F4F4FC').trim(),
+      sortOrder: Number(body?.sortOrder ?? 1),
+      isActive: body?.isActive !== false,
+    };
+    await this.db.collection('category_sections').updateOne(q, {
+      $push: { items: item } as any,
+      $set: { updatedAt: new Date() },
+    });
+    return { success: true, data: item };
+  }
+
+  @Put(['api/v1/admin/category-sections/:id/items/:itemId', 'api/admin/category-sections/:id/items/:itemId', 'admin/category-sections/:id/items/:itemId'])
+  @ApiOperation({ summary: 'Update a category tile inside a section' })
+  async updateSectionCategoryItem(
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @Body() body: any,
+  ) {
+    const q: any = Types.ObjectId.isValid(id) ? { _id: new Types.ObjectId(id) } : { _id: id };
+    const setFields: any = { updatedAt: new Date() };
+    if (body?.title !== undefined) setFields['items.$.title'] = String(body.title).trim();
+    if (body?.imageUrl !== undefined) setFields['items.$.imageUrl'] = String(body.imageUrl).trim();
+    if (body?.bgColor !== undefined) setFields['items.$.bgColor'] = String(body.bgColor).trim();
+    if (body?.sortOrder !== undefined) setFields['items.$.sortOrder'] = Number(body.sortOrder);
+    if (body?.isActive !== undefined) setFields['items.$.isActive'] = Boolean(body.isActive);
+    await this.db.collection('category_sections').updateOne(
+      { ...q, 'items.id': itemId },
+      { $set: setFields },
+    );
+    return { success: true };
+  }
+
+  @Delete(['api/v1/admin/category-sections/:id/items/:itemId', 'api/admin/category-sections/:id/items/:itemId', 'admin/category-sections/:id/items/:itemId'])
+  @ApiOperation({ summary: 'Delete a category tile from a section' })
+  async deleteSectionCategoryItem(@Param('id') id: string, @Param('itemId') itemId: string) {
+    const q: any = Types.ObjectId.isValid(id) ? { _id: new Types.ObjectId(id) } : { _id: id };
+    await this.db.collection('category_sections').updateOne(q, {
+      $pull: { items: { id: itemId } } as any,
+      $set: { updatedAt: new Date() },
+    });
+    return { success: true };
+  }
 }
 
 

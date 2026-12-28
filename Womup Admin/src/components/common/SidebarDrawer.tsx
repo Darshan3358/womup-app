@@ -136,6 +136,7 @@ const MODULE_GROUPS: ModuleGroup[] = [
     iconColor: '#DB2777',
     items: [
       { key: 'Categories', label: 'Dark Store Categories', tab: 'Categories' },
+      { key: 'CategorySections', label: 'Category Page Sections', tab: 'CategorySections' },
       { key: 'BusinessCategories', label: 'Local Store Categories', tab: 'BusinessCategories' },
       { key: 'Marketing', label: 'Marketing & Campaigns', tab: 'Marketing' },
       { key: 'Banners', label: 'App Banners & Promotions', tab: 'Banners' },

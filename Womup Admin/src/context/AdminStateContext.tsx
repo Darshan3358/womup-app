@@ -60,6 +60,7 @@ export type ActiveTab =
   | 'PurchaseDashboardsPage'
   | 'PlatformSettingsPage'
   | 'BusinessCategories'
+  | 'CategorySections'
   | 'More';
 
 export type ActiveSubView =

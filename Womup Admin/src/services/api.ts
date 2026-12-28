@@ -2892,6 +2892,84 @@ export const ApiService = {
       return { success: false, error: err.message || 'Failed deleting business category' };
     }
   },
+
+  // Category Page Sections & Tiles (Customer Categories Tab)
+  async getCategorySections(): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/category-sections`);
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed fetching category sections' };
+    }
+  },
+  async createCategorySection(payload: { title: string; subtitle?: string; sortOrder?: number; isActive?: boolean }): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/category-sections`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed creating section' };
+    }
+  },
+  async updateCategorySection(id: string, payload: any): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/category-sections/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed updating section' };
+    }
+  },
+  async deleteCategorySection(id: string): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/category-sections/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed deleting section' };
+    }
+  },
+  async addSectionCategoryItem(sectionId: string, payload: { title: string; imageUrl?: string; bgColor?: string; sortOrder?: number; isActive?: boolean }): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/category-sections/${encodeURIComponent(sectionId)}/items`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed adding category to section' };
+    }
+  },
+  async updateSectionCategoryItem(sectionId: string, itemId: string, payload: any): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/category-sections/${encodeURIComponent(sectionId)}/items/${encodeURIComponent(itemId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed updating section category' };
+    }
+  },
+  async deleteSectionCategoryItem(sectionId: string, itemId: string): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/category-sections/${encodeURIComponent(sectionId)}/items/${encodeURIComponent(itemId)}`, {
+        method: 'DELETE',
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed deleting section category' };
+    }
+  },
 };
 
 

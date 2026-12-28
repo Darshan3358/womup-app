@@ -35,6 +35,7 @@ import { BlueTickScreen } from './src/screens/BlueTickScreen';
 import { TransactionReportScreen } from './src/screens/TransactionReportScreen';
 import { PlatformSettingsScreen } from './src/screens/PlatformSettingsScreen';
 import { BusinessCategoryScreen } from './src/screens/BusinessCategoryScreen';
+import { CategorySectionsScreen } from './src/screens/CategorySectionsScreen';
 
 // Dashboards Dropdown Pages
 import { GeneralDashboardPage } from './src/screens/dashboards/GeneralDashboardPage';
@@ -172,6 +173,8 @@ const MainApp: React.FC = () => {
         return <PlatformSettingsScreen />;
       case 'BusinessCategories':
         return <BusinessCategoryScreen />;
+      case 'CategorySections':
+        return <CategorySectionsScreen />;
       case 'GeneralDashboardPage':
         return <GeneralDashboardPage />;
       case 'FinancialReportPage':
