@@ -70,12 +70,16 @@ interface CategoryHScrollProps {
   onSelectCategory: (category: string) => void;
 }
 
+// Module-level cache so returning to Local Store Home doesn't re-fetch or flash old data
+let cachedLocalCategories: CategoryItem[] | null = null;
+
 export const CategoryHScroll: React.FC<CategoryHScrollProps> = ({
   selectedCategory,
   onSelectCategory,
 }) => {
   const { width } = useWindowDimensions();
-  const [categories, setCategories] = useState<CategoryItem[]>(LOCAL_CATEGORIES);
+  const [categories, setCategories] = useState<CategoryItem[]>(cachedLocalCategories || []);
+  const [isLoading, setIsLoading] = useState<boolean>(cachedLocalCategories === null);
 
   const availW = Math.min(width, 1200);
   const colGap = 10;
@@ -86,13 +90,19 @@ export const CategoryHScroll: React.FC<CategoryHScrollProps> = ({
   const tileSize = Math.min(76, Math.max(58, colWidth - 6));
 
   useEffect(() => {
+    if (cachedLocalCategories !== null) return;
     let active = true;
     fetch(`${API_BASE_URL}/vendor/business-categories`)
       .then((r) => r.json())
       .then((json) => {
         if (!active) return;
         const rows = Array.isArray(json?.data) ? json.data : [];
-        if (rows.length === 0) return;
+        if (rows.length === 0) {
+          cachedLocalCategories = LOCAL_CATEGORIES;
+          setCategories(LOCAL_CATEGORIES);
+          setIsLoading(false);
+          return;
+        }
 
         const mapped: CategoryItem[] = rows
           .filter((c: any) => c.isActive !== false)
@@ -113,11 +123,17 @@ export const CategoryHScroll: React.FC<CategoryHScrollProps> = ({
             };
           });
 
-        if (mapped.length > 0) {
-          setCategories(mapped);
-        }
+        const finalList = mapped.length > 0 ? mapped : LOCAL_CATEGORIES;
+        cachedLocalCategories = finalList;
+        setCategories(finalList);
+        setIsLoading(false);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!active) return;
+        cachedLocalCategories = LOCAL_CATEGORIES;
+        setCategories(LOCAL_CATEGORIES);
+        setIsLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -183,6 +199,47 @@ export const CategoryHScroll: React.FC<CategoryHScrollProps> = ({
       </TouchableOpacity>
     );
   };
+
+  if (isLoading) {
+    return (
+      <View style={styles.container}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={[styles.scrollContent, { paddingHorizontal: sidePad, gap: colGap }]}
+        >
+          {[0, 1, 2, 3].map((colIdx) => (
+            <View key={colIdx} style={styles.gridColumn}>
+              {[0, 1].map((rowIdx) => (
+                <View key={rowIdx} style={[styles.categoryItem, { width: colWidth }]}>
+                  <View
+                    style={[
+                      styles.tileWrapper,
+                      {
+                        width: tileSize,
+                        height: tileSize,
+                        backgroundColor: '#F1F5F9',
+                        borderColor: '#E2E8F0',
+                      },
+                    ]}
+                  />
+                  <View
+                    style={{
+                      width: Math.round(tileSize * 0.72),
+                      height: 10,
+                      borderRadius: 5,
+                      backgroundColor: '#E2E8F0',
+                      marginTop: 2,
+                    }}
+                  />
+                </View>
+              ))}
+            </View>
+          ))}
+        </ScrollView>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>

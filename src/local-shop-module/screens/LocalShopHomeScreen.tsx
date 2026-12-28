@@ -38,6 +38,8 @@ import { CityAreaDropdownModal, AdminArea } from '../../components/common/CityAr
 import { LocalShopApi } from '../api/localShopApi';
 import { LocalVendor, LocalCartItem } from '../types/localShop.types';
 
+const cachedLocalVendors: Record<string, LocalVendor[]> = {};
+
 export const LocalShopHomeScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const {
@@ -64,8 +66,9 @@ export const LocalShopHomeScreen: React.FC = () => {
   // Shop & Cart State
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
-  const [vendors, setVendors] = useState<LocalVendor[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const cacheKey = `${selectedCategory}|${searchQuery}`;
+  const [vendors, setVendors] = useState<LocalVendor[]>(() => cachedLocalVendors[cacheKey] || []);
+  const [isLoading, setIsLoading] = useState<boolean>(() => !cachedLocalVendors[cacheKey]);
   // Default to Prahlad Nagar, Ahmedabad coordinates
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number }>({
     lat: 23.0125,
@@ -118,7 +121,13 @@ export const LocalShopHomeScreen: React.FC = () => {
   }, [selectedAddress?.latitude, selectedAddress?.longitude]);
 
   // Load live vendors from MongoDB within 5km radius with real distance calculation
-  const loadVendors = async () => {
+  const loadVendors = async (force = false) => {
+    const key = `${selectedCategory}|${searchQuery}`;
+    if (!force && cachedLocalVendors[key]) {
+      setVendors(cachedLocalVendors[key]);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const data = await LocalShopApi.getNearbyShops(
@@ -128,6 +137,7 @@ export const LocalShopHomeScreen: React.FC = () => {
         effectiveLng,
         5 // 🚨 Strict 5km Radius
       );
+      cachedLocalVendors[key] = data;
       setVendors(data);
       if (data.length > 0 && !selectedVendor) {
         setSelectedVendor(data[0]);
@@ -142,12 +152,12 @@ export const LocalShopHomeScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    loadVendors();
+    loadVendors(false);
   }, [selectedCategory, searchQuery, effectiveLat, effectiveLng]);
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadVendors();
+    await loadVendors(true);
     setRefreshing(false);
   };
 
