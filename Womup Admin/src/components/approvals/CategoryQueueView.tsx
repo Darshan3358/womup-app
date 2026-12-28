@@ -465,7 +465,7 @@ export const CategoryQueueView: React.FC<CategoryQueueViewProps> = ({
                       </TouchableOpacity>
                     )}
 
-                    {categoryKey === 'kyc' && (
+                    {categoryKey === 'customer-kyc' && (
                       <TouchableOpacity
                         style={styles.viewFullProfileBtn}
                         onPress={() => setReviewCustomerId(item.id)}
@@ -556,7 +556,7 @@ export const CategoryQueueView: React.FC<CategoryQueueViewProps> = ({
       )}
 
       {/* Full Screen Customer KYC & Personal Info Details Modal */}
-      {categoryKey === 'kyc' && (
+      {categoryKey === 'customer-kyc' && (
         <CustomerKycReviewModal
           isOpen={reviewCustomerId !== null}
           customerId={reviewCustomerId}
