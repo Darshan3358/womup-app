@@ -64,9 +64,13 @@ export class CategoriesService {
           });
         } catch (_) {}
 
+        const raw = cat.toObject() as any;
+        const resolvedImg = raw.imageUrl || raw.image || '';
         return {
-          ...cat.toObject(),
+          ...raw,
           id: cat._id.toString(),
+          image: resolvedImg,
+          imageUrl: resolvedImg,
           productCount,
           subCategoryCount: subCats.length,
           subCategories: subCats.map((s) => ({
@@ -99,6 +103,10 @@ export class CategoriesService {
     name: string;
     code?: string;
     slug?: string;
+    image?: string;
+    imageUrl?: string;
+    cloudinaryPublicId?: string;
+    scope?: string;
     icon?: string;
     bgColor?: string;
     description?: string;
@@ -127,11 +135,16 @@ export class CategoriesService {
       sortOrder = highest ? (highest.sortOrder || 0) + 1 : 1;
     }
 
+    const resolvedImg = String(dto.imageUrl || dto.image || '').trim();
     const newCat = new this.categoryModel({
       name,
       code,
       slug,
-      icon: dto.icon || 'shopping-bag',
+      image: resolvedImg,
+      imageUrl: resolvedImg,
+      cloudinaryPublicId: dto.cloudinaryPublicId || '',
+      scope: dto.scope || 'DARK_STORE',
+      icon: dto.icon || '🛍️',
       bgColor: dto.bgColor || '#EEF9F3',
       description: dto.description?.trim() || '',
       sortOrder,
@@ -144,13 +157,20 @@ export class CategoriesService {
     return saved;
   }
 
-  async update(id: string, dto: Partial<Category>) {
+  async update(id: string, dto: Partial<Category> & { imageUrl?: string; cloudinaryPublicId?: string; scope?: string }) {
     const category = await this.categoryModel.findById(id).exec();
     if (!category) {
       throw new NotFoundException('Category not found');
     }
 
     if (dto.name !== undefined) category.name = dto.name.trim();
+    if (dto.imageUrl !== undefined || dto.image !== undefined) {
+      const resolvedImg = String(dto.imageUrl ?? dto.image ?? '').trim();
+      category.image = resolvedImg;
+      (category as any).imageUrl = resolvedImg;
+    }
+    if (dto.cloudinaryPublicId !== undefined) (category as any).cloudinaryPublicId = dto.cloudinaryPublicId;
+    if (dto.scope !== undefined) (category as any).scope = dto.scope;
     if (dto.icon !== undefined) category.icon = dto.icon;
     if (dto.bgColor !== undefined) category.bgColor = dto.bgColor;
     if (dto.description !== undefined) category.description = dto.description;

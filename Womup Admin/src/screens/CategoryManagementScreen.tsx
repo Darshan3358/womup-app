@@ -427,7 +427,7 @@ export const CategoryManagementScreen: React.FC = () => {
                       resizeMode="cover"
                     />
                   ) : (
-                    <Text style={{ fontSize: 24 }}>{c.icon || '🏷️'}</Text>
+                    <Text style={{ fontSize: 24 }}>{c.icon && c.icon.length <= 4 ? c.icon : '🛍️'}</Text>
                   )}
                   {Boolean(catImg && c.icon && c.icon.length <= 4) && (
                     <View style={styles.emojiOverlayBadge}>

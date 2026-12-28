@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Patch,
   Delete,
   Param,
@@ -36,6 +37,7 @@ export class CategoriesController {
   }
 
   @Patch(':id')
+  @Put(':id')
   @ApiOperation({ summary: 'Update category' })
   async updateCategory(@Param('id') id: string, @Body() body: any) {
     return this.categoriesService.update(id, body);

@@ -18,6 +18,15 @@ export class Category {
   @Prop()
   image: string;
 
+  @Prop({ default: '' })
+  imageUrl?: string;
+
+  @Prop({ default: '' })
+  cloudinaryPublicId?: string;
+
+  @Prop({ default: 'DARK_STORE' })
+  scope?: string;
+
   @Prop({ default: 'shopping-bag' })
   icon: string;
 
