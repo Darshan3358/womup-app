@@ -1,11 +1,14 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { API_BASE_URL } from '../../services/api';
 
 export interface CategoryItem {
   id: string;
   name: string;
   bgColor: string;
+  imageUrl?: string;
+  emoji?: string;
   iconName: string;
   iconType: 'ionicons' | 'material';
   iconColor: string;
@@ -71,6 +74,46 @@ export const CategoryHScroll: React.FC<CategoryHScrollProps> = ({
   selectedCategory,
   onSelectCategory,
 }) => {
+  const [categories, setCategories] = useState<CategoryItem[]>(LOCAL_CATEGORIES);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE_URL}/vendor/business-categories`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (!active) return;
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        if (rows.length === 0) return;
+
+        const mapped: CategoryItem[] = rows
+          .filter((c: any) => c.isActive !== false)
+          .map((c: any) => {
+            const name = String(c.name || '').trim();
+            const fallback = LOCAL_CATEGORIES.find(
+              (f) => f.name.toLowerCase() === name.toLowerCase(),
+            );
+            return {
+              id: name,
+              name,
+              bgColor: c.bgColor || fallback?.bgColor || '#F8FAFC',
+              imageUrl: c.imageUrl || undefined,
+              emoji: c.icon || undefined,
+              iconName: fallback?.iconName || 'storefront-outline',
+              iconType: fallback?.iconType || 'ionicons',
+              iconColor: fallback?.iconColor || '#FF3B98',
+            };
+          });
+
+        if (mapped.length > 0) {
+          setCategories(mapped);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <View style={styles.container}>
       <ScrollView
@@ -78,25 +121,33 @@ export const CategoryHScroll: React.FC<CategoryHScrollProps> = ({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {LOCAL_CATEGORIES.map((cat) => {
+        {categories.map((cat) => {
           const isSelected = selectedCategory === cat.id;
 
           return (
             <TouchableOpacity
               key={cat.id}
               style={styles.categoryItem}
-              activeOpacity={0.7}
+              activeOpacity={0.8}
               onPress={() => onSelectCategory(isSelected ? '' : cat.id)}
             >
-              {/* Circular Icon Wrapper */}
+              {/* Customer-style Rounded Square Tile */}
               <View
                 style={[
-                  styles.circleWrapper,
-                  { backgroundColor: cat.bgColor },
-                  isSelected && styles.circleSelected,
+                  styles.tileWrapper,
+                  { backgroundColor: cat.imageUrl ? '#FFFFFF' : cat.bgColor },
+                  isSelected && styles.tileSelected,
                 ]}
               >
-                {cat.iconType === 'material' ? (
+                {cat.imageUrl ? (
+                  <Image
+                    source={{ uri: cat.imageUrl }}
+                    style={styles.tileImage}
+                    resizeMode="contain"
+                  />
+                ) : cat.emoji ? (
+                  <Text style={styles.tileEmoji}>{cat.emoji}</Text>
+                ) : cat.iconType === 'material' ? (
                   <MaterialCommunityIcons
                     name={cat.iconName as any}
                     size={28}
@@ -117,7 +168,7 @@ export const CategoryHScroll: React.FC<CategoryHScrollProps> = ({
                   styles.categoryLabel,
                   isSelected && styles.categoryLabelSelected,
                 ]}
-                numberOfLines={1}
+                numberOfLines={2}
               >
                 {cat.name}
               </Text>
@@ -132,34 +183,44 @@ export const CategoryHScroll: React.FC<CategoryHScrollProps> = ({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#FFFFFF',
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   scrollContent: {
     paddingHorizontal: 14,
-    gap: 14,
+    gap: 12,
   },
   categoryItem: {
     alignItems: 'center',
-    width: 62,
+    width: 78,
   },
-  circleWrapper: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+  tileWrapper: {
+    width: 70,
+    height: 70,
+    borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 6,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
     elevation: 2,
+    overflow: 'hidden',
   },
-  circleSelected: {
-    borderColor: '#E11D48',
-    transform: [{ scale: 1.05 }],
+  tileImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 8,
+  },
+  tileEmoji: {
+    fontSize: 28,
+  },
+  tileSelected: {
+    borderColor: '#FF3B98',
+    borderWidth: 2,
+    transform: [{ scale: 1.04 }],
   },
   categoryLabel: {
     fontSize: 11,
