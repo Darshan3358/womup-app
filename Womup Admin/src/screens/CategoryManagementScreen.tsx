@@ -138,24 +138,45 @@ export const CategoryManagementScreen: React.FC = () => {
     return '';
   };
 
-  // Filtered categories
+  const HOME_CATEGORY_SLUGS = useMemo(
+    () =>
+      new Set([
+        'vegetables-fruits',
+        'chips-namkeen',
+        'dairy-bread-eggs',
+        'oil-ghee-masala',
+        'bakery-biscuits',
+        'drinks-juices',
+        'household-essentials',
+        'personal-care',
+        'baby-care',
+        'more',
+      ]),
+    [],
+  );
+
+  // Filtered categories (only the 10 Customer Home "Shop by Category" items)
   const filteredCategories = useMemo(() => {
-    return categories.filter((c) => {
-      const q = search.toLowerCase().trim();
-      const matchSearch =
-        !q ||
-        c.name.toLowerCase().includes(q) ||
-        (c.slug && c.slug.toLowerCase().includes(q)) ||
-        (c.code && c.code.toLowerCase().includes(q));
-      const matchStatus =
-        statusFilter === 'All'
-          ? true
-          : statusFilter === 'Active'
-          ? c.isActive !== false
-          : c.isActive === false;
-      return matchSearch && matchStatus;
-    });
-  }, [categories, search, statusFilter]);
+    return categories
+      .filter((c) => {
+        const slug = String(c.slug || '').toLowerCase();
+        if (!HOME_CATEGORY_SLUGS.has(slug)) return false;
+        const q = search.toLowerCase().trim();
+        const matchSearch =
+          !q ||
+          c.name.toLowerCase().includes(q) ||
+          slug.includes(q) ||
+          (c.code && c.code.toLowerCase().includes(q));
+        const matchStatus =
+          statusFilter === 'All'
+            ? true
+            : statusFilter === 'Active'
+            ? c.isActive !== false
+            : c.isActive === false;
+        return matchSearch && matchStatus;
+      })
+      .sort((a, b) => Number(a.sortOrder ?? 99) - Number(b.sortOrder ?? 99));
+  }, [categories, search, statusFilter, HOME_CATEGORY_SLUGS]);
 
   // Start Edit Category
   const startEditCategory = (cat: CategoryItem) => {
