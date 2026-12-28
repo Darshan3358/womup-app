@@ -18,6 +18,7 @@ import { OrderService } from '../services/orderService';
 import { AddressService } from '../services/addressService';
 import { LocationService } from '../services/locationService';
 import { api } from '../services/api';
+import { getAndCacheInstallReferrer, getCachedReferralCode } from '../utils/installReferrer';
 import io, { Socket } from 'socket.io-client';
 import { matchAreaByName, syncAreasFromBackend } from '../data/areas';
 
@@ -1588,6 +1589,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           null
         );
         if (savedVerificationId) setAuthVerificationId(savedVerificationId);
+
+        if (!token) {
+          const cachedRef = await getCachedReferralCode().catch(() => null);
+          const freshRef = await getAndCacheInstallReferrer().catch(() => null);
+          const refCode = freshRef || cachedRef;
+          if (refCode) {
+            setUser((prev) => ({ ...prev, sponsorCode: refCode }));
+            setTempRegistration((prev) => ({ ...prev, sponsorCode: refCode }));
+          }
+        }
 
         if (token) {
           api.setToken(token);

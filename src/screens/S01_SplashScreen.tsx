@@ -63,7 +63,15 @@ export const S01_SplashScreen: React.FC = () => {
           } else if (isOnboardingDone) {
             setActiveScreenRef.current('Blinkit_Home');
           } else {
-            const refCode = await getAndCacheInstallReferrer().catch(() => null);
+            // Retry up to 3 times on fresh install in case Play Install Referrer service binds slightly late
+            let refCode: string | null = null;
+            for (let attempt = 0; attempt < 3; attempt++) {
+              refCode = await getAndCacheInstallReferrer(attempt > 0).catch(() => null);
+              if (refCode) break;
+              if (attempt < 2) {
+                await new Promise((r) => setTimeout(r, 900));
+              }
+            }
             if (refCode) {
               setActiveScreenRef.current('C08_CreateAccount');
             } else {
