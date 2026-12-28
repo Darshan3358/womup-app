@@ -6724,6 +6724,23 @@ export class AdminRealtimeController {
   }
 
   // ── Vendor Business Categories (Separate from Dark Store Product Catalog) ──
+  private getBusinessCategoryDefaultStyle(name: string): { icon: string; bgColor: string } {
+    const n = String(name || '').toLowerCase();
+    if (n.includes('vegetable') || n.includes('fruit')) return { icon: '🥕', bgColor: '#DCFCE7' };
+    if (n.includes('grocery') || n.includes('kirana')) return { icon: '🛒', bgColor: '#FCE7F3' };
+    if (n.includes('medical') || n.includes('health') || n.includes('pharmacy')) return { icon: '⚕️', bgColor: '#E0F2FE' };
+    if (n.includes('salon') || n.includes('beauty')) return { icon: '✂️', bgColor: '#FFEDD5' };
+    if (n.includes('garment') || n.includes('cloth')) return { icon: '👕', bgColor: '#F3E8FF' };
+    if (n.includes('ev') || n.includes('vehicle')) return { icon: '⚡', bgColor: '#EEF2FF' };
+    if (n.includes('home')) return { icon: '🏠', bgColor: '#E0F2FE' };
+    if (n.includes('dance')) return { icon: '💃', bgColor: '#FCE7F3' };
+    if (n.includes('sweet') || n.includes('namkeen')) return { icon: '🍬', bgColor: '#FEF3C7' };
+    if (n.includes('lab')) return { icon: '🔬', bgColor: '#EDE9FE' };
+    if (n.includes('photo')) return { icon: '📷', bgColor: '#F1F5F9' };
+    if (n.includes('tour') || n.includes('travel')) return { icon: '✈️', bgColor: '#E0F2FE' };
+    return { icon: '🏪', bgColor: '#FFF1F7' };
+  }
+
   private async ensureDefaultBusinessCategories() {
     const col = this.db.collection('business_categories');
     const count = await col.countDocuments();
@@ -6739,20 +6756,30 @@ export class AdminRealtimeController {
       { seqId: 34, name: 'Laboratory', isSpecial: false },
       { seqId: 33, name: 'Photography', isSpecial: false },
       { seqId: 32, name: 'Tours/Travels', isSpecial: false },
+      { seqId: 31, name: 'Vegetables', isSpecial: false },
+      { seqId: 30, name: 'Grocery', isSpecial: false },
+      { seqId: 29, name: 'Medical', isSpecial: false },
+      { seqId: 28, name: 'Salon', isSpecial: false },
+      { seqId: 27, name: 'Garments', isSpecial: false },
     ];
     const now = new Date();
     await col.insertMany(
-      defaults.map((d) => ({
-        seqId: d.seqId,
-        name: d.name,
-        slug: d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
-        imageUrl: '',
-        isSpecial: d.isSpecial,
-        isActive: true,
-        storeScope: 'VENDOR',
-        createdAt: now,
-        updatedAt: now,
-      })),
+      defaults.map((d) => {
+        const style = this.getBusinessCategoryDefaultStyle(d.name);
+        return {
+          seqId: d.seqId,
+          name: d.name,
+          slug: d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+          imageUrl: '',
+          icon: style.icon,
+          bgColor: style.bgColor,
+          isSpecial: d.isSpecial,
+          isActive: true,
+          storeScope: 'VENDOR',
+          createdAt: now,
+          updatedAt: now,
+        };
+      }),
     );
   }
 
@@ -6772,17 +6799,22 @@ export class AdminRealtimeController {
       .toArray();
     return {
       success: true,
-      data: docs.map((d: any) => ({
-        id: String(d._id),
-        seqId: Number(d.seqId || 0),
-        name: d.name || '',
-        slug: d.slug || '',
-        imageUrl: d.imageUrl || '',
-        isSpecial: Boolean(d.isSpecial),
-        isActive: d.isActive !== false,
-        storeScope: 'VENDOR',
-        createdAt: d.createdAt || new Date(),
-      })),
+      data: docs.map((d: any) => {
+        const fallback = this.getBusinessCategoryDefaultStyle(d.name);
+        return {
+          id: String(d._id),
+          seqId: Number(d.seqId || 0),
+          name: d.name || '',
+          slug: d.slug || '',
+          imageUrl: d.imageUrl || '',
+          icon: d.icon || fallback.icon,
+          bgColor: d.bgColor || fallback.bgColor,
+          isSpecial: Boolean(d.isSpecial),
+          isActive: d.isActive !== false,
+          storeScope: 'VENDOR',
+          createdAt: d.createdAt || new Date(),
+        };
+      }),
     };
   }
 
@@ -6795,11 +6827,14 @@ export class AdminRealtimeController {
     const latest: any = await col.find({}).sort({ seqId: -1 }).limit(1).toArray();
     const nextSeqId = (latest[0]?.seqId ? Number(latest[0].seqId) : 41) + 1;
     const now = new Date();
+    const fallback = this.getBusinessCategoryDefaultStyle(name);
     const doc = {
       seqId: nextSeqId,
       name,
       slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
       imageUrl: String(body?.imageUrl || '').trim(),
+      icon: String(body?.icon || fallback.icon).trim(),
+      bgColor: String(body?.bgColor || fallback.bgColor).trim(),
       isSpecial: Boolean(body?.isSpecial),
       isActive: body?.isActive !== false,
       storeScope: 'VENDOR',
@@ -6824,6 +6859,8 @@ export class AdminRealtimeController {
         name,
         slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
         imageUrl: String(body?.imageUrl || '').trim(),
+        ...(body?.icon !== undefined ? { icon: String(body.icon || '').trim() } : {}),
+        ...(body?.bgColor !== undefined ? { bgColor: String(body.bgColor || '').trim() } : {}),
         isSpecial: Boolean(body?.isSpecial),
         isActive: body?.isActive !== false,
         updatedAt: new Date(),

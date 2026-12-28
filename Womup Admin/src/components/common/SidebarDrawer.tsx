@@ -135,8 +135,8 @@ const MODULE_GROUPS: ModuleGroup[] = [
     icon: Megaphone,
     iconColor: '#DB2777',
     items: [
-      { key: 'Categories', label: 'Categories & Sub-Cats', tab: 'Categories' },
-      { key: 'BusinessCategories', label: 'Business Category', tab: 'BusinessCategories' },
+      { key: 'Categories', label: 'Dark Store Categories', tab: 'Categories' },
+      { key: 'BusinessCategories', label: 'Local Store Categories', tab: 'BusinessCategories' },
       { key: 'Marketing', label: 'Marketing & Campaigns', tab: 'Marketing' },
       { key: 'Banners', label: 'App Banners & Promotions', tab: 'Banners' },
     ],

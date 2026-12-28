@@ -46,10 +46,14 @@ interface BusinessCategoryItem {
   seqId: number;
   name: string;
   imageUrl: string;
+  icon?: string;
+  bgColor?: string;
   isSpecial: boolean;
   isActive: boolean;
   createdAt: string;
 }
+
+const PASTEL_BG_PRESETS = ['#DCFCE7', '#FCE7F3', '#E0F2FE', '#FFEDD5', '#F3E8FF', '#FFF1F7'];
 
 const formatDateTime = (raw: string) => {
   if (!raw) return '-';
@@ -79,6 +83,8 @@ export const BusinessCategoryScreen: React.FC = () => {
   const [editingItem, setEditingItem] = useState<BusinessCategoryItem | null>(null);
   const [catName, setCatName] = useState('');
   const [catImageUrl, setCatImageUrl] = useState('');
+  const [catIcon, setCatIcon] = useState('🏪');
+  const [catBgColor, setCatBgColor] = useState('#FFF1F7');
   const [catSpecial, setCatSpecial] = useState(false);
   const [catActive, setCatActive] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -138,6 +144,8 @@ export const BusinessCategoryScreen: React.FC = () => {
     setEditingItem(null);
     setCatName('');
     setCatImageUrl('');
+    setCatIcon('🏪');
+    setCatBgColor('#FFF1F7');
     setCatSpecial(false);
     setCatActive(true);
     setModalVisible(true);
@@ -147,6 +155,8 @@ export const BusinessCategoryScreen: React.FC = () => {
     setEditingItem(it);
     setCatName(it.name);
     setCatImageUrl(it.imageUrl || '');
+    setCatIcon(it.icon || '🏪');
+    setCatBgColor(it.bgColor || '#FFF1F7');
     setCatSpecial(it.isSpecial);
     setCatActive(it.isActive !== false);
     setModalVisible(true);
@@ -164,6 +174,8 @@ export const BusinessCategoryScreen: React.FC = () => {
     const payload = {
       name: trimmed,
       imageUrl: catImageUrl.trim(),
+      icon: catIcon.trim() || '🏪',
+      bgColor: catBgColor,
       isSpecial: catSpecial,
       isActive: catActive,
     };
@@ -405,11 +417,26 @@ export const BusinessCategoryScreen: React.FC = () => {
                     </View>
                     <View style={[styles.tdCell, { width: 100 }]}>
                       {it.imageUrl ? (
-                        <TouchableOpacity onPress={() => setPreviewItem(it)}>
+                        <TouchableOpacity
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                          onPress={() => setPreviewItem(it)}
+                        >
+                          <Image
+                            source={{ uri: it.imageUrl }}
+                            style={styles.rowThumb}
+                            resizeMode="cover"
+                          />
                           <Text style={styles.viewLink}>View</Text>
                         </TouchableOpacity>
                       ) : (
-                        <Text style={styles.mutedText}>-</Text>
+                        <View
+                          style={[
+                            styles.rowIconBadge,
+                            { backgroundColor: it.bgColor || '#FFF1F7' },
+                          ]}
+                        >
+                          <Text style={{ fontSize: 15 }}>{it.icon || '🏪'}</Text>
+                        </View>
                       )}
                     </View>
                     <View style={[styles.tdCell, { width: 100 }]}>
@@ -492,7 +519,36 @@ export const BusinessCategoryScreen: React.FC = () => {
                 <CategoryImagePicker
                   value={catImageUrl}
                   onChange={setCatImageUrl}
+                  bgColor={catBgColor}
                 />
+              </View>
+
+              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                <View style={{ width: 90, gap: 6 }}>
+                  <Text style={styles.fieldLabel}>Icon / Emoji</Text>
+                  <TextInput
+                    style={[styles.input, { textAlign: 'center', fontSize: 18 }]}
+                    value={catIcon}
+                    onChangeText={setCatIcon}
+                    maxLength={4}
+                  />
+                </View>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Text style={styles.fieldLabel}>Tile Background</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                    {PASTEL_BG_PRESETS.map((c) => (
+                      <TouchableOpacity
+                        key={c}
+                        onPress={() => setCatBgColor(c)}
+                        style={[
+                          styles.colorSwatch,
+                          { backgroundColor: c },
+                          catBgColor === c && styles.colorSwatchActive,
+                        ]}
+                      />
+                    ))}
+                  </View>
+                </View>
               </View>
 
               <View style={styles.switchRow}>
@@ -692,6 +748,34 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: BRAND.pink,
     textDecorationLine: 'underline',
+  },
+  rowThumb: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: BRAND.border,
+  },
+  rowIconBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: BRAND.border,
+  },
+  colorSwatch: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  colorSwatchActive: {
+    borderWidth: 2.5,
+    borderColor: BRAND.pink,
   },
   editIconBtn: {
     width: 28,
