@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -8,11 +8,14 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { API_BASE_URL } from '../../services/api';
 
 export interface WomupCategoryItem {
   id: string;
   name: string;
+  slug?: string;
   bgColor: string;
+  imageUrl?: string;
   localImage?: any;
 }
 
@@ -106,6 +109,46 @@ const WomupCategoryGridComponent: React.FC<WomupCategoryGridProps> = ({
   onViewAll,
 }) => {
   const { width } = useWindowDimensions();
+  const [liveCategories, setLiveCategories] = useState<WomupCategoryItem[]>(CATEGORIES_DATA);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE_URL}/categories`)
+      .then((r) => r.json())
+      .then((json) => {
+        if (!active) return;
+        const rows = Array.isArray(json) ? json : (json?.data || json?.categories || []);
+        if (!Array.isArray(rows) || rows.length === 0) return;
+
+        // Update matching Shop-by-Category tiles with Admin-managed imageUrl/bgColor/name
+        const updated = CATEGORIES_DATA.map((def) => {
+          const cleanDefName = def.name.replace('\n', ' ').trim().toLowerCase();
+          const match = rows.find((c: any) => {
+            const cName = String(c.name || '').trim().toLowerCase();
+            const cSlug = String(c.slug || '').trim().toLowerCase();
+            return (
+              cName === cleanDefName ||
+              (def.id === 'c3' && cSlug === 'dairy-bread-eggs') ||
+              (def.id === 'c12' && cSlug === 'more')
+            );
+          });
+          if (!match) return def;
+          return {
+            ...def,
+            id: String(match.id || match._id || def.id),
+            slug: match.slug,
+            bgColor: match.bgColor || def.bgColor,
+            imageUrl: match.imageUrl || match.image || undefined,
+          };
+        });
+        setLiveCategories(updated);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const containerWidth = Math.min(width - 24, 1400);
 
   // Exactly 5 columns x 2 rows (9 categories + 1 More = 10 items)
@@ -133,12 +176,12 @@ const WomupCategoryGridComponent: React.FC<WomupCategoryGridProps> = ({
 
         {/* Grid: 5 columns x 2 rows = 10 items */}
         <View style={styles.gridContainer}>
-          {CATEGORIES_DATA.map((cat) => (
+          {liveCategories.map((cat) => (
             <TouchableOpacity
               key={cat.id}
               activeOpacity={0.85}
               onPress={() => {
-                if (cat.id === 'c12' || cat.name.toLowerCase().includes('more')) {
+                if (cat.id === 'c12' || cat.slug === 'more' || cat.name.toLowerCase().includes('more')) {
                   if (onViewAll) {
                     onViewAll();
                   } else {
@@ -163,12 +206,12 @@ const WomupCategoryGridComponent: React.FC<WomupCategoryGridProps> = ({
               accessibilityLabel={cat.name.replace('\n', ' ')}
             >
               <Image
-                source={cat.localImage}
+                source={cat.imageUrl ? { uri: cat.imageUrl } : cat.localImage}
                 style={[
                   styles.categoryImage,
                   {
-                    width: cat.id === 'c12' ? Math.round(cardWidth * 0.38) : Math.round(cardWidth * 0.70),
-                    height: cat.id === 'c12' ? Math.round(cardWidth * 0.38) : Math.round(cardWidth * 0.58),
+                    width: cat.id === 'c12' || cat.slug === 'more' ? Math.round(cardWidth * 0.38) : Math.round(cardWidth * 0.70),
+                    height: cat.id === 'c12' || cat.slug === 'more' ? Math.round(cardWidth * 0.38) : Math.round(cardWidth * 0.58),
                     marginBottom: isSmall ? 3 : 5,
                   },
                 ]}
