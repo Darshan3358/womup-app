@@ -28,6 +28,7 @@ import {
 } from 'lucide-react-native';
 import { ApiService } from '../../services/api';
 import { DatePickerInput } from '../../components/common/DatePickerInput';
+import { FintechLineChart, FintechGroupedBarChart } from '../../components/dashboard/FintechLineChart';
 
 const BRAND = {
   pink: '#FF3B98',
@@ -114,140 +115,63 @@ export const AgentDashboardsPage: React.FC = () => {
     title: string,
     series: { name: string; color: string; values: number[]; fill?: boolean }[],
     labels: string[],
-  ) => {
-    const chartW = Math.max(340, labels.length * (labels.length > 15 ? 28 : 54));
-    const chartH = 160;
-    const padL = 16;
-    const padR = 16;
-    const padT = 16;
-    const padB = 24;
-    const innerW = chartW - padL - padR;
-    const innerH = chartH - padT - padB;
-    const maxVal = Math.max(1, ...series.flatMap((s) => s.values));
-
-    const getX = (i: number) =>
-      labels.length <= 1 ? padL + innerW / 2 : padL + (i / (labels.length - 1)) * innerW;
-    const getY = (v: number) => padT + innerH - (v / maxVal) * innerH;
-
-    return (
-      <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>{title}</Text>
-        <View style={styles.legendRow}>
-          {series.map((s) => (
-            <View key={s.name} style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: s.color }]} />
-              <Text style={styles.legendText}>{s.name}</Text>
-            </View>
-          ))}
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, width: '100%' }}>
-          <View style={{ flex: 1, minWidth: chartW }}>
-            <Svg width={chartW} height={chartH}>
-              {[0, 0.25, 0.5, 0.75, 1].map((r, i) => (
-                <SvgLine
-                  key={i}
-                  x1={padL}
-                  y1={padT + innerH * r}
-                  x2={chartW - padR}
-                  y2={padT + innerH * r}
-                  stroke={BRAND.border}
-                  strokeDasharray="3,3"
-                  strokeWidth={1}
-                />
-              ))}
-              {series.map((s) => {
-                if (labels.length === 0) return null;
-                const dPath = s.values
-                  .map((v, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getY(v)}`)
-                  .join(' ');
-                const areaPath =
-                  s.fill && labels.length > 1
-                    ? `${dPath} L ${getX(labels.length - 1)} ${padT + innerH} L ${getX(0)} ${padT + innerH} Z`
-                    : '';
-                return (
-                  <G key={s.name}>
-                    {areaPath ? <Path d={areaPath} fill={s.color} fillOpacity={0.14} /> : null}
-                    <Path d={dPath} fill="none" stroke={s.color} strokeWidth={2.5} />
-                    {s.values.map((v, i) => (
-                      <Circle
-                        key={i}
-                        cx={getX(i)}
-                        cy={getY(v)}
-                        r={3}
-                        fill={s.color}
-                        stroke="#FFFFFF"
-                        strokeWidth={1.5}
-                      />
-                    ))}
-                  </G>
-                );
-              })}
-            </Svg>
-            <View style={{ flexDirection: 'row', width: chartW, paddingHorizontal: padL - 8 }}>
-              {labels.map((lbl, i) => (
-                <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-                  <Text style={styles.xTick}>{lbl}</Text>
-                </View>
-              ))}
-            </View>
+  ) => (
+    <View style={styles.sectionCard}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.legendRow}>
+        {series.map((s) => (
+          <View key={s.name} style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: s.color }]} />
+            <Text style={styles.legendText}>{s.name}</Text>
           </View>
-        </ScrollView>
+        ))}
       </View>
-    );
-  };
+      <FintechLineChart
+        seriesList={series.map((s) => ({ ...s, fill: s.fill ?? true }))}
+        labels={labels}
+        isCurrency={title.toLowerCase().includes('collection') || title.toLowerCase().includes('amount')}
+        tooltipFormatter={(idx) =>
+          series.map((s) => {
+            const v = s.values[idx] ?? 0;
+            const isMoney = title.toLowerCase().includes('collection') || title.toLowerCase().includes('amount');
+            return `${s.name}: ${isMoney ? formatInr(v) : v}`;
+          })
+        }
+      />
+    </View>
+  );
 
   const renderGroupedBarChart = (
     title: string,
     items: { label: string; target: number; achieved: number }[],
     targetColor: string,
     achievedColor: string,
-  ) => {
-    const maxVal = Math.max(1, ...items.flatMap((i) => [i.target, i.achieved]));
-    return (
-      <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>{title}</Text>
-        <View style={styles.legendRow}>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: targetColor }]} />
-            <Text style={styles.legendText}>Target</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: achievedColor }]} />
-            <Text style={styles.legendText}>Achieved</Text>
-          </View>
+  ) => (
+    <View style={styles.sectionCard}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      <View style={styles.legendRow}>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: targetColor }]} />
+          <Text style={styles.legendText}>Target</Text>
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1, width: '100%' }}>
-          <View style={[styles.barRow, { flex: 1, width: '100%' }]}>
-            {items.map((m) => (
-              <View key={m.label} style={styles.barGroup}>
-                <View style={styles.barPair}>
-                  <View
-                    style={[
-                      styles.bar,
-                      {
-                        height: Math.max(m.target > 0 ? 4 : 0, (m.target / maxVal) * 130),
-                        backgroundColor: targetColor,
-                      },
-                    ]}
-                  />
-                  <View
-                    style={[
-                      styles.bar,
-                      {
-                        height: Math.max(m.achieved > 0 ? 4 : 0, (m.achieved / maxVal) * 130),
-                        backgroundColor: achievedColor,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.xTick}>{m.label}</Text>
-              </View>
-            ))}
-          </View>
-        </ScrollView>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: achievedColor }]} />
+          <Text style={styles.legendText}>Achieved</Text>
+        </View>
       </View>
-    );
-  };
+      <FintechGroupedBarChart
+        items={items.map((m) => ({ label: m.label, values: [m.target, m.achieved] }))}
+        seriesMeta={[
+          { name: 'Target', color: targetColor },
+          { name: 'Achieved', color: achievedColor },
+        ]}
+        tooltipFormatter={(idx) => [
+          `Target: ${items[idx]?.target ?? 0}`,
+          `Achieved: ${items[idx]?.achieved ?? 0}`,
+        ]}
+      />
+    </View>
+  );
 
   const kpis = data?.kpis;
   const kpiCards = kpis

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react-native';
 import { ApiService } from '../../services/api';
 import { DatePickerInput } from '../../components/common/DatePickerInput';
+import { FintechLineChart } from '../../components/dashboard/FintechLineChart';
 
 const BRAND = {
   pink: '#FF3B98',
@@ -196,94 +197,16 @@ export const PointPurchaseReportPage: React.FC = () => {
     activeIdx: number | null,
     onSelectIdx: (i: number) => void,
     tooltipFormatter: (idx: number) => string[],
-  ) => {
-    const chartW = Math.max(320, labels.length * (labels.length > 16 ? 26 : 52));
-    const chartH = 165;
-    const padL = 16;
-    const padR = 16;
-    const padT = 16;
-    const padB = 24;
-    const innerW = chartW - padL - padR;
-    const innerH = chartH - padT - padB;
-    const maxVal = Math.max(1, ...seriesList.flatMap((s) => s.values));
-
-    const getX = (i: number) =>
-      labels.length <= 1 ? padL + innerW / 2 : padL + (i / (labels.length - 1)) * innerW;
-    const getY = (v: number) => padT + innerH - (v / maxVal) * innerH;
-
-    return (
-      <View>
-        {activeIdx !== null && labels[activeIdx] ? (
-          <View style={styles.navyTooltip}>
-            <Text style={styles.navyTooltipTitle}>{labels[activeIdx]}</Text>
-            {tooltipFormatter(activeIdx).map((line, i) => (
-              <View key={i} style={styles.tooltipLineRow}>
-                <View
-                  style={[
-                    styles.tooltipDot,
-                    { backgroundColor: seriesList[i]?.color || BRAND.pink },
-                  ]}
-                />
-                <Text style={styles.navyTooltipText}>{line}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View>
-            <Svg width={chartW} height={chartH}>
-              {[0, 0.25, 0.5, 0.75, 1].map((r, i) => (
-                <SvgLine
-                  key={i}
-                  x1={padL}
-                  y1={padT + innerH * r}
-                  x2={chartW - padR}
-                  y2={padT + innerH * r}
-                  stroke={BRAND.border}
-                  strokeDasharray="3,3"
-                  strokeWidth={1}
-                />
-              ))}
-              {seriesList.map((s) => {
-                if (labels.length === 0) return null;
-                const dPath = s.values
-                  .map((v, i) => `${i === 0 ? 'M' : 'L'} ${getX(i)} ${getY(v)}`)
-                  .join(' ');
-                return (
-                  <G key={s.name}>
-                    <Path d={dPath} fill="none" stroke={s.color} strokeWidth={2.5} />
-                    {s.values.map((v, i) => (
-                      <Circle
-                        key={i}
-                        cx={getX(i)}
-                        cy={getY(v)}
-                        r={activeIdx === i ? 5 : 3}
-                        fill={s.color}
-                        stroke="#FFFFFF"
-                        strokeWidth={1.5}
-                      />
-                    ))}
-                  </G>
-                );
-              })}
-            </Svg>
-            <View style={{ flexDirection: 'row', width: chartW, paddingHorizontal: padL - 8 }}>
-              {labels.map((lbl, i) => (
-                <TouchableOpacity
-                  key={i}
-                  style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}
-                  onPress={() => onSelectIdx(i)}
-                >
-                  <Text style={styles.xAxisTick}>{lbl}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </ScrollView>
-      </View>
-    );
-  };
+  ) => (
+    <FintechLineChart
+      seriesList={seriesList.map((s) => ({ ...s, fill: true }))}
+      labels={labels}
+      activeIdx={activeIdx}
+      onSelectIdx={onSelectIdx}
+      tooltipFormatter={tooltipFormatter}
+      isCurrency
+    />
+  );
 
   return (
     <ScrollView

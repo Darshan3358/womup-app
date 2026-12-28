@@ -14,6 +14,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Search, RotateCcw } from 'lucide-react-native';
 import { ApiService } from '../../services/api';
+import { FintechGroupedBarChart } from '../../components/dashboard/FintechLineChart';
 
 const BRAND = {
   pink: '#FF3B98',
@@ -247,68 +248,26 @@ export const VendorDashboardsPage: React.FC = () => {
               </View>
             </View>
 
-            {activeMonthIdx !== null && revenueMonthly[activeMonthIdx] ? (
-              <View style={styles.navyTooltip}>
-                <Text style={styles.tooltipTitle}>{revenueMonthly[activeMonthIdx].label}</Text>
-                <Text style={styles.tooltipLine}>
-                  Total Sales: {formatInr(revenueMonthly[activeMonthIdx].totalSales)}
-                </Text>
-                <Text style={styles.tooltipLine}>
-                  Collections: {formatInr(revenueMonthly[activeMonthIdx].collections)}
-                </Text>
-                <Text style={styles.tooltipLine}>
-                  Points Used: {formatInr(revenueMonthly[activeMonthIdx].pointsUsed)}
-                </Text>
-              </View>
-            ) : null}
-
-            <ScrollView
-              horizontal={!isWide}
-              showsHorizontalScrollIndicator={false}
-              style={{ width: '100%' }}
-              contentContainerStyle={{ flexGrow: 1, width: '100%' }}
-            >
-              <View style={[styles.barChartRow, { width: '100%' }]}>
-                {revenueMonthly.map((m, idx) => (
-                  <TouchableOpacity
-                    key={m.label}
-                    style={styles.barGroup}
-                    onPress={() => setActiveMonthIdx(activeMonthIdx === idx ? null : idx)}
-                  >
-                    <View style={styles.barPair}>
-                      <View
-                        style={[
-                          styles.bar,
-                          {
-                            height: Math.max(m.totalSales > 0 ? 4 : 0, (m.totalSales / maxBar) * 200),
-                            backgroundColor: BRAND.indigo,
-                          },
-                        ]}
-                      />
-                      <View
-                        style={[
-                          styles.bar,
-                          {
-                            height: Math.max(m.collections > 0 ? 4 : 0, (m.collections / maxBar) * 200),
-                            backgroundColor: BRAND.green,
-                          },
-                        ]}
-                      />
-                      <View
-                        style={[
-                          styles.bar,
-                          {
-                            height: Math.max(m.pointsUsed > 0 ? 4 : 0, (m.pointsUsed / maxBar) * 200),
-                            backgroundColor: BRAND.pink,
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.xTick}>{m.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
+            <FintechGroupedBarChart
+              items={revenueMonthly.map((m) => ({
+                label: m.label,
+                values: [m.totalSales, m.collections, m.pointsUsed],
+              }))}
+              seriesMeta={[
+                { name: 'Total Sales', color: BRAND.indigo },
+                { name: 'Collections', color: BRAND.green },
+                { name: 'Points Used', color: BRAND.pink },
+              ]}
+              isCurrency
+              tooltipFormatter={(idx) => {
+                const m = revenueMonthly[idx];
+                return [
+                  `Total Sales: ${formatInr(m?.totalSales || 0)}`,
+                  `Collections: ${formatInr(m?.collections || 0)}`,
+                  `Points Used: ${formatInr(m?.pointsUsed || 0)}`,
+                ];
+              }}
+            />
           </View>
 
           {/* 2. Transaction List */}
