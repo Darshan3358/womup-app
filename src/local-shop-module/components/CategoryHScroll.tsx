@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Image, useWindowDimensions } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { API_BASE_URL } from '../../services/api';
 
@@ -74,7 +74,16 @@ export const CategoryHScroll: React.FC<CategoryHScrollProps> = ({
   selectedCategory,
   onSelectCategory,
 }) => {
+  const { width } = useWindowDimensions();
   const [categories, setCategories] = useState<CategoryItem[]>(LOCAL_CATEGORIES);
+
+  const availW = Math.min(width, 1200);
+  const colGap = 10;
+  const sidePad = 14;
+  // Exactly 4 columns visible on mobile/tablet; proportional on wider screens
+  const visibleCols = width >= 900 ? Math.min(8, Math.max(4, Math.floor(availW / 96))) : 4;
+  const colWidth = Math.floor((availW - sidePad * 2 - colGap * (visibleCols - 1)) / visibleCols);
+  const tileSize = Math.min(76, Math.max(58, colWidth - 6));
 
   useEffect(() => {
     let active = true;
@@ -114,67 +123,79 @@ export const CategoryHScroll: React.FC<CategoryHScrollProps> = ({
     };
   }, []);
 
+  // Group into 2-row columns so it scrolls horizontally with 4 columns visible
+  const columns: CategoryItem[][] = [];
+  for (let i = 0; i < categories.length; i += 2) {
+    columns.push(categories.slice(i, i + 2));
+  }
+
+  const renderTile = (cat: CategoryItem) => {
+    const isSelected = selectedCategory === cat.id;
+    return (
+      <TouchableOpacity
+        key={cat.id}
+        style={[styles.categoryItem, { width: colWidth }]}
+        activeOpacity={0.8}
+        onPress={() => onSelectCategory(isSelected ? '' : cat.id)}
+      >
+        <View
+          style={[
+            styles.tileWrapper,
+            {
+              width: tileSize,
+              height: tileSize,
+              backgroundColor: cat.imageUrl ? '#FFFFFF' : cat.bgColor,
+            },
+            isSelected && styles.tileSelected,
+          ]}
+        >
+          {cat.imageUrl ? (
+            <Image
+              source={{ uri: cat.imageUrl }}
+              style={styles.tileImage}
+              resizeMode="contain"
+            />
+          ) : cat.emoji ? (
+            <Text style={styles.tileEmoji}>{cat.emoji}</Text>
+          ) : cat.iconType === 'material' ? (
+            <MaterialCommunityIcons
+              name={cat.iconName as any}
+              size={26}
+              color={cat.iconColor}
+            />
+          ) : (
+            <Ionicons
+              name={cat.iconName as any}
+              size={24}
+              color={cat.iconColor}
+            />
+          )}
+        </View>
+        <Text
+          style={[
+            styles.categoryLabel,
+            isSelected && styles.categoryLabelSelected,
+          ]}
+          numberOfLines={2}
+        >
+          {cat.name}
+        </Text>
+      </TouchableOpacity>
+    );
+  };
+
   return (
     <View style={styles.container}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingHorizontal: sidePad, gap: colGap }]}
       >
-        {categories.map((cat) => {
-          const isSelected = selectedCategory === cat.id;
-
-          return (
-            <TouchableOpacity
-              key={cat.id}
-              style={styles.categoryItem}
-              activeOpacity={0.8}
-              onPress={() => onSelectCategory(isSelected ? '' : cat.id)}
-            >
-              {/* Customer-style Rounded Square Tile */}
-              <View
-                style={[
-                  styles.tileWrapper,
-                  { backgroundColor: cat.imageUrl ? '#FFFFFF' : cat.bgColor },
-                  isSelected && styles.tileSelected,
-                ]}
-              >
-                {cat.imageUrl ? (
-                  <Image
-                    source={{ uri: cat.imageUrl }}
-                    style={styles.tileImage}
-                    resizeMode="contain"
-                  />
-                ) : cat.emoji ? (
-                  <Text style={styles.tileEmoji}>{cat.emoji}</Text>
-                ) : cat.iconType === 'material' ? (
-                  <MaterialCommunityIcons
-                    name={cat.iconName as any}
-                    size={28}
-                    color={cat.iconColor}
-                  />
-                ) : (
-                  <Ionicons
-                    name={cat.iconName as any}
-                    size={26}
-                    color={cat.iconColor}
-                  />
-                )}
-              </View>
-
-              {/* Label */}
-              <Text
-                style={[
-                  styles.categoryLabel,
-                  isSelected && styles.categoryLabelSelected,
-                ]}
-                numberOfLines={2}
-              >
-                {cat.name}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+        {columns.map((col, idx) => (
+          <View key={idx} style={styles.gridColumn}>
+            {col.map(renderTile)}
+          </View>
+        ))}
       </ScrollView>
     </View>
   );
@@ -186,12 +207,13 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   scrollContent: {
-    paddingHorizontal: 14,
+    alignItems: 'flex-start',
+  },
+  gridColumn: {
     gap: 12,
   },
   categoryItem: {
     alignItems: 'center',
-    width: 78,
   },
   tileWrapper: {
     width: 70,
