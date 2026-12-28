@@ -1616,6 +1616,18 @@ export class AdminRealtimeController {
       return true;
     };
 
+    const resolveUserName = (u: any) =>
+      String(
+        u?.fullName ||
+          u?.name ||
+          u?.fullNameAsPerAadhaar ||
+          u?.customerName ||
+          [u?.firstName, u?.surname || u?.lastName].filter(Boolean).join(' ') ||
+          '',
+      ).trim() ||
+      u?.referralCode ||
+      'Customer';
+
     const allUsers = await db
       .collection('users')
       .find(
@@ -1623,6 +1635,12 @@ export class AdminRealtimeController {
         {
           projection: {
             fullName: 1,
+            name: 1,
+            fullNameAsPerAadhaar: 1,
+            customerName: 1,
+            firstName: 1,
+            surname: 1,
+            lastName: 1,
             referralCode: 1,
             sponsorCode: 1,
             phoneNumber: 1,
@@ -1685,7 +1703,7 @@ export class AdminRealtimeController {
         earned,
         members: filteredMembers.slice(0, 50).map((m) => ({
           id: String(m._id),
-          fullName: m.fullName || 'Customer',
+          fullName: resolveUserName(m),
           referralCode: m.referralCode || '-',
           phoneNumber: m.phoneNumber || m.phone || '-',
           joinedAt: m.createdAt
@@ -1704,7 +1722,7 @@ export class AdminRealtimeController {
       found: true,
       customer: {
         id: String(rootUser._id),
-        fullName: rootUser.fullName || 'Customer',
+        fullName: resolveUserName(rootUser),
         referralCode: rootUser.referralCode || '-',
         phoneNumber: rootUser.phoneNumber || rootUser.phone || '-',
         joinedAt: rootUser.createdAt
