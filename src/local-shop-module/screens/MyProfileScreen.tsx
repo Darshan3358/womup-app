@@ -114,7 +114,8 @@ export const MyProfileScreen: React.FC<MyProfileScreenProps> = ({
           </View>
         </TouchableOpacity>
 
-        {/* Section 1: Account Settings */}
+        {/* Section 1: Account Settings (temporarily hidden) */}
+        {false && (
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>Account Settings</Text>
 
@@ -164,8 +165,7 @@ export const MyProfileScreen: React.FC<MyProfileScreenProps> = ({
             </TouchableOpacity>
           ))}
         </View>
-
-        {/* Section 2: Support & Legal */}
+        )}
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>Support & Policies</Text>
 
