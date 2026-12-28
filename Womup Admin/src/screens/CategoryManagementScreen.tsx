@@ -31,6 +31,7 @@ import {
 import { COLORS, GRADIENTS, RADIUS, SPACING } from '../theme';
 import { useAdminState } from '../context/AdminStateContext';
 import { CategoryItem, SubCategoryItem } from '../types/admin';
+import { CategoryImagePicker } from '../components/common/CategoryImagePicker';
 
 // Category Presets (Emoji & Color styles)
 const IMAGE_PRESETS = [
@@ -585,30 +586,14 @@ export const CategoryManagementScreen: React.FC = () => {
                 </View>
               )}
 
-              {/* 1. Category Image URL & Preview */}
-              <Text style={styles.formLabel}>Category Image URL *</Text>
-              <Text style={styles.formSubLabel}>Direct image URL (PNG/JPG/WEBP)</Text>
-
-              <View style={styles.imageInputRow}>
-                <View style={[styles.imagePreviewBox, { backgroundColor: editBgColor }]}>
-                  {editImage ? (
-                    <Image source={{ uri: editImage }} style={styles.imagePreview} resizeMode="cover" />
-                  ) : (
-                    <ImageIcon size={28} color="#94A3B8" />
-                  )}
-                </View>
-
-                <View style={{ flex: 1 }}>
-                  <TextInput
-                    style={styles.urlInput}
-                    placeholder="https://images.unsplash.com/... or CDN link"
-                    placeholderTextColor="#94A3B8"
-                    value={editImage}
-                    onChangeText={setEditImage}
-                  />
-                  <Text style={styles.urlHint}>Paste any online image URL or click a ready preset below:</Text>
-                </View>
-              </View>
+              {/* 1. Category Image (Upload or Link) */}
+              <Text style={styles.formLabel}>Category Image *</Text>
+              <Text style={styles.formSubLabel}>Upload to Cloudinary or paste direct image URL</Text>
+              <CategoryImagePicker
+                value={editImage}
+                onChange={setEditImage}
+                bgColor={editBgColor}
+              />
 
               {/* ⚡ Quick-Select Image Presets */}
               <Text style={styles.presetsHeader}>⚡ Quick-Select Image Presets:</Text>
@@ -820,13 +805,12 @@ export const CategoryManagementScreen: React.FC = () => {
                 </View>
               </View>
 
-              {/* Image URL & Presets */}
-              <Text style={[styles.formLabel, { marginTop: 12 }]}>Category Image URL</Text>
-              <TextInput
-                style={styles.urlInput}
-                placeholder="https://images.unsplash.com/..."
+              {/* Image (Upload or Link) & Presets */}
+              <Text style={[styles.formLabel, { marginTop: 12 }]}>Category Image (Upload or Link)</Text>
+              <CategoryImagePicker
                 value={newCatImage}
-                onChangeText={setNewCatImage}
+                onChange={setNewCatImage}
+                bgColor={newCatBgColor}
               />
 
               <Text style={styles.presetsHeader}>⚡ Quick Presets:</Text>

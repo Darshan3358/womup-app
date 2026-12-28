@@ -24,6 +24,7 @@ import {
   ArrowUpDown,
 } from 'lucide-react-native';
 import { ApiService } from '../services/api';
+import { CategoryImagePicker } from '../components/common/CategoryImagePicker';
 
 const BRAND = {
   pink: '#FF3B98',
@@ -487,21 +488,11 @@ export const BusinessCategoryScreen: React.FC = () => {
               </View>
 
               <View style={{ gap: 6 }}>
-                <Text style={styles.fieldLabel}>Category Image URL (Optional)</Text>
-                <TextInput
-                  style={styles.input}
+                <Text style={styles.fieldLabel}>Category Image (Upload or Link)</Text>
+                <CategoryImagePicker
                   value={catImageUrl}
-                  onChangeText={setCatImageUrl}
-                  placeholder="https://..."
-                  placeholderTextColor="#94A3B8"
+                  onChange={setCatImageUrl}
                 />
-                {catImageUrl.trim() ? (
-                  <Image
-                    source={{ uri: catImageUrl.trim() }}
-                    style={styles.previewThumb}
-                    resizeMode="cover"
-                  />
-                ) : null}
               </View>
 
               <View style={styles.switchRow}>
