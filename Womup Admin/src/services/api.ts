@@ -2832,6 +2832,60 @@ export const ApiService = {
       return { success: false, error: err.message || 'Failed saving platform settings' };
     }
   },
+
+  async getBusinessCategories(): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/business-categories`);
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed fetching business categories' };
+    }
+  },
+
+  async createBusinessCategory(payload: {
+    name: string;
+    imageUrl?: string;
+    isSpecial: boolean;
+    isActive: boolean;
+  }): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/business-categories`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed creating business category' };
+    }
+  },
+
+  async updateBusinessCategory(
+    id: string,
+    payload: { name: string; imageUrl?: string; isSpecial: boolean; isActive: boolean },
+  ): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/business-categories/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed updating business category' };
+    }
+  },
+
+  async deleteBusinessCategory(id: string): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/business-categories/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed deleting business category' };
+    }
+  },
 };
 
 

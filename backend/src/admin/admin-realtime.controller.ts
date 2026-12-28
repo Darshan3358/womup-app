@@ -6722,6 +6722,129 @@ export class AdminRealtimeController {
       data: { _id: 'global', ...doc },
     };
   }
+
+  // ── Vendor Business Categories (Separate from Dark Store Product Catalog) ──
+  private async ensureDefaultBusinessCategories() {
+    const col = this.db.collection('business_categories');
+    const count = await col.countDocuments();
+    if (count > 0) return;
+    const defaults = [
+      { seqId: 41, name: 'EV Vehicles', isSpecial: false },
+      { seqId: 40, name: 'Company Grocery Shop', isSpecial: true },
+      { seqId: 39, name: 'Company Vegetables & Fruits Shop', isSpecial: true },
+      { seqId: 38, name: 'Home Care', isSpecial: false },
+      { seqId: 37, name: 'HealthCare', isSpecial: false },
+      { seqId: 36, name: 'Dance Studio/Class', isSpecial: false },
+      { seqId: 35, name: 'Sweets/Namkeen', isSpecial: false },
+      { seqId: 34, name: 'Laboratory', isSpecial: false },
+      { seqId: 33, name: 'Photography', isSpecial: false },
+      { seqId: 32, name: 'Tours/Travels', isSpecial: false },
+    ];
+    const now = new Date();
+    await col.insertMany(
+      defaults.map((d) => ({
+        seqId: d.seqId,
+        name: d.name,
+        slug: d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+        imageUrl: '',
+        isSpecial: d.isSpecial,
+        isActive: true,
+        storeScope: 'VENDOR',
+        createdAt: now,
+        updatedAt: now,
+      })),
+    );
+  }
+
+  @Get([
+    'api/v1/admin/business-categories',
+    'api/admin/business-categories',
+    'admin/business-categories',
+    'api/v1/vendor/business-categories',
+  ])
+  @ApiOperation({ summary: 'List Vendor Business Categories (separate from Dark Store catalog)' })
+  async listBusinessCategories() {
+    await this.ensureDefaultBusinessCategories();
+    const docs = await this.db
+      .collection('business_categories')
+      .find({})
+      .sort({ seqId: -1, createdAt: -1 })
+      .toArray();
+    return {
+      success: true,
+      data: docs.map((d: any) => ({
+        id: String(d._id),
+        seqId: Number(d.seqId || 0),
+        name: d.name || '',
+        slug: d.slug || '',
+        imageUrl: d.imageUrl || '',
+        isSpecial: Boolean(d.isSpecial),
+        isActive: d.isActive !== false,
+        storeScope: 'VENDOR',
+        createdAt: d.createdAt || new Date(),
+      })),
+    };
+  }
+
+  @Post(['api/v1/admin/business-categories', 'api/admin/business-categories', 'admin/business-categories'])
+  @ApiOperation({ summary: 'Create Vendor Business Category' })
+  async createBusinessCategory(@Body() body: any) {
+    const name = String(body?.name || '').trim();
+    if (!name) return { success: false, error: 'Category name is required' };
+    const col = this.db.collection('business_categories');
+    const latest: any = await col.find({}).sort({ seqId: -1 }).limit(1).toArray();
+    const nextSeqId = (latest[0]?.seqId ? Number(latest[0].seqId) : 41) + 1;
+    const now = new Date();
+    const doc = {
+      seqId: nextSeqId,
+      name,
+      slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+      imageUrl: String(body?.imageUrl || '').trim(),
+      isSpecial: Boolean(body?.isSpecial),
+      isActive: body?.isActive !== false,
+      storeScope: 'VENDOR',
+      createdAt: now,
+      updatedAt: now,
+    };
+    const result = await col.insertOne(doc);
+    try {
+      (this as any).trackingGateway?.server?.emit('business_categories:updated', { action: 'create', id: String(result.insertedId) });
+    } catch {}
+    return { success: true, data: { id: String(result.insertedId), ...doc } };
+  }
+
+  @Put(['api/v1/admin/business-categories/:id', 'api/admin/business-categories/:id', 'admin/business-categories/:id'])
+  @ApiOperation({ summary: 'Update Vendor Business Category' })
+  async updateBusinessCategory(@Param('id') id: string, @Body() body: any) {
+    const name = String(body?.name || '').trim();
+    if (!name) return { success: false, error: 'Category name is required' };
+    const q: any = Types.ObjectId.isValid(id) ? { _id: new Types.ObjectId(id) } : { _id: id };
+    await this.db.collection('business_categories').updateOne(q, {
+      $set: {
+        name,
+        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
+        imageUrl: String(body?.imageUrl || '').trim(),
+        isSpecial: Boolean(body?.isSpecial),
+        isActive: body?.isActive !== false,
+        updatedAt: new Date(),
+      },
+    });
+    try {
+      (this as any).trackingGateway?.server?.emit('business_categories:updated', { action: 'update', id });
+    } catch {}
+    return { success: true };
+  }
+
+  @Delete(['api/v1/admin/business-categories/:id', 'api/admin/business-categories/:id', 'admin/business-categories/:id'])
+  @ApiOperation({ summary: 'Delete Vendor Business Category' })
+  async deleteBusinessCategory(@Param('id') id: string) {
+    const q: any = Types.ObjectId.isValid(id) ? { _id: new Types.ObjectId(id) } : { _id: id };
+    await this.db.collection('business_categories').deleteOne(q);
+    try {
+      (this as any).trackingGateway?.server?.emit('business_categories:updated', { action: 'delete', id });
+    } catch {}
+    return { success: true };
+  }
 }
 
 
