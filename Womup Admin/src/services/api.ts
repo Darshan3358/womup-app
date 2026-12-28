@@ -1843,9 +1843,6 @@ export const ApiService = {
         body: JSON.stringify(payload),
       });
       const json = await res.json();
-      if (res.ok && json && json.success === undefined) {
-        return { success: true, data: json };
-      }
       return json;
     } catch (err: any) {
       return { success: false, error: err.message || 'Network error creating store' };
@@ -1861,9 +1858,6 @@ export const ApiService = {
         body: JSON.stringify({ password }),
       });
       const json = await res.json();
-      if (res.ok && json && json.success === undefined) {
-        return { success: true, data: json };
-      }
       return json;
     } catch (err: any) {
       return { success: false, error: err.message || 'Network error resetting password' };
@@ -1877,9 +1871,6 @@ export const ApiService = {
         method: 'DELETE',
       });
       const json = await res.json();
-      if (res.ok && json && json.success === undefined) {
-        return { success: true, data: json };
-      }
       return json;
     } catch (err: any) {
       return { success: false, error: err.message || 'Network error deleting store' };
@@ -1895,9 +1886,6 @@ export const ApiService = {
         body: JSON.stringify(payload),
       });
       const json = await res.json();
-      if (res.ok && json && json.success === undefined) {
-        return { success: true, data: json };
-      }
       return json;
     } catch (err: any) {
       return { success: false, error: err.message || 'Network error updating store' };
@@ -1978,9 +1966,6 @@ export const ApiService = {
         body: JSON.stringify({ isActive }),
       });
       const json = await res.json();
-      if (res.ok && json && json.success === undefined) {
-        return { success: true, data: json };
-      }
       return json;
     } catch (err: any) {
       return { success: false, error: err.message || 'Network error updating status' };
@@ -1994,9 +1979,6 @@ export const ApiService = {
         method: 'DELETE',
       });
       const json = await res.json();
-      if (res.ok && json && json.success === undefined) {
-        return { success: true, data: json };
-      }
       return json;
     } catch (err: any) {
       return { success: false, error: err.message || 'Network error deleting category' };
@@ -2036,9 +2018,6 @@ export const ApiService = {
         body: JSON.stringify(payload),
       });
       const json = await res.json();
-      if (res.ok && json && json.success === undefined) {
-        return { success: true, data: json };
-      }
       return json;
     } catch (err: any) {
       return { success: false, error: err.message || 'Network error creating subcategory' };
@@ -2058,9 +2037,6 @@ export const ApiService = {
         body: JSON.stringify(payload),
       });
       const json = await res.json();
-      if (res.ok && json && json.success === undefined) {
-        return { success: true, data: json };
-      }
       return json;
     } catch (err: any) {
       return { success: false, error: err.message || 'Network error updating subcategory' };
@@ -2077,9 +2053,6 @@ export const ApiService = {
         method: 'DELETE',
       });
       const json = await res.json();
-      if (res.ok && json && json.success === undefined) {
-        return { success: true, data: json };
-      }
       return json;
     } catch (err: any) {
       return { success: false, error: err.message };
@@ -2103,9 +2076,6 @@ export const ApiService = {
         res = await fetch(`${API_BASE_URL}/payout-rates`);
       }
       const json = await res.json();
-      if (res.ok && json && json.success === undefined) {
-        return { success: true, data: json };
-      }
       return json;
     } catch (err: any) {
       return {
@@ -2458,9 +2428,6 @@ export const ApiService = {
       const url = `${NEST_API_BASE_URL}/admin/vendors${q.toString() ? `?${q.toString()}` : ''}`;
       const res = await fetch(url);
       const json = await res.json();
-      if (res.ok && json && json.success === undefined) {
-        return { success: true, data: json };
-      }
       return json;
     } catch (err: any) {
       return { success: false, error: err.message || 'Failed fetching vendors' };
