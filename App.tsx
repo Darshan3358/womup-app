@@ -1,6 +1,6 @@
 import React from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Linking, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
@@ -63,6 +63,11 @@ export default function App() {
     };
     Linking.getInitialURL().then(handleDeepLinkUrl).catch(() => {});
     const sub = Linking.addEventListener('url', (event) => handleDeepLinkUrl(event?.url));
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        getAndCacheInstallReferrer().catch(() => {});
+      }
+    });
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       try {
         window.history.replaceState(null, '', '/');
@@ -70,6 +75,7 @@ export default function App() {
     }
     return () => {
       sub.remove();
+      appStateSub.remove();
     };
   }, []);
 

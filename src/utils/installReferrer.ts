@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 
 const INSTALL_REFERRER_KEY = '@wormup_install_referrer';
-const PLAY_REFERRER_CHECKED_KEY = '@wormup_play_referrer_checked';
+const PLAY_REFERRER_ATTEMPT_KEY = '@wormup_play_referrer_attempt';
 let inFlightReferrerPromise: Promise<string | null> | null = null;
 
 const NON_SPONSOR_TOKENS = new Set([
@@ -26,6 +26,10 @@ function isValidExtractedCode(code?: string | null): code is string {
   if (upper.length < 3 || upper.length > 24) return false;
   if (NON_SPONSOR_TOKENS.has(upper)) return false;
   return /^[A-Z0-9_-]+$/.test(upper);
+}
+
+export async function getCachedReferralCode(): Promise<string | null> {
+  return AsyncStorage.getItem(INSTALL_REFERRER_KEY).catch(() => null);
 }
 
 export async function clearCachedReferralCode(): Promise<void> {
@@ -125,7 +129,7 @@ function extractClipboardReferralCode(rawText?: string | null): string | null {
  * 3. Cached referral code in AsyncStorage
  * 4. Clipboard fallback (iOS & Android)
  */
-export function getAndCacheInstallReferrer(): Promise<string | null> {
+export function getAndCacheInstallReferrer(forceRetry = false): Promise<string | null> {
   if (inFlightReferrerPromise) {
     return inFlightReferrerPromise;
   }
@@ -144,28 +148,29 @@ export function getAndCacheInstallReferrer(): Promise<string | null> {
         return urlCode;
       }
 
-      // 2. Check cached referral code first if Play Referrer was already checked on this device
-      const alreadyCheckedPlay = await AsyncStorage.getItem(PLAY_REFERRER_CHECKED_KEY).catch(() => null);
+      // 2. Check cached referral code unless caller explicitly asks to retry
       const cached = await AsyncStorage.getItem(INSTALL_REFERRER_KEY).catch(() => null);
-      if (cached && alreadyCheckedPlay) {
+      if (cached && !forceRetry) {
         console.log('[REFERRAL] Using cached sponsor:', cached);
         return cached;
       }
 
-      // 3. On Android, read Google Play Install Referrer API on fresh install (once)
-      if (Platform.OS === 'android' && !alreadyCheckedPlay) {
+      // 3. On Android, read Google Play Install Referrer API (retry allowed if previous read had no code)
+      if (Platform.OS === 'android') {
         const nativeModule = NativeModules?.InstallReferrerModule;
         console.log('[REFERRAL] Native module available:', !!nativeModule);
         if (nativeModule && typeof nativeModule.getInstallReferrer === 'function') {
-          const raw: string | null = await nativeModule.getInstallReferrer();
-          console.log('[REFERRAL] Raw Play response:', raw);
-          await AsyncStorage.setItem(PLAY_REFERRER_CHECKED_KEY, '1').catch(() => {});
+          const res: any = await nativeModule.getInstallReferrer();
+          const raw: string | null = typeof res === 'string' ? res : (res?.referrer || null);
+          console.log('[REFERRAL] Raw Play response:', res);
           const code = extractReferralCode(raw);
           console.log('[REFERRAL] Extracted sponsor:', code);
           if (code) {
             await AsyncStorage.setItem(INSTALL_REFERRER_KEY, code);
             return code;
           }
+          // Do NOT permanently lock if null/empty — record last attempt timestamp so retries can run
+          await AsyncStorage.setItem(PLAY_REFERRER_ATTEMPT_KEY, String(Date.now())).catch(() => {});
         }
       }
 

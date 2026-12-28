@@ -26,7 +26,7 @@ import { AuthService } from '../services/authService';
 import { StorageService } from '../services/storageService';
 import { LocationService } from '../services/locationService';
 import * as Clipboard from 'expo-clipboard';
-import { cacheReferralCode, clearCachedReferralCode, getAndCacheInstallReferrer } from '../utils/installReferrer';
+import { cacheReferralCode, clearCachedReferralCode, getAndCacheInstallReferrer, getCachedReferralCode } from '../utils/installReferrer';
 
 interface CityItem {
   id: string;
@@ -91,14 +91,21 @@ export const S08_CreateAccountScreen: React.FC = () => {
       }
     };
 
-    getAndCacheInstallReferrer().then(applyReferrerCode).catch(() => {});
+    getCachedReferralCode().then(applyReferrerCode).catch(() => {});
+    getAndCacheInstallReferrer(true).then(applyReferrerCode).catch(() => {});
 
     const sub = Linking.addEventListener('url', (event) => {
       cacheReferralCode(event?.url).then(applyReferrerCode).catch(() => {});
     });
 
+    // Retry once after short delay in case Google Play Install Referrer binding was slow
+    const retryTimer = setTimeout(() => {
+      getAndCacheInstallReferrer(true).then(applyReferrerCode).catch(() => {});
+    }, 1500);
+
     return () => {
       active = false;
+      clearTimeout(retryTimer);
       sub.remove();
     };
   }, []);
@@ -107,14 +114,6 @@ export const S08_CreateAccountScreen: React.FC = () => {
   const [sponsorName, setSponsorName] = useState<string>('');
   const [sponsorStatusText, setSponsorStatusText] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const justVerifiedAutoTriggeredRef = useRef(false);
-
-  // Reset stale OTP verification flag on fresh entry without verificationId
-  useEffect(() => {
-    if (!authVerificationId && (user as any)?.isOtpVerified) {
-      setUser({ ...user, isOtpVerified: false, justVerifiedOtp: false } as any);
-    }
-  }, []);
 
   // Registration Timing State
   const [timingAllowed, setTimingAllowed] = useState(true);
@@ -548,18 +547,6 @@ export const S08_CreateAccountScreen: React.FC = () => {
       return;
     }
   };
-
-  // Auto-complete registration immediately when returning from OTP Verification
-  useEffect(() => {
-    if ((user as any)?.justVerifiedOtp && authVerificationId && !justVerifiedAutoTriggeredRef.current) {
-      justVerifiedAutoTriggeredRef.current = true;
-      setUser({ ...user, justVerifiedOtp: false } as any);
-      const t = setTimeout(() => {
-        handleContinue();
-      }, 150);
-      return () => clearTimeout(t);
-    }
-  }, [(user as any)?.justVerifiedOtp, authVerificationId]);
 
   const handleCopySponsorId = async () => {
     if (!registeredSponsorId) return;
