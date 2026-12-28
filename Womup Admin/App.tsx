@@ -33,6 +33,7 @@ import { VendorCollectionsScreen } from './src/screens/VendorCollectionsScreen';
 import { OfflinePurchaseHistoryScreen } from './src/screens/OfflinePurchaseHistoryScreen';
 import { BlueTickScreen } from './src/screens/BlueTickScreen';
 import { TransactionReportScreen } from './src/screens/TransactionReportScreen';
+import { PlatformSettingsScreen } from './src/screens/PlatformSettingsScreen';
 
 // Dashboards Dropdown Pages
 import { GeneralDashboardPage } from './src/screens/dashboards/GeneralDashboardPage';
@@ -166,6 +167,8 @@ const MainApp: React.FC = () => {
         return <BlueTickScreen />;
       case 'TransactionReport':
         return <TransactionReportScreen />;
+      case 'PlatformSettingsPage':
+        return <PlatformSettingsScreen />;
       case 'GeneralDashboardPage':
         return <GeneralDashboardPage />;
       case 'FinancialReportPage':

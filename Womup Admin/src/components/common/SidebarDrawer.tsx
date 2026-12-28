@@ -161,6 +161,7 @@ const MODULE_GROUPS: ModuleGroup[] = [
       { key: 'Support', label: 'Customer Support Requests', tab: 'Support' },
       { key: 'AuditLogs', label: 'Security & Audit Logs', subView: 'AuditLogs' },
       { key: 'Dashboard', label: 'Dashboard & Telemetry', tab: 'Dashboard' },
+      { key: 'PlatformSettings', label: 'Settings', tab: 'PlatformSettingsPage' },
     ],
   },
 ];

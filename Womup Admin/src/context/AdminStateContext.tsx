@@ -58,6 +58,7 @@ export type ActiveTab =
   | 'VendorDashboardsPage'
   | 'CustomerDashboardsPage'
   | 'PurchaseDashboardsPage'
+  | 'PlatformSettingsPage'
   | 'More';
 
 export type ActiveSubView =

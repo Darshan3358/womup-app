@@ -2796,6 +2796,42 @@ export const ApiService = {
       return { success: false, error: err.message || 'Failed fetching customer team dashboard' };
     }
   },
+
+  async getPlatformSettings(): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/settings`);
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed fetching platform settings' };
+    }
+  },
+
+  async savePlatformSettings(payload: {
+    blueTickEligiblePoints: number;
+    blueTickEligibleCustomerCount: number;
+    monthlyCustomerPoints: number;
+    pointsToInrRate: number;
+    registrationLevels: {
+      level1: number;
+      level2: number;
+      level3: number;
+      level4: number;
+      level5: number;
+      level6: number;
+      level7: number;
+    };
+  }): Promise<any> {
+    try {
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/settings`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Failed saving platform settings' };
+    }
+  },
 };
 
 

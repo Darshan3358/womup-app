@@ -6649,6 +6649,79 @@ export class AdminRealtimeController {
       return { success: false, error: err.message };
     }
   }
+
+  // ── Platform Settings (Global Points, Blue Tick & Registration Levels) ──
+  private getDefaultPlatformSettings() {
+    return {
+      _id: 'global',
+      blueTickEligiblePoints: 2000,
+      blueTickEligibleCustomerCount: 5,
+      monthlyCustomerPoints: 2000,
+      pointsToInrRate: 1,
+      registrationLevels: {
+        level1: 400,
+        level2: 300,
+        level3: 300,
+        level4: 0,
+        level5: 0,
+        level6: 0,
+        level7: 0,
+      },
+      updatedAt: new Date(),
+    };
+  }
+
+  @Get(['api/v1/admin/settings', 'api/admin/settings', 'admin/settings'])
+  @ApiOperation({ summary: 'Get global platform settings (points, blue tick, referral levels)' })
+  async getPlatformSettings() {
+    const col = this.db.collection('platform_settings');
+    let doc: any = await col.findOne({ _id: 'global' as any });
+    if (!doc) {
+      doc = this.getDefaultPlatformSettings();
+      await col.updateOne({ _id: 'global' as any }, { $setOnInsert: doc }, { upsert: true });
+    }
+    return { success: true, data: doc };
+  }
+
+  @Put(['api/v1/admin/settings', 'api/admin/settings', 'admin/settings'])
+  @Post(['api/v1/admin/settings', 'api/admin/settings', 'admin/settings'])
+  @ApiOperation({ summary: 'Update global platform settings and broadcast change' })
+  async updatePlatformSettings(@Body() body: any) {
+    const defaults = this.getDefaultPlatformSettings();
+    const lv = body?.registrationLevels || {};
+    const doc = {
+      blueTickEligiblePoints: Math.max(0, Number(body?.blueTickEligiblePoints ?? defaults.blueTickEligiblePoints)),
+      blueTickEligibleCustomerCount: Math.max(0, Math.round(Number(body?.blueTickEligibleCustomerCount ?? defaults.blueTickEligibleCustomerCount))),
+      monthlyCustomerPoints: Math.max(0, Number(body?.monthlyCustomerPoints ?? defaults.monthlyCustomerPoints)),
+      pointsToInrRate: Math.max(0.01, Number(body?.pointsToInrRate ?? defaults.pointsToInrRate)),
+      registrationLevels: {
+        level1: Math.max(0, Number(lv.level1 ?? body?.level1 ?? defaults.registrationLevels.level1)),
+        level2: Math.max(0, Number(lv.level2 ?? body?.level2 ?? defaults.registrationLevels.level2)),
+        level3: Math.max(0, Number(lv.level3 ?? body?.level3 ?? defaults.registrationLevels.level3)),
+        level4: Math.max(0, Number(lv.level4 ?? body?.level4 ?? defaults.registrationLevels.level4)),
+        level5: Math.max(0, Number(lv.level5 ?? body?.level5 ?? defaults.registrationLevels.level5)),
+        level6: Math.max(0, Number(lv.level6 ?? body?.level6 ?? defaults.registrationLevels.level6)),
+        level7: Math.max(0, Number(lv.level7 ?? body?.level7 ?? defaults.registrationLevels.level7)),
+      },
+      updatedAt: new Date(),
+    };
+
+    await this.db.collection('platform_settings').updateOne(
+      { _id: 'global' as any },
+      { $set: doc },
+      { upsert: true },
+    );
+
+    try {
+      (this as any).trackingGateway?.server?.emit('settings:updated', { _id: 'global', ...doc });
+    } catch {}
+
+    return {
+      success: true,
+      message: 'Settings saved and broadcasted successfully',
+      data: { _id: 'global', ...doc },
+    };
+  }
 }
 
 
