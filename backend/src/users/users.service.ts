@@ -1408,6 +1408,23 @@ export class UsersService {
   async calculateMonthlyTeamPurchaseIncome(targetMonth?: string) {
     const now = new Date();
     const month = targetMonth || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const platformSettings = await getPlatformSettings(this.userModel.db, true);
+    const teamRates = getTeamIncomeRates(platformSettings);
+
+    if (!teamRates.enabled) {
+      console.log(`[TeamIncome] Skipping monthly 7-Level Team Income for ${month}: disabled in Admin Platform Settings.`);
+      return {
+        success: true,
+        skipped: true,
+        reason: '7-Level Team Income is disabled by Admin Platform Settings',
+        month,
+        processedUsersCount: 0,
+        eligibleUsersCount: 0,
+        totalIncomeDistributed: 0,
+        results: [],
+      };
+    }
+
     const nextMidnight = this.getNextMidnight();
 
     // Query all users with at least 1 direct referral
@@ -1474,7 +1491,7 @@ export class UsersService {
             availableFrom: nextMidnight,
             isUsable: false,
             status: 'PENDING',
-            description: `Team Purchase Income for ${month} (Veg 3%: ₹${teamSummary.vegetableIncome}, Other 0.4%: ₹${teamSummary.otherIncome})`,
+            description: `Team Purchase Income for ${month} (Veg ${teamRates.vegPercent}%: ₹${teamSummary.vegetableIncome}, Other ${teamRates.otherPercent}%: ₹${teamSummary.otherIncome})`,
           });
 
           this.trackingGateway.emitWalletUpdated(user._id.toString(), {
