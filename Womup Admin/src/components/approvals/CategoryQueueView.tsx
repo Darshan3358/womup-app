@@ -201,9 +201,19 @@ export const CategoryQueueView: React.FC<CategoryQueueViewProps> = ({
   const filteredItems = items
     .filter((i) => {
       if (categoryKey === 'customer-kyc') {
-        const aadhaar = String((i as any).aadhaarNumber || (i as any).metadata?.aadhaarNumber || (i as any).raw?.aadhaarNumber || '').trim();
+        const anyItem = i as any;
+        const aadhaar = String(
+          anyItem.aadhaarNumber ||
+            anyItem.aadhaar ||
+            anyItem.details?.aadhaarNumber ||
+            anyItem.metadata?.aadhaarNumber ||
+            anyItem.raw?.aadhaarNumber ||
+            anyItem.raw?.aadharNumber ||
+            ''
+        ).trim();
+        const hasDocs = Array.isArray(anyItem.documents) && anyItem.documents.length > 0;
         const hasValidAadhaar = Boolean(aadhaar && aadhaar.toLowerCase() !== 'not provided' && aadhaar.length >= 4);
-        if (!hasValidAadhaar) return false;
+        if (!hasValidAadhaar && !hasDocs) return false;
       }
       if (filterPriority === 'HIGH' && i.priority !== 'HIGH') return false;
       if (dateRange.preset !== 'All Time' && (dateRange.startDate || dateRange.endDate)) {
