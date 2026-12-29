@@ -51,6 +51,7 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const [headerHeight, setHeaderHeight] = useState<number>(130);
   const isCompact = width < 768;
   const isVerySmall = width < 480;
 
@@ -411,13 +412,28 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
   }
 
   return (
-    <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 8) }]}>
+    <View
+      onLayout={(e) => {
+        const h = Math.round(e.nativeEvent.layout.height);
+        if (h > 0 && Math.abs(h - headerHeight) > 2) setHeaderHeight(h);
+      }}
+      style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 8) }]}
+    >
       <Image
         source={require('../../../assets/top_header_pink.png')}
-        style={styles.headerBgImage}
-        resizeMode="cover"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: width || '100%',
+          height: headerHeight || 130,
+          zIndex: 0,
+        }}
+        resizeMode="stretch"
       />
-      {headerInner}
+      <View style={{ zIndex: 1, width: '100%' }}>
+        {headerInner}
+      </View>
     </View>
   );
 };

@@ -607,13 +607,6 @@ export const S08_CreateAccountScreen: React.FC = () => {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <TouchableOpacity
-          onPress={goBack}
-          style={styles.backButton}
-        >
-          <Ionicons name="chevron-back" size={24} color={COLORS.textPrimary} />
-        </TouchableOpacity>
-
         <View style={styles.content}>
           <Text style={styles.title}>Create Account</Text>
           <Text style={styles.subtitle}>Enter your details to complete your Womup profile</Text>
