@@ -746,19 +746,53 @@ export const BlinkitCheckoutScreen: React.FC = () => {
   const orderSubtotal = Math.max(0, effectiveCartTotal + deliveryFee + handlingFee - couponDiscount);
   const totalWithTip = orderSubtotal + tipAmount;
 
-  // Shopping coins (2,000 SC or user balance, max 20% order subtotal)
+  const [discountSettings, setDiscountSettings] = useState({
+    enabled: true,
+    coinsMaxPct: 20,
+    womupMoneyMaxPct: 100,
+  });
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await api.get<any>('/settings/public');
+        const d = res?.data;
+        if (active && d) {
+          setDiscountSettings({
+            enabled: d.shoppingDiscountEnabled !== false,
+            coinsMaxPct: Number(d.shoppingCoinsMaxUsagePercent ?? 20),
+            womupMoneyMaxPct: Number(d.womupMoneyMaxUsagePercent ?? 100),
+          });
+        }
+      } catch {}
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Shopping coins (dynamic Admin % limit on order subtotal)
   const availableCoins = user?.shoppingCoins ?? 2000;
-  const maxCoinsUsable = Math.min(availableCoins, Math.max(10, Math.floor(orderSubtotal * 0.2)));
+  const maxCoinsByRule = discountSettings.enabled
+    ? Math.floor((orderSubtotal * discountSettings.coinsMaxPct) / 100)
+    : 0;
+  const maxCoinsUsable = Math.min(availableCoins, maxCoinsByRule);
   const coinsDeduction = useCoins ? maxCoinsUsable : 0;
 
-  // WOMUP Money wallet deduction on remaining amount (with fallback to user.walletBalance or user.availableIncome)
+  // WOMUP Money wallet deduction on remaining amount (dynamic Admin % limit)
   const effectiveWalletBalance = Math.max(
     Number(walletBalance) || 0,
     Number((user as any)?.walletBalance) || 0,
     Number(user?.availableIncome) || 0
   );
+  const maxWalletByRule = discountSettings.enabled
+    ? Math.floor((totalWithTip * discountSettings.womupMoneyMaxPct) / 100)
+    : Math.floor(totalWithTip);
   const remainingAfterCoins = Math.max(0, totalWithTip - coinsDeduction);
-  const walletDeduction = useWalletBalance ? Math.min(effectiveWalletBalance, remainingAfterCoins) : 0;
+  const walletDeduction = useWalletBalance
+    ? Math.min(effectiveWalletBalance, remainingAfterCoins, maxWalletByRule)
+    : 0;
   const finalPayable = Math.max(0, remainingAfterCoins - walletDeduction);
 
   const [isSubmitting, setIsSubmitting] = useState(false);

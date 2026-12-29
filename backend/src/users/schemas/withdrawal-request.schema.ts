@@ -14,14 +14,26 @@ export class WithdrawalRequest {
   @Prop({ trim: true })
   userPhone?: string;
 
-  @Prop({ required: true, min: 800 })
+  @Prop({ required: true, min: 1 })
   amount: number; // Gross requested amount
 
+  @Prop({ default: 0 })
+  withdrawalFee?: number; // Dynamic withdrawal fee deducted
+
+  @Prop({ default: 'PERCENTAGE' })
+  feeType?: string; // 'PERCENTAGE' | 'FLAT'
+
+  @Prop({ default: 0 })
+  feeValueSnapshot?: number;
+
   @Prop({ required: true, default: 0 })
-  tdsAmount: number; // 20% TDS deduction
+  tdsAmount: number; // Dynamic TDS deduction
+
+  @Prop({ default: 20 })
+  tdsPercentSnapshot?: number;
 
   @Prop({ required: true })
-  netAmount: number; // 80% Net payable to bank/UPI
+  netAmount: number; // Net payable to bank/UPI
 
   @Prop({ type: Object })
   bankDetails?: {

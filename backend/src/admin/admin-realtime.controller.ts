@@ -6684,8 +6684,15 @@ export class AdminRealtimeController {
     };
   }
 
-  @Get(['api/v1/admin/settings', 'api/admin/settings', 'admin/settings'])
-  @ApiOperation({ summary: 'Get global platform settings (points, blue tick, referral levels)' })
+  @Get([
+    'api/v1/admin/settings',
+    'api/admin/settings',
+    'admin/settings',
+    'api/v1/settings/public',
+    'api/settings/public',
+    'api/v1/platform-settings',
+  ])
+  @ApiOperation({ summary: 'Get global platform settings (points, blue tick, referral levels, withdrawal, discounts)' })
   async getPlatformSettings() {
     const col = this.db.collection('platform_settings');
     let doc: any = await col.findOne({ _id: 'global' as any });
@@ -6723,6 +6730,26 @@ export class AdminRealtimeController {
         body?.teamVegIncomePercent ?? current.teamVegIncomePercent,
       teamOtherIncomePercent:
         body?.teamOtherIncomePercent ?? current.teamOtherIncomePercent,
+      withdrawalRulesEnabled:
+        body?.withdrawalRulesEnabled ?? current.withdrawalRulesEnabled,
+      minWithdrawalAmount:
+        body?.minWithdrawalAmount ?? current.minWithdrawalAmount,
+      withdrawalFeeType:
+        body?.withdrawalFeeType ?? current.withdrawalFeeType,
+      withdrawalFeeValue:
+        body?.withdrawalFeeValue ?? current.withdrawalFeeValue,
+      tdsPercent:
+        body?.tdsPercent ?? current.tdsPercent,
+      shoppingDiscountEnabled:
+        body?.shoppingDiscountEnabled ?? current.shoppingDiscountEnabled,
+      shoppingCoinsMaxUsagePercent:
+        body?.shoppingCoinsMaxUsagePercent ?? current.shoppingCoinsMaxUsagePercent,
+      shoppingCoinsEarnPercent:
+        body?.shoppingCoinsEarnPercent ?? current.shoppingCoinsEarnPercent,
+      womupMoneyMaxUsagePercent:
+        body?.womupMoneyMaxUsagePercent ?? current.womupMoneyMaxUsagePercent,
+      womupMoneyEarnPercent:
+        body?.womupMoneyEarnPercent ?? current.womupMoneyEarnPercent,
       updatedAt: new Date(),
     });
 

@@ -23,6 +23,8 @@ import {
   Plus,
   Trash2,
   Users,
+  Landmark,
+  Tag,
 } from 'lucide-react-native';
 import { ApiService } from '../services/api';
 
@@ -57,6 +59,16 @@ interface SettingsFormState {
   teamLevelIncomeEnabled: boolean;
   teamVegIncomePercent: string;
   teamOtherIncomePercent: string;
+  withdrawalRulesEnabled: boolean;
+  minWithdrawalAmount: string;
+  withdrawalFeeType: 'PERCENTAGE' | 'FLAT';
+  withdrawalFeeValue: string;
+  tdsPercent: string;
+  shoppingDiscountEnabled: boolean;
+  shoppingCoinsMaxUsagePercent: string;
+  shoppingCoinsEarnPercent: string;
+  womupMoneyMaxUsagePercent: string;
+  womupMoneyEarnPercent: string;
 }
 
 const DEFAULT_REG_LEVELS: LevelEntry[] = [
@@ -87,6 +99,16 @@ const DEFAULT_FORM: SettingsFormState = {
   teamLevelIncomeEnabled: true,
   teamVegIncomePercent: '3',
   teamOtherIncomePercent: '0.4',
+  withdrawalRulesEnabled: true,
+  minWithdrawalAmount: '1000',
+  withdrawalFeeType: 'PERCENTAGE',
+  withdrawalFeeValue: '0',
+  tdsPercent: '20',
+  shoppingDiscountEnabled: true,
+  shoppingCoinsMaxUsagePercent: '20',
+  shoppingCoinsEarnPercent: '1',
+  womupMoneyMaxUsagePercent: '100',
+  womupMoneyEarnPercent: '0',
 };
 
 function parseLevelsFromServer(rawMap: any, fallback: LevelEntry[]): LevelEntry[] {
@@ -134,6 +156,16 @@ export const PlatformSettingsScreen: React.FC = () => {
     teamLevelIncomeEnabled: d?.teamLevelIncomeEnabled !== false,
     teamVegIncomePercent: String(d?.teamVegIncomePercent ?? 3),
     teamOtherIncomePercent: String(d?.teamOtherIncomePercent ?? 0.4),
+    withdrawalRulesEnabled: d?.withdrawalRulesEnabled !== false,
+    minWithdrawalAmount: String(d?.minWithdrawalAmount ?? 1000),
+    withdrawalFeeType: String(d?.withdrawalFeeType || '').toUpperCase() === 'FLAT' ? 'FLAT' : 'PERCENTAGE',
+    withdrawalFeeValue: String(d?.withdrawalFeeValue ?? 0),
+    tdsPercent: String(d?.tdsPercent ?? 20),
+    shoppingDiscountEnabled: d?.shoppingDiscountEnabled !== false,
+    shoppingCoinsMaxUsagePercent: String(d?.shoppingCoinsMaxUsagePercent ?? 20),
+    shoppingCoinsEarnPercent: String(d?.shoppingCoinsEarnPercent ?? 1),
+    womupMoneyMaxUsagePercent: String(d?.womupMoneyMaxUsagePercent ?? 100),
+    womupMoneyEarnPercent: String(d?.womupMoneyEarnPercent ?? 0),
   });
 
   const loadSettings = async () => {
@@ -159,7 +191,14 @@ export const PlatformSettingsScreen: React.FC = () => {
       | 'monthlyCustomerPoints'
       | 'pointsToInrRate'
       | 'teamVegIncomePercent'
-      | 'teamOtherIncomePercent',
+      | 'teamOtherIncomePercent'
+      | 'minWithdrawalAmount'
+      | 'withdrawalFeeValue'
+      | 'tdsPercent'
+      | 'shoppingCoinsMaxUsagePercent'
+      | 'shoppingCoinsEarnPercent'
+      | 'womupMoneyMaxUsagePercent'
+      | 'womupMoneyEarnPercent',
     allowDecimal: boolean,
   ) => (text: string) => {
     const cleaned = allowDecimal
@@ -210,7 +249,12 @@ export const PlatformSettingsScreen: React.FC = () => {
   };
 
   const handleToggleSection = async (
-    field: 'registrationCoinsEnabled' | 'inrLevelIncomeEnabled' | 'teamLevelIncomeEnabled',
+    field:
+      | 'registrationCoinsEnabled'
+      | 'inrLevelIncomeEnabled'
+      | 'teamLevelIncomeEnabled'
+      | 'withdrawalRulesEnabled'
+      | 'shoppingDiscountEnabled',
     val: boolean,
   ) => {
     const nextForm = { ...form, [field]: val };
@@ -239,6 +283,16 @@ export const PlatformSettingsScreen: React.FC = () => {
       teamLevelIncomeEnabled: nextForm.teamLevelIncomeEnabled,
       teamVegIncomePercent: Number(nextForm.teamVegIncomePercent || 0),
       teamOtherIncomePercent: Number(nextForm.teamOtherIncomePercent || 0),
+      withdrawalRulesEnabled: nextForm.withdrawalRulesEnabled,
+      minWithdrawalAmount: Math.max(1, Number(nextForm.minWithdrawalAmount || 1000)),
+      withdrawalFeeType: nextForm.withdrawalFeeType,
+      withdrawalFeeValue: Number(nextForm.withdrawalFeeValue || 0),
+      tdsPercent: Number(nextForm.tdsPercent || 0),
+      shoppingDiscountEnabled: nextForm.shoppingDiscountEnabled,
+      shoppingCoinsMaxUsagePercent: Number(nextForm.shoppingCoinsMaxUsagePercent || 0),
+      shoppingCoinsEarnPercent: Number(nextForm.shoppingCoinsEarnPercent || 0),
+      womupMoneyMaxUsagePercent: Number(nextForm.womupMoneyMaxUsagePercent || 0),
+      womupMoneyEarnPercent: Number(nextForm.womupMoneyEarnPercent || 0),
     });
     setSaving(false);
 
@@ -251,6 +305,10 @@ export const PlatformSettingsScreen: React.FC = () => {
           ? 'INR Level Income'
           : field === 'teamLevelIncomeEnabled'
           ? '7-Level Team Income'
+          : field === 'withdrawalRulesEnabled'
+          ? 'Withdrawal & Payout Rules'
+          : field === 'shoppingDiscountEnabled'
+          ? 'Shopping Discount & Wallet Limits'
           : 'Registration Level Coins';
       setStatusMsg({
         type: 'success',
@@ -283,6 +341,13 @@ export const PlatformSettingsScreen: React.FC = () => {
     }
     const teamVegIncomePercent = Number(form.teamVegIncomePercent || 0);
     const teamOtherIncomePercent = Number(form.teamOtherIncomePercent || 0);
+    const minWithdrawalAmount = Number(form.minWithdrawalAmount || 0);
+    const withdrawalFeeValue = Number(form.withdrawalFeeValue || 0);
+    const tdsPercent = Number(form.tdsPercent || 0);
+    const shoppingCoinsMaxUsagePercent = Number(form.shoppingCoinsMaxUsagePercent || 0);
+    const shoppingCoinsEarnPercent = Number(form.shoppingCoinsEarnPercent || 0);
+    const womupMoneyMaxUsagePercent = Number(form.womupMoneyMaxUsagePercent || 0);
+    const womupMoneyEarnPercent = Number(form.womupMoneyEarnPercent || 0);
 
     if (
       Number.isNaN(blueTickEligiblePoints) ||
@@ -295,10 +360,28 @@ export const PlatformSettingsScreen: React.FC = () => {
       teamVegIncomePercent < 0 ||
       Number.isNaN(teamOtherIncomePercent) ||
       teamOtherIncomePercent < 0 ||
+      Number.isNaN(minWithdrawalAmount) ||
+      minWithdrawalAmount < 1 ||
+      Number.isNaN(withdrawalFeeValue) ||
+      withdrawalFeeValue < 0 ||
+      Number.isNaN(tdsPercent) ||
+      tdsPercent < 0 ||
+      Number.isNaN(shoppingCoinsMaxUsagePercent) ||
+      shoppingCoinsMaxUsagePercent < 0 ||
+      shoppingCoinsMaxUsagePercent > 100 ||
+      Number.isNaN(shoppingCoinsEarnPercent) ||
+      shoppingCoinsEarnPercent < 0 ||
+      shoppingCoinsEarnPercent > 100 ||
+      Number.isNaN(womupMoneyMaxUsagePercent) ||
+      womupMoneyMaxUsagePercent < 0 ||
+      womupMoneyMaxUsagePercent > 100 ||
+      Number.isNaN(womupMoneyEarnPercent) ||
+      womupMoneyEarnPercent < 0 ||
+      womupMoneyEarnPercent > 100 ||
       Object.values(registrationLevels).some((v) => Number.isNaN(v) || v < 0) ||
       Object.values(inrLevelIncome).some((v) => Number.isNaN(v) || v < 0)
     ) {
-      setStatusMsg({ type: 'error', text: 'All points, referral levels, INR income, and team % values must be 0 or greater.' });
+      setStatusMsg({ type: 'error', text: 'Please enter valid non-negative numbers (percentages 0-100%, min withdrawal >= ₹1).' });
       return;
     }
 
@@ -321,6 +404,16 @@ export const PlatformSettingsScreen: React.FC = () => {
       teamLevelIncomeEnabled: form.teamLevelIncomeEnabled,
       teamVegIncomePercent,
       teamOtherIncomePercent,
+      withdrawalRulesEnabled: form.withdrawalRulesEnabled,
+      minWithdrawalAmount,
+      withdrawalFeeType: form.withdrawalFeeType,
+      withdrawalFeeValue,
+      tdsPercent,
+      shoppingDiscountEnabled: form.shoppingDiscountEnabled,
+      shoppingCoinsMaxUsagePercent,
+      shoppingCoinsEarnPercent,
+      womupMoneyMaxUsagePercent,
+      womupMoneyEarnPercent,
     });
     setSaving(false);
 
@@ -704,6 +797,266 @@ export const PlatformSettingsScreen: React.FC = () => {
                 editable={form.teamLevelIncomeEnabled}
                 keyboardType="decimal-pad"
                 placeholder="0.4"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+          </View>
+        )}
+      </View>
+
+      {/* Card 5: Withdrawal & Payout Rules */}
+      <View style={styles.card}>
+        <View style={[styles.cardTitleRow, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Landmark size={16} color={BRAND.pink} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>Withdrawal &amp; Payout Rules</Text>
+              <Text style={styles.cardSub}>
+                Configure minimum withdrawal amount (₹), dynamic withdrawal fee (% or flat), and TDS %
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.cardHeaderControls}>
+            <View
+              style={[
+                styles.togglePill,
+                { backgroundColor: form.withdrawalRulesEnabled ? '#ECFDF5' : '#FEF2F2' },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.togglePillText,
+                  { color: form.withdrawalRulesEnabled ? '#059669' : '#DC2626' },
+                ]}
+              >
+                {form.withdrawalRulesEnabled ? 'TRUE (Active)' : 'FALSE (Off)'}
+              </Text>
+            </View>
+            <Switch
+              value={form.withdrawalRulesEnabled}
+              onValueChange={(val) => handleToggleSection('withdrawalRulesEnabled', val)}
+              disabled={loading || saving}
+              trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
+              thumbColor={form.withdrawalRulesEnabled ? BRAND.pink : '#64748B'}
+            />
+          </View>
+        </View>
+
+        {loading ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="small" color={BRAND.pink} />
+          </View>
+        ) : (
+          <View style={[styles.grid, !form.withdrawalRulesEnabled && { opacity: 0.55 }]}>
+            <View style={[styles.fieldBox, { width: colWidth as any }]}>
+              <Text style={styles.fieldLabel}>Minimum Withdrawal (₹)</Text>
+              <TextInput
+                style={[styles.input, focusedKey === 'minWithdrawalAmount' && styles.inputFocused]}
+                value={form.minWithdrawalAmount}
+                onChangeText={updateBaseNumeric('minWithdrawalAmount', false)}
+                onFocus={() => setFocusedKey('minWithdrawalAmount')}
+                onBlur={() => setFocusedKey(null)}
+                keyboardType="number-pad"
+                placeholder="1000"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+
+            <View style={[styles.fieldBox, { width: colWidth as any }]}>
+              <Text style={styles.fieldLabel}>Withdrawal Fee Type</Text>
+              <View style={{ flexDirection: 'row', gap: 8, height: 44 }}>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: form.withdrawalFeeType === 'PERCENTAGE' ? BRAND.pink : BRAND.inputBorder,
+                    backgroundColor: form.withdrawalFeeType === 'PERCENTAGE' ? BRAND.softPink : BRAND.white,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  onPress={() => {
+                    setForm((prev) => ({ ...prev, withdrawalFeeType: 'PERCENTAGE' }));
+                    setStatusMsg(null);
+                  }}
+                  disabled={!form.withdrawalRulesEnabled}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: form.withdrawalFeeType === 'PERCENTAGE' ? BRAND.pink : BRAND.navy,
+                    }}
+                  >
+                    Percentage (%)
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    flex: 1,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: form.withdrawalFeeType === 'FLAT' ? BRAND.pink : BRAND.inputBorder,
+                    backgroundColor: form.withdrawalFeeType === 'FLAT' ? BRAND.softPink : BRAND.white,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  onPress={() => {
+                    setForm((prev) => ({ ...prev, withdrawalFeeType: 'FLAT' }));
+                    setStatusMsg(null);
+                  }}
+                  disabled={!form.withdrawalRulesEnabled}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '700',
+                      color: form.withdrawalFeeType === 'FLAT' ? BRAND.pink : BRAND.navy,
+                    }}
+                  >
+                    Flat (₹)
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={[styles.fieldBox, { width: colWidth as any }]}>
+              <Text style={styles.fieldLabel}>
+                Withdrawal Fee ({form.withdrawalFeeType === 'FLAT' ? '₹' : '%'})
+              </Text>
+              <TextInput
+                style={[styles.input, focusedKey === 'withdrawalFeeValue' && styles.inputFocused]}
+                value={form.withdrawalFeeValue}
+                onChangeText={updateBaseNumeric('withdrawalFeeValue', true)}
+                onFocus={() => setFocusedKey('withdrawalFeeValue')}
+                onBlur={() => setFocusedKey(null)}
+                editable={form.withdrawalRulesEnabled}
+                keyboardType="decimal-pad"
+                placeholder="0"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+
+            <View style={[styles.fieldBox, { width: colWidth as any }]}>
+              <Text style={styles.fieldLabel}>TDS Deduction (%)</Text>
+              <TextInput
+                style={[styles.input, focusedKey === 'tdsPercent' && styles.inputFocused]}
+                value={form.tdsPercent}
+                onChangeText={updateBaseNumeric('tdsPercent', true)}
+                onFocus={() => setFocusedKey('tdsPercent')}
+                onBlur={() => setFocusedKey(null)}
+                editable={form.withdrawalRulesEnabled}
+                keyboardType="decimal-pad"
+                placeholder="20"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+          </View>
+        )}
+      </View>
+
+      {/* Card 6: Shopping Discount & Wallet Limits */}
+      <View style={styles.card}>
+        <View style={[styles.cardTitleRow, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Tag size={16} color={BRAND.pink} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>Shopping Discount &amp; Wallet Limits</Text>
+              <Text style={styles.cardSub}>
+                Configure dynamic Shopping Coins &amp; Womup Money usage / earn percentages (%)
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.cardHeaderControls}>
+            <View
+              style={[
+                styles.togglePill,
+                { backgroundColor: form.shoppingDiscountEnabled ? '#ECFDF5' : '#FEF2F2' },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.togglePillText,
+                  { color: form.shoppingDiscountEnabled ? '#059669' : '#DC2626' },
+                ]}
+              >
+                {form.shoppingDiscountEnabled ? 'TRUE (Active)' : 'FALSE (Off)'}
+              </Text>
+            </View>
+            <Switch
+              value={form.shoppingDiscountEnabled}
+              onValueChange={(val) => handleToggleSection('shoppingDiscountEnabled', val)}
+              disabled={loading || saving}
+              trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
+              thumbColor={form.shoppingDiscountEnabled ? BRAND.pink : '#64748B'}
+            />
+          </View>
+        </View>
+
+        {loading ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="small" color={BRAND.pink} />
+          </View>
+        ) : (
+          <View style={[styles.grid, !form.shoppingDiscountEnabled && { opacity: 0.55 }]}>
+            <View style={[styles.fieldBox, { width: colWidth as any }]}>
+              <Text style={styles.fieldLabel}>Shopping Coins Max Usage (%)</Text>
+              <TextInput
+                style={[styles.input, focusedKey === 'shoppingCoinsMaxUsagePercent' && styles.inputFocused]}
+                value={form.shoppingCoinsMaxUsagePercent}
+                onChangeText={updateBaseNumeric('shoppingCoinsMaxUsagePercent', true)}
+                onFocus={() => setFocusedKey('shoppingCoinsMaxUsagePercent')}
+                onBlur={() => setFocusedKey(null)}
+                editable={form.shoppingDiscountEnabled}
+                keyboardType="decimal-pad"
+                placeholder="20"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+
+            <View style={[styles.fieldBox, { width: colWidth as any }]}>
+              <Text style={styles.fieldLabel}>Shopping Coins Earn (%)</Text>
+              <TextInput
+                style={[styles.input, focusedKey === 'shoppingCoinsEarnPercent' && styles.inputFocused]}
+                value={form.shoppingCoinsEarnPercent}
+                onChangeText={updateBaseNumeric('shoppingCoinsEarnPercent', true)}
+                onFocus={() => setFocusedKey('shoppingCoinsEarnPercent')}
+                onBlur={() => setFocusedKey(null)}
+                editable={form.shoppingDiscountEnabled}
+                keyboardType="decimal-pad"
+                placeholder="1"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+
+            <View style={[styles.fieldBox, { width: colWidth as any }]}>
+              <Text style={styles.fieldLabel}>Womup Money Max Usage (%)</Text>
+              <TextInput
+                style={[styles.input, focusedKey === 'womupMoneyMaxUsagePercent' && styles.inputFocused]}
+                value={form.womupMoneyMaxUsagePercent}
+                onChangeText={updateBaseNumeric('womupMoneyMaxUsagePercent', true)}
+                onFocus={() => setFocusedKey('womupMoneyMaxUsagePercent')}
+                onBlur={() => setFocusedKey(null)}
+                editable={form.shoppingDiscountEnabled}
+                keyboardType="decimal-pad"
+                placeholder="100"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+
+            <View style={[styles.fieldBox, { width: colWidth as any }]}>
+              <Text style={styles.fieldLabel}>Womup Money Earn (%)</Text>
+              <TextInput
+                style={[styles.input, focusedKey === 'womupMoneyEarnPercent' && styles.inputFocused]}
+                value={form.womupMoneyEarnPercent}
+                onChangeText={updateBaseNumeric('womupMoneyEarnPercent', true)}
+                onFocus={() => setFocusedKey('womupMoneyEarnPercent')}
+                onBlur={() => setFocusedKey(null)}
+                editable={form.shoppingDiscountEnabled}
+                keyboardType="decimal-pad"
+                placeholder="0"
                 placeholderTextColor="#94A3B8"
               />
             </View>

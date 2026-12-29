@@ -2841,6 +2841,16 @@ export const ApiService = {
     teamLevelIncomeEnabled?: boolean;
     teamVegIncomePercent?: number;
     teamOtherIncomePercent?: number;
+    withdrawalRulesEnabled?: boolean;
+    minWithdrawalAmount?: number;
+    withdrawalFeeType?: 'PERCENTAGE' | 'FLAT';
+    withdrawalFeeValue?: number;
+    tdsPercent?: number;
+    shoppingDiscountEnabled?: boolean;
+    shoppingCoinsMaxUsagePercent?: number;
+    shoppingCoinsEarnPercent?: number;
+    womupMoneyMaxUsagePercent?: number;
+    womupMoneyEarnPercent?: number;
   }): Promise<any> {
     try {
       const res = await fetch(`${NEST_API_BASE_URL}/admin/settings`, {

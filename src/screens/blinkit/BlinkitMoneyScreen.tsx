@@ -21,6 +21,7 @@ import { TYPOGRAPHY } from '../../theme/typography';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../../context/ToastContext';
 import { AuthService } from '../../services/authService';
+import { api } from '../../services/api';
 import { StorageService } from '../../services/storageService';
 import { KycService, normalizeKycStatus } from '../../services/kycService';
 import {
@@ -118,6 +119,35 @@ export const BlinkitMoneyScreen: React.FC = () => {
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [withdrawError, setWithdrawError] = useState('');
   const [withdrawSuccessMsg, setWithdrawSuccessMsg] = useState('');
+  const [withdrawRules, setWithdrawRules] = useState({
+    enabled: true,
+    minWithdrawalAmount: 1000,
+    withdrawalFeeType: 'PERCENTAGE' as 'PERCENTAGE' | 'FLAT',
+    withdrawalFeeValue: 0,
+    tdsPercent: 20,
+  });
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await api.get<any>('/settings/public');
+        const d = res?.data;
+        if (mounted && d) {
+          setWithdrawRules({
+            enabled: d.withdrawalRulesEnabled !== false,
+            minWithdrawalAmount: Math.max(1, Number(d.minWithdrawalAmount ?? 1000)),
+            withdrawalFeeType: String(d.withdrawalFeeType || '').toUpperCase() === 'FLAT' ? 'FLAT' : 'PERCENTAGE',
+            withdrawalFeeValue: Number(d.withdrawalFeeValue ?? 0),
+            tdsPercent: Number(d.tdsPercent ?? 20),
+          });
+        }
+      } catch {}
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [isWithdrawModalVisible]);
 
   // ── Team Dashboard Modal State ──
   const [isTeamModalVisible, setTeamModalVisible] = useState(false);
@@ -245,9 +275,10 @@ export const BlinkitMoneyScreen: React.FC = () => {
   };
 
   const handleWithdrawSubmit = async () => {
+    const minW = withdrawRules.minWithdrawalAmount;
     const amt = parseFloat(withdrawAmountInput);
-    if (isNaN(amt) || amt < 800) {
-      setWithdrawError('Minimum withdrawal amount is ₹800 as per policy.');
+    if (isNaN(amt) || amt < minW) {
+      setWithdrawError(`Minimum withdrawal amount is ₹${minW} as per policy.`);
       return;
     }
     const available = Number(user.availableIncome ?? 0);
@@ -624,7 +655,11 @@ export const BlinkitMoneyScreen: React.FC = () => {
                   <TouchableOpacity
                     style={styles.withdrawBtnStacked}
                     onPress={() => {
-                      setWithdrawAmountInput(user.availableIncome && user.availableIncome >= 800 ? String(user.availableIncome) : '');
+                      setWithdrawAmountInput(
+                        user.availableIncome && user.availableIncome >= withdrawRules.minWithdrawalAmount
+                          ? String(user.availableIncome)
+                          : '',
+                      );
                       setWithdrawError('');
                       setWithdrawSuccessMsg('');
                       setWithdrawModalVisible(true);
@@ -1589,7 +1624,7 @@ export const BlinkitMoneyScreen: React.FC = () => {
               <View>
                 <Text style={[TYPOGRAPHY.headingMd, styles.modalHeading]}>Withdraw Income</Text>
                 <Text style={styles.withdrawSub}>
-                  Available: ₹{user.availableIncome ?? 0} • Minimum ₹800
+                  Available: ₹{user.availableIncome ?? 0} • Minimum ₹{withdrawRules.minWithdrawalAmount}
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setWithdrawModalVisible(false)}>
@@ -1617,7 +1652,11 @@ export const BlinkitMoneyScreen: React.FC = () => {
               <TextInput
                 style={styles.amountInput}
                 keyboardType="numeric"
-                placeholder={Number(user.availableIncome || 0) >= 800 ? 'Enter amount (min ₹800)' : '0'}
+                placeholder={
+                  Number(user.availableIncome || 0) >= withdrawRules.minWithdrawalAmount
+                    ? `Enter amount (min ₹${withdrawRules.minWithdrawalAmount})`
+                    : '0'
+                }
                 placeholderTextColor="#94A3B8"
                 value={withdrawAmountInput}
                 onChangeText={(t) => {
@@ -1627,12 +1666,12 @@ export const BlinkitMoneyScreen: React.FC = () => {
               />
             </View>
 
-            {/* Insufficient Balance Notice if available < 800 */}
-            {Number(user.availableIncome || 0) < 800 && (
+            {/* Insufficient Balance Notice if available < minWithdrawalAmount */}
+            {Number(user.availableIncome || 0) < withdrawRules.minWithdrawalAmount && (
               <View style={{ backgroundColor: '#FEF2F2', borderColor: '#FCA5A5', borderWidth: 1, borderRadius: 8, padding: 10, marginVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Ionicons name="alert-circle" size={16} color="#DC2626" />
                 <Text style={{ color: '#991B1B', fontSize: 11, fontWeight: '600', flex: 1 }}>
-                  Minimum ₹800 required. Current available income is ₹{Number(user.availableIncome || 0).toLocaleString('en-IN')}.
+                  Minimum ₹{withdrawRules.minWithdrawalAmount} required. Current available income is ₹{Number(user.availableIncome || 0).toLocaleString('en-IN')}.
                 </Text>
               </View>
             )}
@@ -1641,7 +1680,7 @@ export const BlinkitMoneyScreen: React.FC = () => {
             {(() => {
               const available = Number(user.availableIncome || 0);
               const amt = parseFloat(withdrawAmountInput) || 0;
-              if (amt > available && available >= 800) {
+              if (amt > available && available >= withdrawRules.minWithdrawalAmount) {
                 return (
                   <View style={{ backgroundColor: '#FEF2F2', borderColor: '#FCA5A5', borderWidth: 1, borderRadius: 8, padding: 10, marginVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Ionicons name="alert-circle" size={16} color="#DC2626" />
@@ -1654,24 +1693,40 @@ export const BlinkitMoneyScreen: React.FC = () => {
               return null;
             })()}
 
-            {/* Live TDS Deduction Calculation Box */}
+            {/* Live Withdrawal Fee & TDS Deduction Calculation Box */}
             {(() => {
               const amt = parseFloat(withdrawAmountInput) || 0;
-              const tds = Number((amt * 0.20).toFixed(2));
-              const net = Number((amt - tds).toFixed(2));
+              const feeAmt =
+                withdrawRules.enabled && amt > 0
+                  ? withdrawRules.withdrawalFeeType === 'FLAT'
+                    ? Number(withdrawRules.withdrawalFeeValue.toFixed(2))
+                    : Number(((amt * withdrawRules.withdrawalFeeValue) / 100).toFixed(2))
+                  : 0;
+              const tdsPct = withdrawRules.enabled ? withdrawRules.tdsPercent : 0;
+              const tds = Number(((amt * tdsPct) / 100).toFixed(2));
+              const net = Math.max(0, Number((amt - feeAmt - tds).toFixed(2)));
+              const netPct = amt > 0 ? Math.round((net / amt) * 100) : Math.max(0, 100 - tdsPct);
               return (
                 <View style={styles.tdsCalculationBox}>
                   <View style={styles.tdsRow}>
                     <Text style={styles.tdsLabel}>Requested Amount</Text>
                     <Text style={styles.tdsValue}>₹{amt.toLocaleString('en-IN')}</Text>
                   </View>
+                  {withdrawRules.enabled && withdrawRules.withdrawalFeeValue > 0 && (
+                    <View style={styles.tdsRow}>
+                      <Text style={[styles.tdsLabel, { color: '#DC2626' }]}>
+                        Withdrawal Fee ({withdrawRules.withdrawalFeeType === 'FLAT' ? `Flat ₹${withdrawRules.withdrawalFeeValue}` : `${withdrawRules.withdrawalFeeValue}%`})
+                      </Text>
+                      <Text style={[styles.tdsValue, { color: '#DC2626' }]}>−₹{feeAmt.toLocaleString('en-IN')}</Text>
+                    </View>
+                  )}
                   <View style={styles.tdsRow}>
-                    <Text style={[styles.tdsLabel, { color: '#DC2626' }]}>TDS Deduction (20%)</Text>
+                    <Text style={[styles.tdsLabel, { color: '#DC2626' }]}>TDS Deduction ({tdsPct}%)</Text>
                     <Text style={[styles.tdsValue, { color: '#DC2626' }]}>−₹{tds.toLocaleString('en-IN')}</Text>
                   </View>
                   <View style={styles.tdsDivider} />
                   <View style={styles.tdsRow}>
-                    <Text style={[styles.tdsLabel, { fontWeight: '800', color: '#065F46' }]}>Net Payable (80%)</Text>
+                    <Text style={[styles.tdsLabel, { fontWeight: '800', color: '#065F46' }]}>Net Payable ({netPct}%)</Text>
                     <Text style={[styles.tdsValue, { fontWeight: '900', color: '#065F46', fontSize: 16 }]}>₹{net.toLocaleString('en-IN')}</Text>
                   </View>
                   <Text style={{ fontSize: 10, color: '#64748B', marginTop: 6, textAlign: 'center' }}>
@@ -1697,15 +1752,16 @@ export const BlinkitMoneyScreen: React.FC = () => {
             {(() => {
               const available = Number(user.availableIncome || 0);
               const amt = parseFloat(withdrawAmountInput) || 0;
-              const isAmountValid = amt >= 800 && amt <= available;
+              const minW = withdrawRules.minWithdrawalAmount;
+              const isAmountValid = amt >= minW && amt <= available;
 
               let buttonLabel = 'Submit Request to Admin';
-              if (available < 800) {
-                buttonLabel = 'Insufficient Balance (Min ₹800)';
+              if (available < minW) {
+                buttonLabel = `Insufficient Balance (Min ₹${minW})`;
               } else if (amt > available) {
                 buttonLabel = 'Insufficient Available Balance';
-              } else if (amt < 800) {
-                buttonLabel = 'Minimum ₹800 Required';
+              } else if (amt < minW) {
+                buttonLabel = `Minimum ₹${minW} Required`;
               }
 
               return (
@@ -1781,7 +1837,7 @@ export const BlinkitMoneyScreen: React.FC = () => {
                 </View>
                 <Text style={styles.historyBalanceValue}>₹{Number(incomeHistoryData?.availableBalance ?? user.availableIncome ?? 0).toFixed(2)}</Text>
                 <Text style={styles.historyBalanceSub}>
-                  Ready for instant bank withdrawal (Min ₹800) or grocery order checkout
+                  Ready for instant bank withdrawal (Min ₹{withdrawRules.minWithdrawalAmount}) or grocery order checkout
                 </Text>
               </View>
 

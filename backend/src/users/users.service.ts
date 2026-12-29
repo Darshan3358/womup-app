@@ -463,20 +463,23 @@ export class UsersService {
     };
   }
 
-  // ── Customer Income Withdrawal Request (Min ₹800, 20% TDS, Admin Approval Workflow) ──
+  // ── Customer Income Withdrawal Request (Dynamic Min, Fee & TDS from Admin Platform Settings) ──
   async withdrawIncome(userId: string, amount: number, bankDetails?: any) {
     await this.settleUserPendingIncome(userId);
     const user = await this.userModel.findById(userId);
     if (!user) throw new NotFoundException('User not found');
+
+    const settings = await getPlatformSettings(this.userModel.db, true);
+    const minWithdrawal = Math.max(1, settings.minWithdrawalAmount || 1000);
 
     const withdrawAmt = Number(amount);
     if (isNaN(withdrawAmt) || withdrawAmt <= 0) {
       throw new BadRequestException('Please provide a valid withdrawal amount');
     }
 
-    // Rule 1: Minimum withdrawal ₹800
-    if (withdrawAmt < 800) {
-      throw new BadRequestException('Minimum withdrawal amount is ₹800 as per policy');
+    // Rule 1: Dynamic minimum withdrawal (default ₹1000)
+    if (withdrawAmt < minWithdrawal) {
+      throw new BadRequestException(`Minimum withdrawal amount is ₹${minWithdrawal} as per policy`);
     }
 
     // Rule 2: Must have sufficient availableIncome
@@ -485,9 +488,18 @@ export class UsersService {
       throw new BadRequestException(`Insufficient available balance. You have ₹${currentAvailable.toLocaleString('en-IN')}`);
     }
 
-    // Rule 3: 20% TDS deduction
-    const tdsDeduction = Number((withdrawAmt * 0.20).toFixed(2));
-    const netPayout = Number((withdrawAmt - tdsDeduction).toFixed(2));
+    // Rule 3: Dynamic Withdrawal Fee + TDS deduction
+    const rulesActive = settings.withdrawalRulesEnabled !== false;
+    const feeType = settings.withdrawalFeeType === 'FLAT' ? 'FLAT' : 'PERCENTAGE';
+    const feeValue = rulesActive ? Number(settings.withdrawalFeeValue || 0) : 0;
+    const withdrawalFee = rulesActive
+      ? feeType === 'FLAT'
+        ? Number(feeValue.toFixed(2))
+        : Number(((withdrawAmt * feeValue) / 100).toFixed(2))
+      : 0;
+    const tdsPercent = rulesActive ? Number(settings.tdsPercent ?? 20) : 0;
+    const tdsDeduction = Number(((withdrawAmt * tdsPercent) / 100).toFixed(2));
+    const netPayout = Math.max(0, Number((withdrawAmt - withdrawalFee - tdsDeduction).toFixed(2)));
 
     // Deduct immediately from available balance to prevent double-spending (HOLD)
     user.availableIncome = Number((currentAvailable - withdrawAmt).toFixed(2));
@@ -504,19 +516,24 @@ export class UsersService {
       destination: bankDetails?.destination || user.upiId || user.accountNumber,
     };
 
-    // Create PENDING WithdrawalRequest document for Admin review
+    // Create PENDING WithdrawalRequest document for Admin review (with settings snapshot)
     const withdrawalDoc = await this.withdrawalRequestModel.create({
       userId: user._id,
       userName: user.fullNameAsPerAadhaar || user.name,
       userPhone: user.phone,
       amount: withdrawAmt,
+      withdrawalFee,
+      feeType,
+      feeValueSnapshot: feeValue,
       tdsAmount: tdsDeduction,
+      tdsPercentSnapshot: tdsPercent,
       netAmount: netPayout,
       bankDetails: payoutDestination,
       status: 'PENDING',
     });
 
     // Record Income Transaction with status 'PENDING'
+    const feeDesc = withdrawalFee > 0 ? `, Fee: -₹${withdrawalFee}` : '';
     await this.incomeTxModel.create({
       userId: user._id,
       type: 'WITHDRAWAL',
@@ -525,7 +542,7 @@ export class UsersService {
       availableFrom: new Date(),
       isUsable: false,
       status: 'PENDING',
-      description: `Withdrawal Request #${withdrawalDoc._id.toString().slice(-6).toUpperCase()} of ₹${withdrawAmt} (TDS 20%: -₹${tdsDeduction}, Net: ₹${netPayout}). Status: Pending Admin Review`,
+      description: `Withdrawal Request #${withdrawalDoc._id.toString().slice(-6).toUpperCase()} of ₹${withdrawAmt} (TDS ${tdsPercent}%: -₹${tdsDeduction}${feeDesc}, Net: ₹${netPayout}). Status: Pending Admin Review`,
     });
 
     // Notify user's real-time wallet

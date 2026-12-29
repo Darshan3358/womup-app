@@ -295,7 +295,16 @@ export class OrdersService {
       if (typeof dto.deliveryFee === 'number' && dto.deliveryFee >= 0) {
         deliveryFee = dto.deliveryFee;
       }
-      totalAmount = Math.max(0, itemSubtotal + deliveryFee + handlingFee + tip - couponDiscount - coinDiscount);
+      const platformSettings = await getPlatformSettings(this.connection);
+      const grossBeforeCoins = Math.max(0, itemSubtotal + deliveryFee + handlingFee + tip - couponDiscount);
+      const maxCoinsByRule = platformSettings.shoppingDiscountEnabled
+        ? Math.floor((grossBeforeCoins * platformSettings.shoppingCoinsMaxUsagePercent) / 100)
+        : 0;
+      if (coinDiscount > maxCoinsByRule) {
+        coinDiscount = maxCoinsByRule;
+        coinsUsed = maxCoinsByRule;
+      }
+      totalAmount = Math.max(0, grossBeforeCoins - coinDiscount);
     } else {
       const summary = await this.cartService.getCartSummary(userId);
       if (!summary.items || summary.items.length === 0) {

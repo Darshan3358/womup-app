@@ -13,6 +13,16 @@ export interface PlatformSettingsConfig {
   teamLevelIncomeEnabled: boolean;
   teamVegIncomePercent: number;
   teamOtherIncomePercent: number;
+  withdrawalRulesEnabled: boolean;
+  minWithdrawalAmount: number;
+  withdrawalFeeType: 'PERCENTAGE' | 'FLAT';
+  withdrawalFeeValue: number;
+  tdsPercent: number;
+  shoppingDiscountEnabled: boolean;
+  shoppingCoinsMaxUsagePercent: number;
+  shoppingCoinsEarnPercent: number;
+  womupMoneyMaxUsagePercent: number;
+  womupMoneyEarnPercent: number;
   updatedAt?: Date;
 }
 
@@ -41,6 +51,16 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
   teamLevelIncomeEnabled: true,
   teamVegIncomePercent: 3,
   teamOtherIncomePercent: 0.4,
+  withdrawalRulesEnabled: true,
+  minWithdrawalAmount: 1000,
+  withdrawalFeeType: 'PERCENTAGE',
+  withdrawalFeeValue: 0,
+  tdsPercent: 20,
+  shoppingDiscountEnabled: true,
+  shoppingCoinsMaxUsagePercent: 20,
+  shoppingCoinsEarnPercent: 1,
+  womupMoneyMaxUsagePercent: 100,
+  womupMoneyEarnPercent: 0,
 };
 
 const CACHE_TTL_MS = 30_000;
@@ -136,6 +156,29 @@ export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
     teamLevelIncomeEnabled: toBoolean(raw?.teamLevelIncomeEnabled, d.teamLevelIncomeEnabled),
     teamVegIncomePercent: toNonNegativeNumber(raw?.teamVegIncomePercent, d.teamVegIncomePercent),
     teamOtherIncomePercent: toNonNegativeNumber(raw?.teamOtherIncomePercent, d.teamOtherIncomePercent),
+    withdrawalRulesEnabled: toBoolean(raw?.withdrawalRulesEnabled, d.withdrawalRulesEnabled),
+    minWithdrawalAmount: Math.max(1, toNonNegativeNumber(raw?.minWithdrawalAmount, d.minWithdrawalAmount)),
+    withdrawalFeeType:
+      String(raw?.withdrawalFeeType || '').toUpperCase() === 'FLAT' ? 'FLAT' : 'PERCENTAGE',
+    withdrawalFeeValue: toNonNegativeNumber(raw?.withdrawalFeeValue, d.withdrawalFeeValue),
+    tdsPercent: toNonNegativeNumber(raw?.tdsPercent, d.tdsPercent),
+    shoppingDiscountEnabled: toBoolean(raw?.shoppingDiscountEnabled, d.shoppingDiscountEnabled),
+    shoppingCoinsMaxUsagePercent: Math.min(
+      100,
+      toNonNegativeNumber(raw?.shoppingCoinsMaxUsagePercent, d.shoppingCoinsMaxUsagePercent),
+    ),
+    shoppingCoinsEarnPercent: Math.min(
+      100,
+      toNonNegativeNumber(raw?.shoppingCoinsEarnPercent, d.shoppingCoinsEarnPercent),
+    ),
+    womupMoneyMaxUsagePercent: Math.min(
+      100,
+      toNonNegativeNumber(raw?.womupMoneyMaxUsagePercent, d.womupMoneyMaxUsagePercent),
+    ),
+    womupMoneyEarnPercent: Math.min(
+      100,
+      toNonNegativeNumber(raw?.womupMoneyEarnPercent, d.womupMoneyEarnPercent),
+    ),
     updatedAt: raw?.updatedAt ? new Date(raw.updatedAt) : undefined,
   };
 }
