@@ -24,7 +24,7 @@ export const AdminNotificationModal: React.FC<AdminNotificationModalProps> = ({
   visible,
   onClose,
 }) => {
-  const { setActiveTab } = useAdminState();
+  const { setActiveTab, setSelectedCustomerId, setSubView } = useAdminState() as any;
   const [notifications, setNotifications] = useState<AdminNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [loading, setLoading] = useState(false);
@@ -76,7 +76,16 @@ export const AdminNotificationModal: React.FC<AdminNotificationModalProps> = ({
     // Map notification types to Admin navigation tabs
     const type = notif.type?.toUpperCase() || '';
     if (type.includes('CUSTOMER_KYC') || type.includes('CUSTOMER')) {
+      const targetCustomerId =
+        (notif as any).data?.customerId ||
+        (notif as any).data?.userId ||
+        (notif as any).customerId ||
+        (notif as any).userId;
       setActiveTab('Users');
+      if (targetCustomerId && typeof setSelectedCustomerId === 'function' && typeof setSubView === 'function') {
+        setSelectedCustomerId(targetCustomerId);
+        setSubView('CustomerProfile');
+      }
     } else if (type.includes('RIDER_KYC') || type.includes('RIDER')) {
       setActiveTab('Approvals');
     } else if (type.includes('STORE_KYC') || type.includes('STORE')) {
@@ -209,6 +218,18 @@ export const AdminNotificationModal: React.FC<AdminNotificationModalProps> = ({
                       <Text style={styles.itemMessage} numberOfLines={2}>
                         {item.message || item.body || ''}
                       </Text>
+                      {((item as any).data?.referralCode ||
+                        (item as any).data?.customerCode ||
+                        (item as any).data?.customerId ||
+                        (item as any).customerId) ? (
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#4F46E5', marginTop: 3 }}>
+                          Customer ID:{' '}
+                          {(item as any).data?.referralCode ||
+                            (item as any).data?.customerCode ||
+                            (item as any).data?.customerId ||
+                            (item as any).customerId}
+                        </Text>
+                      ) : null}
                     </View>
                   </TouchableOpacity>
                 );

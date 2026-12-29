@@ -48,6 +48,7 @@ export type ActiveTab =
   | 'OfflinePurchaseHistory'
   | 'BlueTick'
   | 'TransactionReport'
+  | 'PendingKyc'
   | 'GeneralDashboardPage'
   | 'FinancialReportPage'
   | 'PointPurchaseReportPage'

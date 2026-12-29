@@ -425,6 +425,11 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
                       customer?.deliveryPincode ||
                       customer?.customer_pincode ||
                       customer?.pincode ||
+                      customer?.pinCode ||
+                      customer?.postalCode ||
+                      customer?.address?.pincode ||
+                      customer?.savedAddresses?.[0]?.pincode ||
+                      customer?.kyc?.pincode ||
                       'N/A'
                     }
                   />

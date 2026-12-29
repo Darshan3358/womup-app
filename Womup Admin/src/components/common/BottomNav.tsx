@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   LayoutDashboard,
   Users,
+  ShieldCheck,
   Package,
   ShoppingBag,
 } from 'lucide-react-native';
@@ -19,6 +20,7 @@ interface TabItem {
 const TABS: TabItem[] = [
   { key: 'Dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'Users', label: 'Users', icon: Users },
+  { key: 'PendingKyc', label: 'Pending KYC', icon: ShieldCheck },
   { key: 'Inventory', label: 'Inventory', icon: Package },
   { key: 'Orders', label: 'Orders', icon: ShoppingBag },
 ];

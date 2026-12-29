@@ -33,6 +33,7 @@ import { VendorCollectionsScreen } from './src/screens/VendorCollectionsScreen';
 import { OfflinePurchaseHistoryScreen } from './src/screens/OfflinePurchaseHistoryScreen';
 import { BlueTickScreen } from './src/screens/BlueTickScreen';
 import { TransactionReportScreen } from './src/screens/TransactionReportScreen';
+import { PendingKycScreen } from './src/screens/PendingKycScreen';
 import { PlatformSettingsScreen } from './src/screens/PlatformSettingsScreen';
 import { BusinessCategoryScreen } from './src/screens/BusinessCategoryScreen';
 import { CategorySectionsScreen } from './src/screens/CategorySectionsScreen';
@@ -169,6 +170,8 @@ const MainApp: React.FC = () => {
         return <BlueTickScreen />;
       case 'TransactionReport':
         return <TransactionReportScreen />;
+      case 'PendingKyc':
+        return <PendingKycScreen />;
       case 'PlatformSettingsPage':
         return <PlatformSettingsScreen />;
       case 'BusinessCategories':
