@@ -521,7 +521,7 @@ export const LocalShopHomeScreen: React.FC = () => {
           let nextLng = area.longitude;
           if ((!nextLat || !nextLng) && area.pincode) {
             try {
-              const geo = await LocationService.geocodeAddress(`${area.name}, ${area.pincode}, ${area.cityName}`);
+              const geo = await (LocationService as any).geocodeAddress?.(`${area.name}, ${area.pincode}, ${area.cityName}`);
               if (geo?.latitude && geo?.longitude) {
                 nextLat = geo.latitude;
                 nextLng = geo.longitude;
