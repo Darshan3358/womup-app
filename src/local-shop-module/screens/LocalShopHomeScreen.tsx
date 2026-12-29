@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useApp } from '../../context/AppContext';
+import { LocationService } from '../../services/locationService';
 
 // Local Shop Components
 import { WomupHeader } from '../components/WomupHeader';
@@ -50,6 +51,7 @@ export const LocalShopHomeScreen: React.FC = () => {
     currentAreaName,
     setCurrentCityName,
     setCurrentArea,
+    setDeliveryLocation,
     isAuthenticated,
     openAuthPrompt,
   } = useApp();
@@ -66,10 +68,7 @@ export const LocalShopHomeScreen: React.FC = () => {
   // Shop & Cart State
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
-  const cacheKey = `${selectedCategory}|${searchQuery}`;
-  const [vendors, setVendors] = useState<LocalVendor[]>(() => cachedLocalVendors[cacheKey] || []);
-  const [isLoading, setIsLoading] = useState<boolean>(() => !cachedLocalVendors[cacheKey]);
-  // Default to Prahlad Nagar, Ahmedabad coordinates
+  const [manualZoneCoords, setManualZoneCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number }>({
     lat: 23.0125,
     lng: 72.5082,
@@ -83,27 +82,27 @@ export const LocalShopHomeScreen: React.FC = () => {
   const [isQRModalOpen, setIsQRModalOpen] = useState(false);
   const [isOverviewMapVisible, setIsOverviewMapVisible] = useState(false);
 
-  // Determine effective user location: prioritize selectedAddress, then device GPS, then default
+  // Determine effective user location: prioritize manual zone selection, then selectedAddress, then device GPS
   const effectiveLat =
-    typeof selectedAddress?.latitude === 'number' && selectedAddress.latitude !== 0
+    manualZoneCoords?.lat ??
+    (typeof selectedAddress?.latitude === 'number' && selectedAddress.latitude !== 0
       ? selectedAddress.latitude
-      : userLocation.lat;
+      : userLocation.lat);
   const effectiveLng =
-    typeof selectedAddress?.longitude === 'number' && selectedAddress.longitude !== 0
+    manualZoneCoords?.lng ??
+    (typeof selectedAddress?.longitude === 'number' && selectedAddress.longitude !== 0
       ? selectedAddress.longitude
-      : userLocation.lng;
+      : userLocation.lng);
 
-  // Obtain user's GPS coords on mount if address coordinates not already present
+  const cacheKey = `${selectedCategory}|${searchQuery}|${effectiveLat.toFixed(3)}|${effectiveLng.toFixed(3)}|${currentAreaName || ''}`;
+  const [vendors, setVendors] = useState<LocalVendor[]>(() => cachedLocalVendors[cacheKey] || []);
+  const [isLoading, setIsLoading] = useState<boolean>(() => !cachedLocalVendors[cacheKey]);
+
+  // Obtain user's GPS coords & auto-detect real area on mount if no manual zone was chosen
   useEffect(() => {
     (async () => {
       try {
-        if (selectedAddress?.latitude && selectedAddress?.longitude) {
-          setUserLocation({
-            lat: selectedAddress.latitude,
-            lng: selectedAddress.longitude,
-          });
-          return;
-        }
+        if (manualZoneCoords) return;
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (status === 'granted') {
           const loc = await Location.getCurrentPositionAsync({
@@ -113,16 +112,33 @@ export const LocalShopHomeScreen: React.FC = () => {
             lat: loc.coords.latitude,
             lng: loc.coords.longitude,
           });
+          try {
+            const resolved = await LocationService.resolveArea(loc.coords.latitude, loc.coords.longitude, true);
+            if (resolved?.areaName) {
+              setCurrentCityName(resolved.cityName || 'Ahmedabad');
+              setCurrentArea(resolved.areaId || 'gps-detected', resolved.areaName);
+              setDeliveryLocation(`${resolved.areaName}, ${resolved.cityName || 'Ahmedabad'}`);
+            }
+          } catch {}
+          return;
+        }
+        if (selectedAddress?.latitude && selectedAddress?.longitude) {
+          setUserLocation({
+            lat: selectedAddress.latitude,
+            lng: selectedAddress.longitude,
+          });
         }
       } catch {
-        // Fallback to default (Prahlad Nagar, Ahmedabad)
+        // Fallback to default coordinates
       }
     })();
   }, [selectedAddress?.latitude, selectedAddress?.longitude]);
 
   // Load live vendors from MongoDB within 5km radius with real distance calculation
-  const loadVendors = async (force = false) => {
-    const key = `${selectedCategory}|${searchQuery}`;
+  const loadVendors = async (force = false, overrideLat?: number, overrideLng?: number) => {
+    const useLat = overrideLat ?? effectiveLat;
+    const useLng = overrideLng ?? effectiveLng;
+    const key = `${selectedCategory}|${searchQuery}|${useLat.toFixed(3)}|${useLng.toFixed(3)}|${currentAreaName || ''}`;
     if (!force && cachedLocalVendors[key]) {
       setVendors(cachedLocalVendors[key]);
       setIsLoading(false);
@@ -133,8 +149,8 @@ export const LocalShopHomeScreen: React.FC = () => {
       const data = await LocalShopApi.getNearbyShops(
         selectedCategory,
         searchQuery,
-        effectiveLat,
-        effectiveLng,
+        useLat,
+        useLng,
         5 // 🚨 Strict 5km Radius
       );
       cachedLocalVendors[key] = data;
@@ -496,8 +512,25 @@ export const LocalShopHomeScreen: React.FC = () => {
         onClose={() => setIsCityModalVisible(false)}
         currentSelectedCity={currentCityName || 'Ahmedabad'}
         currentSelectedArea={currentAreaName || undefined}
-        onSelectArea={() => {
-          loadVendors();
+        onSelectArea={async (area: AdminArea) => {
+          let nextLat = area.latitude;
+          let nextLng = area.longitude;
+          if ((!nextLat || !nextLng) && area.pincode) {
+            try {
+              const geo = await LocationService.geocodeAddress(`${area.name}, ${area.pincode}, ${area.cityName}`);
+              if (geo?.latitude && geo?.longitude) {
+                nextLat = geo.latitude;
+                nextLng = geo.longitude;
+              }
+            } catch {}
+          }
+          if (nextLat && nextLng) {
+            setManualZoneCoords({ lat: nextLat, lng: nextLng });
+            setUserLocation({ lat: nextLat, lng: nextLng });
+            loadVendors(true, nextLat, nextLng);
+          } else {
+            loadVendors(true);
+          }
         }}
       />
       {/* In-App Store Directions Map Modal */}

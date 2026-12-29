@@ -37,6 +37,8 @@ export interface AdminArea {
   darkStoreName?: string;
   hubStoreId?: string;
   isActive: boolean;
+  latitude?: number;
+  longitude?: number;
 }
 
 interface CityAreaDropdownModalProps {
@@ -113,6 +115,8 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
                 a.hubStoreId ||
                 (a.assignedStores && a.assignedStores[0]?.storeId);
 
+              const lat = Number(a.latitude ?? a.center?.lat ?? a.location?.coordinates?.[1]);
+              const lng = Number(a.longitude ?? a.center?.lng ?? a.location?.coordinates?.[0]);
               return {
                 id: a.id || (a._id?.toString ? a._id.toString() : String(a._id || '')),
                 name: a.name,
@@ -123,6 +127,8 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
                 darkStoreName: storeName,
                 hubStoreId: storeId,
                 isActive: a.isActive !== false,
+                latitude: Number.isFinite(lat) && lat !== 0 ? lat : undefined,
+                longitude: Number.isFinite(lng) && lng !== 0 ? lng : undefined,
               };
             });
 
@@ -232,15 +238,39 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
       const loc = await LocationService.getCurrentLocation();
       if (loc) {
         const resolved = await LocationService.resolveArea(loc.latitude, loc.longitude, true);
-        if (resolved) {
-          const match = areas.find(
-            (a) => a.name.toLowerCase() === resolved.areaName.toLowerCase()
+        const rName = (resolved?.areaName || '').toLowerCase();
+        const rPin = (resolved?.pincode || '').trim();
+
+        const match =
+          areas.find((a) => rName && a.name.toLowerCase() === rName) ||
+          areas.find((a) => rPin && a.pincode && a.pincode === rPin) ||
+          areas.find(
+            (a) =>
+              rName &&
+              (a.name.toLowerCase().includes(rName) || rName.includes(a.name.toLowerCase())),
           );
-          if (match) {
-            handleSelectArea(match);
-            return;
-          }
+
+        if (match) {
+          handleSelectArea({
+            ...match,
+            latitude: loc.latitude,
+            longitude: loc.longitude,
+          });
+          return;
         }
+
+        const gpsArea: AdminArea = {
+          id: resolved?.areaId || 'gps-detected',
+          name: resolved?.areaName || 'Current Location',
+          cityName: resolved?.cityName || 'Ahmedabad',
+          pincode: resolved?.pincode,
+          deliveryMinutes: 9,
+          isActive: true,
+          latitude: loc.latitude,
+          longitude: loc.longitude,
+        };
+        handleSelectArea(gpsArea);
+        return;
       }
       if (areas.length > 0) {
         handleSelectArea(areas[0]);
