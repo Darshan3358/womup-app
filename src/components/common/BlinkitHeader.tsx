@@ -411,14 +411,14 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
   }
 
   return (
-    <ImageBackground
-      source={require('../../../assets/top_header_pink.png')}
-      style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 8) }]}
-      imageStyle={styles.headerBgImage}
-      resizeMode="stretch"
-    >
+    <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 8) }]}>
+      <Image
+        source={require('../../../assets/top_header_pink.png')}
+        style={styles.headerBgImage}
+        resizeMode="cover"
+      />
       {headerInner}
-    </ImageBackground>
+    </View>
   );
 };
 
@@ -431,9 +431,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   headerBgImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     width: '100%',
     height: '100%',
-    resizeMode: 'stretch',
   },
   containerInner: {
     maxWidth: 1440,

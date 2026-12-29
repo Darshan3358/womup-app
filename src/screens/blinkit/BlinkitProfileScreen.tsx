@@ -741,7 +741,7 @@ export const BlinkitProfileScreen: React.FC = () => {
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, isOrangeTheme && { backgroundColor: '#FCE7F3' }]}>
       <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
@@ -906,7 +906,7 @@ export const BlinkitProfileScreen: React.FC = () => {
             >
               <AppIcon name="wallet" size={24} color={isOrangeTheme ? '#FF6900' : COLORS.primary} />
               <Text style={styles.quickActionLabel}>Womup Money</Text>
-              <Text style={styles.quickActionSubLabel}>🪙 {user.shoppingCoins ?? 2000} Coins</Text>
+              <Text style={[styles.quickActionSubLabel, isOrangeTheme && { color: '#FF6900' }]}>🪙 {user.shoppingCoins ?? 2000} Coins</Text>
             </TouchableOpacity>
 
             <TouchableOpacity

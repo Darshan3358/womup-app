@@ -52,7 +52,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
     { key: 'Local Shop', label: 'App', isWomupAppButton: true },
   ];
 
-  const bottomPadding = Math.max(insets.bottom, 10);
+  const bottomPadding = Platform.OS === 'android' ? 12 : Math.max(insets.bottom, 10);
 
   const renderIcon = (tabKey: BlinkitTabKey, isActive: boolean) => {
     switch (tabKey) {

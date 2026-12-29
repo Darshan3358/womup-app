@@ -7,29 +7,43 @@ const THEME_CACHE_KEY = '@womup_app_theme_color';
 
 export type AppThemeColor = 'PINK' | 'ORANGE';
 
+let latestThemeColor: AppThemeColor = 'PINK';
+const themeListeners = new Set<(t: AppThemeColor) => void>();
+
+function notifyThemeListeners(next: AppThemeColor) {
+  latestThemeColor = next;
+  themeListeners.forEach((cb) => cb(next));
+}
+
 export function useAppThemeColor(): AppThemeColor {
-  const [themeColor, setThemeColor] = useState<AppThemeColor>('PINK');
+  const [themeColor, setThemeColor] = useState<AppThemeColor>(latestThemeColor);
 
   useEffect(() => {
     let active = true;
+    const listener = (next: AppThemeColor) => {
+      if (active) setThemeColor(next);
+    };
+    themeListeners.add(listener);
+
     (async () => {
       try {
         const cached = await AsyncStorage.getItem(THEME_CACHE_KEY);
         if (active && (cached === 'ORANGE' || cached === 'PINK')) {
-          setThemeColor(cached);
+          notifyThemeListeners(cached);
         }
       } catch {}
       try {
         const res = await api.get<any>('/settings/public');
         const serverTheme = String(res?.data?.appThemeColor || '').toUpperCase();
         if (active && (serverTheme === 'ORANGE' || serverTheme === 'PINK')) {
-          setThemeColor(serverTheme);
+          notifyThemeListeners(serverTheme);
           AsyncStorage.setItem(THEME_CACHE_KEY, serverTheme).catch(() => {});
         }
       } catch {}
     })();
     return () => {
       active = false;
+      themeListeners.delete(listener);
     };
   }, []);
 
