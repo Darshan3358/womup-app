@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
   logoContainer: {
     width: 42,
     height: 42,
-    backgroundColor: '#25105F',
+    backgroundColor: '#feeffd',
     borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
