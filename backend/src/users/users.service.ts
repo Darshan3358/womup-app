@@ -2264,7 +2264,7 @@ export class UsersService {
   /**
    * Admin: Delete customer permanently
    */
-  async adminDeleteCustomer(id: string, phone?: string): Promise<any> {
+  async adminDeleteCustomer(id: string, phone?: string, adminName?: string): Promise<any> {
     let userObjId: Types.ObjectId | null = null;
     if (Types.ObjectId.isValid(id) && /^[0-9a-fA-F]{24}$/.test(id)) {
       try {
@@ -2297,6 +2297,7 @@ export class UsersService {
         this.userModel.db,
         user,
         this.trackingGateway,
+        adminName,
       );
     }
 

@@ -1162,9 +1162,22 @@ export const ApiService = {
   },
 
   // 2.5 DELETE CUSTOMER PERMANENTLY
-  async deleteCustomer(id: string, phone?: string): Promise<boolean> {
+  async deleteCustomer(id: string, phone?: string, adminName?: string): Promise<boolean> {
     try {
-      const q = phone ? `?phone=${encodeURIComponent(phone)}` : '';
+      let resolvedAdminName = adminName;
+      if (!resolvedAdminName && typeof window !== 'undefined') {
+        try {
+          const rawUser = window.localStorage.getItem('womup_admin_user') || window.localStorage.getItem('adminUser');
+          if (rawUser) {
+            const parsed = JSON.parse(rawUser);
+            resolvedAdminName = parsed?.name || parsed?.fullName || parsed?.username;
+          }
+        } catch {}
+      }
+      const params = new URLSearchParams();
+      if (phone) params.set('phone', phone);
+      if (resolvedAdminName) params.set('adminName', resolvedAdminName);
+      const q = params.toString() ? `?${params.toString()}` : '';
       const endpoints = [
         `${API_BASE_URL}/api/admin/customers/${id}${q}`,
         `${API_BASE_URL}/api/v1/admin/customers/${id}${q}`,
@@ -1172,12 +1185,16 @@ export const ApiService = {
         `${NEST_API_BASE_URL}/admin/customers/${id}${q}`,
       ];
 
+      const bodyPayload: Record<string, string> = {};
+      if (phone) bodyPayload.phone = phone;
+      if (resolvedAdminName) bodyPayload.adminName = resolvedAdminName;
+
       for (const endpoint of endpoints) {
         try {
           const res = await fetch(endpoint, {
             method: 'DELETE',
             headers: { 'Content-Type': 'application/json' },
-            body: phone ? JSON.stringify({ phone }) : undefined,
+            body: Object.keys(bodyPayload).length > 0 ? JSON.stringify(bodyPayload) : undefined,
           });
           if (res.ok) {
             const json = await res.json().catch(() => ({ success: true }));

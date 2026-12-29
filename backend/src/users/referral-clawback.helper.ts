@@ -20,10 +20,34 @@ function resolveMongoDb(dbOrConn: any): any {
  * bonuses from upline sponsors when an Admin deletes a customer.
  * Uses exact historical amounts from the original ledger transactions (idempotent via status='REVERSED').
  */
+function parseLevelFromTx(tx: any): number {
+  const explicit = Number(tx?.level);
+  if (Number.isFinite(explicit) && explicit >= 1) return Math.round(explicit);
+  const desc = String(tx?.description || '');
+  const m = /Level\s*(\d+)/i.exec(desc);
+  if (m) return parseInt(m[1], 10);
+  const mShort = /\bL(\d+)\b/i.exec(desc);
+  if (mShort) return parseInt(mShort[1], 10);
+  return 1;
+}
+
+function formatAdminActor(adminName?: string): { adminRaw: string; adminText: string } {
+  const raw = String(adminName || '').trim();
+  if (!raw || raw.toLowerCase() === 'admin') {
+    return { adminRaw: 'Admin', adminText: 'Admin' };
+  }
+  const hasPrefix = /^admin\b/i.test(raw);
+  return {
+    adminRaw: raw.replace(/^admin\s+/i, '').trim() || 'Admin',
+    adminText: hasPrefix ? raw : `Admin ${raw}`,
+  };
+}
+
 export async function reverseReferralBonusesForDeletedUser(
   dbOrConn: any,
   deletedUser: any,
   trackingGateway?: any,
+  adminName?: string,
 ): Promise<ClawbackSummary> {
   const summary: ClawbackSummary = {
     reversedCoinsTotal: 0,
@@ -38,16 +62,19 @@ export async function reverseReferralBonusesForDeletedUser(
 
   const deletedObjId = new Types.ObjectId(deletedUser._id.toString());
   const deletedIdStr = deletedObjId.toString();
-  const deletedLabel =
+  const deletedUserName =
     deletedUser.fullNameAsPerAadhaar ||
     deletedUser.name ||
-    deletedUser.referralCode ||
     deletedUser.phone ||
-    deletedIdStr;
+    'User';
+  const deletedUserCode = String(deletedUser.referralCode || deletedUser.customerCode || '').trim();
+  const deletedDisplay = deletedUserCode ? `${deletedUserName} (${deletedUserCode})` : deletedUserName;
+  const { adminRaw, adminText } = formatAdminActor(adminName);
 
   const usersCol = db.collection('users');
   const coinTxCol = db.collection('coin_transactions');
   const incomeTxCol = db.collection('income_transactions');
+  const notificationsCol = db.collection('notifications');
   const affectedSponsorIds = new Set<string>();
   const now = new Date();
 
@@ -83,6 +110,7 @@ export async function reverseReferralBonusesForDeletedUser(
 
     const balanceBefore = Number(sponsor.shoppingCoins || 0);
     const balanceAfter = Number((balanceBefore - coinsToReverse).toFixed(2));
+    const level = parseLevelFromTx(tx);
 
     await usersCol.updateOne(
       { _id: sponsor._id },
@@ -103,11 +131,28 @@ export async function reverseReferralBonusesForDeletedUser(
       referenceType: 'ADMIN_ADJUSTMENT',
       referenceId: deletedIdStr,
       originalTransactionId: tx._id,
+      level,
+      deletedByAdminName: adminRaw,
+      deletedUserName,
+      deletedUserCode,
       status: 'COMPLETED',
-      description: `Referral bonus reversed – User ${deletedLabel} deleted by Admin`,
+      description: `Level ${level} (L${level}) Referral Bonus Reversed – User ${deletedDisplay} deleted by ${adminText} (−${coinsToReverse} Coins)`,
+      remarks: `Registration bonus adjusted due to referred account removal by ${adminText}`,
       createdAt: now,
       updatedAt: now,
     });
+
+    await notificationsCol.insertOne({
+      recipientType: 'CUSTOMER',
+      recipientId: sponsor._id.toString(),
+      role: 'CUSTOMER',
+      customerId: sponsor._id.toString(),
+      type: 'SYSTEM',
+      title: '⚠️ Referral Bonus Adjusted',
+      message: `${deletedDisplay} has been removed by ${adminText}. A Level ${level} bonus of −${coinsToReverse} Coins has been deducted from your wallet.`,
+      isRead: false,
+      createdAt: now,
+    }).catch(() => null);
 
     summary.reversedCoinsTotal += coinsToReverse;
     summary.reversedCoinsCount += 1;
@@ -141,7 +186,8 @@ export async function reverseReferralBonusesForDeletedUser(
       ? Number(((sponsor.walletBalance || 0) - amtToReverse).toFixed(2))
       : Number(sponsor.walletBalance || 0);
     const nextAppDownload = Number(((sponsor.appDownloadIncome || 0) - amtToReverse).toFixed(2));
-    const isLevel1 = String(tx.description || '').includes('Level 1');
+    const level = parseLevelFromTx(tx);
+    const isLevel1 = level === 1;
     const nextVerifiedCount = isLevel1
       ? Math.max(0, (sponsor.verifiedReferralsCount || 0) - 1)
       : Number(sponsor.verifiedReferralsCount || 0);
@@ -175,10 +221,26 @@ export async function reverseReferralBonusesForDeletedUser(
       status: 'REVERSED',
       isUsable: false,
       originalTransactionId: tx._id,
-      description: `INR Referral bonus reversed – User ${deletedLabel} deleted by Admin`,
+      level,
+      deletedByAdminName: adminRaw,
+      deletedUserName,
+      deletedUserCode,
+      description: `Level ${level} (L${level}) App Download Bonus Reversed – User ${deletedDisplay} deleted by ${adminText} (−₹${amtToReverse})`,
       createdAt: now,
       updatedAt: now,
     });
+
+    await notificationsCol.insertOne({
+      recipientType: 'CUSTOMER',
+      recipientId: sponsor._id.toString(),
+      role: 'CUSTOMER',
+      customerId: sponsor._id.toString(),
+      type: 'SYSTEM',
+      title: '⚠️ INR Referral Bonus Adjusted',
+      message: `${deletedDisplay} has been removed by ${adminText}. A Level ${level} App Download bonus of −₹${amtToReverse} has been deducted from your wallet.`,
+      isRead: false,
+      createdAt: now,
+    }).catch(() => null);
 
     summary.reversedInrTotal = Number((summary.reversedInrTotal + amtToReverse).toFixed(2));
     summary.reversedInrCount += 1;
@@ -249,7 +311,8 @@ export async function reverseReferralBonusesForDeletedUser(
       entityType: 'CUSTOMER',
       entityId: deletedIdStr,
       deletedUserId: deletedIdStr,
-      deletedUserLabel: deletedLabel,
+      deletedUserLabel: deletedDisplay,
+      deletedByAdminName: adminRaw,
       ...summary,
       createdAt: now,
     }).catch(() => null);

@@ -109,8 +109,10 @@ export class AdminCustomersController {
   async deleteCustomer(
     @Param('id') id: string,
     @Query('phone') phone?: string,
+    @Query('adminName') adminNameQuery?: string,
+    @Body('adminName') adminNameBody?: string,
   ) {
-    return this.usersService.adminDeleteCustomer(id, phone);
+    return this.usersService.adminDeleteCustomer(id, phone, adminNameQuery || adminNameBody);
   }
 
   @Post([':id/kyc-approve', ':id/approve-kyc', ':id/approve'])

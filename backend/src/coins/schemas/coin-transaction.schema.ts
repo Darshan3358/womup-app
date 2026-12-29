@@ -61,6 +61,21 @@ export class CoinTransaction {
 
   @Prop({ type: Types.ObjectId })
   originalTransactionId?: Types.ObjectId;
+
+  @Prop()
+  level?: number;
+
+  @Prop()
+  deletedByAdminName?: string;
+
+  @Prop()
+  deletedUserName?: string;
+
+  @Prop()
+  deletedUserCode?: string;
+
+  @Prop()
+  remarks?: string;
 }
 
 export const CoinTransactionSchema = SchemaFactory.createForClass(CoinTransaction);

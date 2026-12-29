@@ -3177,9 +3177,12 @@ export class AdminRealtimeController {
     @Param('id') id: string,
     @Query('phone') phoneQuery?: string,
     @Body('phone') phoneBody?: string,
+    @Query('adminName') adminNameQuery?: string,
+    @Body('adminName') adminNameBody?: string,
   ) {
     const db = this.db;
     const phone = phoneQuery || phoneBody;
+    const adminName = adminNameQuery || adminNameBody;
 
     let userObjId: Types.ObjectId | null = null;
     if (Types.ObjectId.isValid(id) && /^[0-9a-fA-F]{24}$/.test(id)) {
@@ -3211,6 +3214,7 @@ export class AdminRealtimeController {
         db,
         existingUser,
         this.trackingGateway,
+        adminName,
       );
     }
 
