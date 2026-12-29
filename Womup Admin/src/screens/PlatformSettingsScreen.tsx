@@ -193,6 +193,49 @@ export const PlatformSettingsScreen: React.FC = () => {
     setStatusMsg(null);
   };
 
+  const handleToggleSection = async (
+    field: 'registrationCoinsEnabled' | 'inrLevelIncomeEnabled',
+    val: boolean,
+  ) => {
+    const nextForm = { ...form, [field]: val };
+    setForm(nextForm);
+    setStatusMsg(null);
+
+    const registrationLevels: Record<string, number> = {};
+    for (const item of nextForm.regLevels) {
+      registrationLevels[item.key] = Number(item.value || 0);
+    }
+    const inrLevelIncome: Record<string, number> = {};
+    for (const item of nextForm.inrLevels) {
+      inrLevelIncome[item.key] = Number(item.value || 0);
+    }
+
+    setSaving(true);
+    const res = await ApiService.savePlatformSettings({
+      blueTickEligiblePoints: Number(nextForm.blueTickEligiblePoints || 0),
+      blueTickEligibleCustomerCount: parseInt(nextForm.blueTickEligibleCustomerCount || '0', 10),
+      monthlyCustomerPoints: Number(nextForm.monthlyCustomerPoints || 0),
+      pointsToInrRate: Math.max(0.01, Number(nextForm.pointsToInrRate || 1)),
+      registrationCoinsEnabled: nextForm.registrationCoinsEnabled,
+      registrationLevels,
+      inrLevelIncomeEnabled: nextForm.inrLevelIncomeEnabled,
+      inrLevelIncome,
+    });
+    setSaving(false);
+
+    if (res?.success) {
+      const mapped = res.data ? mapServerToForm(res.data) : nextForm;
+      setForm(mapped);
+      setSavedSnapshot(mapped);
+      setStatusMsg({
+        type: 'success',
+        text: `${field === 'inrLevelIncomeEnabled' ? 'INR Level Income' : 'Registration Level Coins'} turned ${val ? 'ON (TRUE)' : 'OFF (FALSE)'} and saved.`,
+      });
+    } else {
+      setStatusMsg({ type: 'error', text: res?.error || res?.message || 'Failed to update toggle.' });
+    }
+  };
+
   const handleReset = () => {
     setForm(savedSnapshot);
     setStatusMsg(null);
@@ -420,10 +463,8 @@ export const PlatformSettingsScreen: React.FC = () => {
             </View>
             <Switch
               value={form.registrationCoinsEnabled}
-              onValueChange={(val) => {
-                setForm((prev) => ({ ...prev, registrationCoinsEnabled: val }));
-                setStatusMsg(null);
-              }}
+              onValueChange={(val) => handleToggleSection('registrationCoinsEnabled', val)}
+              disabled={loading || saving}
               trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
               thumbColor={form.registrationCoinsEnabled ? BRAND.pink : '#64748B'}
             />
@@ -511,10 +552,8 @@ export const PlatformSettingsScreen: React.FC = () => {
             </View>
             <Switch
               value={form.inrLevelIncomeEnabled}
-              onValueChange={(val) => {
-                setForm((prev) => ({ ...prev, inrLevelIncomeEnabled: val }));
-                setStatusMsg(null);
-              }}
+              onValueChange={(val) => handleToggleSection('inrLevelIncomeEnabled', val)}
+              disabled={loading || saving}
               trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
               thumbColor={form.inrLevelIncomeEnabled ? BRAND.pink : '#64748B'}
             />
