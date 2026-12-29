@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { AppState, AppStateStatus, BackHandler } from 'react-native';
+import { AppState, AppStateStatus, BackHandler, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   Customer,
@@ -257,12 +257,55 @@ interface AdminStateContextType {
 
 const AdminStateContext = createContext<AdminStateContextType | undefined>(undefined);
 
+const ADMIN_TAB_STORAGE_KEY = 'womup_admin_active_tab';
+
+function getInitialWebTab(): ActiveTab {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const hashTab = window.location.hash.replace(/^#/, '').trim();
+    if (hashTab) return hashTab as ActiveTab;
+    try {
+      const saved = window.localStorage.getItem(ADMIN_TAB_STORAGE_KEY);
+      if (saved) return saved as ActiveTab;
+    } catch {}
+  }
+  return 'Dashboard';
+}
+
+function persistWebTab(tab: ActiveTab) {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(ADMIN_TAB_STORAGE_KEY, tab);
+    } catch {}
+    if (window.location.hash.replace(/^#/, '') !== tab) {
+      window.location.hash = tab;
+    }
+  }
+}
+
 export const AdminStateProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [activeTab, setActiveTabState] = useState<ActiveTab>('Dashboard');
-  const [tabHistory, setTabHistory] = useState<ActiveTab[]>(['Dashboard']);
+  const initialTab = getInitialWebTab();
+  const [activeTab, setActiveTabState] = useState<ActiveTab>(initialTab);
+  const [tabHistory, setTabHistory] = useState<ActiveTab[]>([initialTab]);
+
+  useEffect(() => {
+    persistWebTab(activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onHashChange = () => {
+      const hashTab = window.location.hash.replace(/^#/, '').trim() as ActiveTab;
+      if (hashTab && hashTab !== activeTab) {
+        setActiveTabState(hashTab);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [activeTab]);
 
   const setActiveTab = (tab: ActiveTab) => {
     setActiveTabState(tab);
+    persistWebTab(tab);
     setTabHistory((prev) => {
       if (prev[prev.length - 1] === tab) return prev;
       return [...prev, tab];
