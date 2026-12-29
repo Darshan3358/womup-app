@@ -17,6 +17,9 @@ export class Banner {
   @Prop({ default: 'HOME_HERO', enum: ['HOME_HERO', 'CATEGORY_SPOTLIGHT', 'FESTIVE_RAIL'] })
   placement: string;
 
+  @Prop({ default: 'ALL', enum: ['ALL', 'PINK', 'ORANGE'] })
+  themeColor?: string;
+
   @Prop({ default: '' })
   targetType: string; // 'CATEGORY' | 'PRODUCT' | 'PROMO'
 

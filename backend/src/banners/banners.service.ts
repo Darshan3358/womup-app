@@ -24,6 +24,7 @@ export class BannersService {
       imageUrl: dto.imageUrl,
       videoUrl: dto.videoUrl || '',
       placement: dto.placement || 'HOME_HERO',
+      themeColor: dto.themeColor || 'ALL',
       targetType: dto.targetType || '',
       targetId: dto.targetId || '',
       sortOrder: dto.sortOrder || 0,
