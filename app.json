@@ -20,6 +20,7 @@
       "backgroundColor": "#FED2EB"
     },
     "plugins": [
+      "./plugins/withInstallReferrer",
       "expo-font",
       "expo-speech-recognition",
       [

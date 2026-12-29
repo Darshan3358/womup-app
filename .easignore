@@ -1,7 +1,5 @@
-# Ignore build artifacts and large files (keep android/ native source for InstallReferrerModule!)
-android/.gradle/
-android/build/
-android/app/build/
+# Ignore build artifacts and large files (withInstallReferrer config plugin injects native module during prebuild)
+android/
 ios/
 release-apks/
 *.aab
