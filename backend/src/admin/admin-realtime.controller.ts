@@ -18,6 +18,7 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { TrackingGateway } from '../tracking/tracking.gateway';
 import { clearHomeCache } from '../home/home-cache';
 import { DailyIncomeDistributionService } from '../cron/daily-income-distribution.service';
+import { reverseReferralBonusesForDeletedUser } from '../users/referral-clawback.helper';
 import {
   DEFAULT_PLATFORM_SETTINGS,
   getPlatformSettings as loadPlatformSettings,
@@ -3204,6 +3205,15 @@ export class AdminRealtimeController {
     const resolvedUserId = existingUser?._id || userObjId;
     const resolvedIdStr = existingUser?._id ? existingUser._id.toString() : id;
 
+    let clawbackSummary = null;
+    if (existingUser) {
+      clawbackSummary = await reverseReferralBonusesForDeletedUser(
+        db,
+        existingUser,
+        this.trackingGateway,
+      );
+    }
+
     // 1. Delete user from users collection
     await db.collection('users').deleteMany({ $or: filterOr });
 
@@ -3222,7 +3232,11 @@ export class AdminRealtimeController {
       this.trackingGateway?.server?.emit('customer_deleted', { id, userId: resolvedIdStr });
     } catch (_) {}
 
-    return { success: true, message: 'Customer deleted successfully' };
+    return {
+      success: true,
+      message: 'Customer deleted successfully',
+      clawback: clawbackSummary,
+    };
   }
 
   /**

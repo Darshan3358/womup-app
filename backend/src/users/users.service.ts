@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as crypto from 'crypto';
 import { extractSortedLevels, getPlatformSettings, getTeamIncomeRates } from '../common/platform-settings.util';
+import { reverseReferralBonusesForDeletedUser } from './referral-clawback.helper';
 import { User, UserDocument } from './schemas/user.schema';
 import { Product, ProductDocument } from '../products/schemas/product.schema';
 import { IncomeTransaction, IncomeTransactionDocument } from './schemas/income-transaction.schema';
@@ -2290,6 +2291,15 @@ export class UsersService {
     const resolvedId = user?._id || userObjId;
     const resolvedStr = user?._id ? user._id.toString() : id;
 
+    let clawbackSummary = null;
+    if (user) {
+      clawbackSummary = await reverseReferralBonusesForDeletedUser(
+        this.userModel.db,
+        user,
+        this.trackingGateway,
+      );
+    }
+
     await this.userModel.deleteMany({ $or: filterOr });
 
     try {
@@ -2299,6 +2309,7 @@ export class UsersService {
     return {
       success: true,
       message: 'Customer deleted successfully',
+      clawback: clawbackSummary,
     };
   }
 
