@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { getPlatformSettings, getTeamIncomeRates } from '../common/platform-settings.util';
 import { Model, Types } from 'mongoose';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
@@ -343,8 +344,9 @@ export class PaymentsService {
         // Rule: Shopping Referral -> KYC: No | Active: No (Direct sponsor gets commission without needing KYC or active purchase)
         const sponsorId = customer.referredBy || (customer.isCompanySponsored ? undefined : customer.sponsorId);
         if (customer && sponsorId) {
+          const teamRates = getTeamIncomeRates(await getPlatformSettings(this.userModel.db));
           const isVeg = (vendor.categoryName === 'Vegetables' || (vendor as any).storeCategory === 'Vegetables');
-          const sponsorRate = isVeg ? 0.03 : 0.004;
+          const sponsorRate = isVeg ? teamRates.vegRate : teamRates.otherRate;
           const sponsorCommission = Math.round(billAmount * sponsorRate * 100) / 100;
           if (sponsorCommission > 0) {
             await this.incomeTxModel.create({

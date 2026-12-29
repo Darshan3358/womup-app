@@ -10,6 +10,9 @@ export interface PlatformSettingsConfig {
   registrationLevels: DynamicLevelsConfig;
   inrLevelIncomeEnabled: boolean;
   inrLevelIncome: DynamicLevelsConfig;
+  teamLevelIncomeEnabled: boolean;
+  teamVegIncomePercent: number;
+  teamOtherIncomePercent: number;
   updatedAt?: Date;
 }
 
@@ -35,6 +38,9 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
     level2: 10,
     level3: 5,
   },
+  teamLevelIncomeEnabled: true,
+  teamVegIncomePercent: 3,
+  teamOtherIncomePercent: 0.4,
 };
 
 const CACHE_TTL_MS = 30_000;
@@ -127,7 +133,29 @@ export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
     registrationLevels: sanitizeLevelsMap(rawReg, d.registrationLevels),
     inrLevelIncomeEnabled: toBoolean(raw?.inrLevelIncomeEnabled, d.inrLevelIncomeEnabled),
     inrLevelIncome: sanitizeLevelsMap(rawInr, d.inrLevelIncome),
+    teamLevelIncomeEnabled: toBoolean(raw?.teamLevelIncomeEnabled, d.teamLevelIncomeEnabled),
+    teamVegIncomePercent: toNonNegativeNumber(raw?.teamVegIncomePercent, d.teamVegIncomePercent),
+    teamOtherIncomePercent: toNonNegativeNumber(raw?.teamOtherIncomePercent, d.teamOtherIncomePercent),
     updatedAt: raw?.updatedAt ? new Date(raw.updatedAt) : undefined,
+  };
+}
+
+export function getTeamIncomeRates(settings: PlatformSettingsConfig): {
+  enabled: boolean;
+  vegPercent: number;
+  otherPercent: number;
+  vegRate: number;
+  otherRate: number;
+} {
+  const enabled = settings.teamLevelIncomeEnabled !== false;
+  const vegPercent = settings.teamVegIncomePercent ?? 3;
+  const otherPercent = settings.teamOtherIncomePercent ?? 0.4;
+  return {
+    enabled,
+    vegPercent,
+    otherPercent,
+    vegRate: enabled ? vegPercent / 100 : 0,
+    otherRate: enabled ? otherPercent / 100 : 0,
   };
 }
 

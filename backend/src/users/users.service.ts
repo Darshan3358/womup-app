@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, Optional, Logger } 
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as crypto from 'crypto';
-import { extractSortedLevels, getPlatformSettings } from '../common/platform-settings.util';
+import { extractSortedLevels, getPlatformSettings, getTeamIncomeRates } from '../common/platform-settings.util';
 import { User, UserDocument } from './schemas/user.schema';
 import { Product, ProductDocument } from '../products/schemas/product.schema';
 import { IncomeTransaction, IncomeTransactionDocument } from './schemas/income-transaction.schema';
@@ -121,6 +121,7 @@ export class UsersService {
         const platformSettings = await getPlatformSettings(this.userModel.db);
     const blueTickPoints = platformSettings.blueTickEligiblePoints;
     const blueTickCount = platformSettings.blueTickEligibleCustomerCount;
+    const teamRates = getTeamIncomeRates(platformSettings);
 
     const downlineLevels = await this.get7LevelDownline(user._id);
         const totalTeamSize = downlineLevels.reduce((acc, lvl) => acc + lvl.length, 0);
@@ -940,6 +941,7 @@ export class UsersService {
     const platformSettings = await getPlatformSettings(this.userModel.db);
     const blueTickPoints = platformSettings.blueTickEligiblePoints;
     const blueTickCount = platformSettings.blueTickEligibleCustomerCount;
+    const teamRates = getTeamIncomeRates(platformSettings);
 
     const downlineLevels = await this.get7LevelDownline(user._id);
     const parentCodeMap = await this.resolveSponsorCodeMap(user, downlineLevels);
@@ -959,7 +961,7 @@ export class UsersService {
       const activeMemberCount = eligibleMembers.filter((m) => (m.monthlyPurchaseValue || 0) >= blueTickPoints).length;
       const vegetableGMV = Number(eligibleMembers.reduce((sum, m) => sum + (m.monthlyVegetablePurchase || 0), 0).toFixed(2));
       const otherGMV = Number(eligibleMembers.reduce((sum, m) => sum + (m.monthlyOtherPurchase || 0), 0).toFixed(2));
-      const incomeEarned = Number(((vegetableGMV * 0.03) + (otherGMV * 0.004)).toFixed(2));
+      const incomeEarned = Number(((vegetableGMV * teamRates.vegRate) + (otherGMV * teamRates.otherRate)).toFixed(2));
 
       totalTeamSize += memberCount;
       totalVegetableGMV += vegetableGMV;
@@ -969,7 +971,7 @@ export class UsersService {
         const isEligibleForIncome = true;
         const veg = Number((m.monthlyVegetablePurchase || 0).toFixed(2));
         const other = Number((m.monthlyOtherPurchase || 0).toFixed(2));
-        const mIncome = Number(((veg * 0.03) + (other * 0.004)).toFixed(2));
+        const mIncome = Number(((veg * teamRates.vegRate) + (other * teamRates.otherRate)).toFixed(2));
         const isActive = (m.monthlyPurchaseValue || 0) >= blueTickPoints;
         const memberCode = m.referralCode || m.sponsorCode || (m.phone ? `WOM${m.phone.slice(-5)}` : `WOM${m._id.toString().slice(-5).toUpperCase()}`);
 
@@ -1022,8 +1024,8 @@ export class UsersService {
       };
     });
 
-    const vegetableIncome = Number((totalVegetableGMV * 0.03).toFixed(2));
-    const otherIncome = Number((totalOtherGMV * 0.004).toFixed(2));
+    const vegetableIncome = Number((totalVegetableGMV * teamRates.vegRate).toFixed(2));
+    const otherIncome = Number((totalOtherGMV * teamRates.otherRate).toFixed(2));
     const totalPotentialIncome = Number((vegetableIncome + otherIncome).toFixed(2));
 
     const personalPurchase = Number((user.monthlyPurchaseValue || 0).toFixed(2));
@@ -1051,14 +1053,15 @@ export class UsersService {
 
     const totalsObj = {
       isEligible,
+      teamLevelIncomeEnabled: teamRates.enabled,
       earnedIncome,
       lockedIncome,
       totalTeamSize,
       totalVegetableGMV: Number(totalVegetableGMV.toFixed(2)),
       totalOtherGMV: Number(totalOtherGMV.toFixed(2)),
-      vegetableIncomeRate: '3%',
+      vegetableIncomeRate: `${teamRates.vegPercent}%`,
       vegetableIncome,
-      otherIncomeRate: '0.4%',
+      otherIncomeRate: `${teamRates.otherPercent}%`,
       otherIncome,
       totalPotentialIncome,
     };

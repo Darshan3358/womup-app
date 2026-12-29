@@ -700,40 +700,50 @@ export const BlinkitMoneyScreen: React.FC = () => {
                       styles.teamStatVal,
                       {
                         color:
-                          (teamDashboardData?.personalStatus?.monthlyPurchaseValue ?? user.monthlyPurchaseValue ?? 0) >= 2000
+                          (teamDashboardData?.personalStatus?.monthlyPurchaseValue ?? user.monthlyPurchaseValue ?? 0) >=
+                          (teamDashboardData?.personalStatus?.requiredPurchase ?? 2000)
                             ? '#059669'
                             : '#DC2626',
                       },
                     ]}
                   >
-                    {(teamDashboardData?.personalStatus?.monthlyPurchaseValue ?? user.monthlyPurchaseValue ?? 0) >= 2000
+                    {(teamDashboardData?.personalStatus?.monthlyPurchaseValue ?? user.monthlyPurchaseValue ?? 0) >=
+                    (teamDashboardData?.personalStatus?.requiredPurchase ?? 2000)
                       ? '✅ Active'
-                      : '❌ Need ₹2k'}
+                      : `❌ Need ₹${teamDashboardData?.personalStatus?.requiredPurchase ?? 2000}`}
                   </Text>
                   <Text style={styles.teamStatSub}>
-                    ₹{(teamDashboardData?.personalStatus?.monthlyPurchaseValue ?? user.monthlyPurchaseValue ?? 0).toFixed(0)} / ₹2,000
+                    ₹{(teamDashboardData?.personalStatus?.monthlyPurchaseValue ?? user.monthlyPurchaseValue ?? 0).toFixed(0)} / ₹
+                    {(teamDashboardData?.personalStatus?.requiredPurchase ?? 2000).toLocaleString('en-IN')}
                   </Text>
                 </View>
 
-                {/* Direct 5 Active */}
+                {/* Direct Active */}
                 <View style={styles.teamStatItem}>
-                  <Text style={styles.teamStatLabel}>3. Direct 5 Active</Text>
+                  <Text style={styles.teamStatLabel}>
+                    3. Direct {teamDashboardData?.personalStatus?.requiredDirectActive ?? 5} Active
+                  </Text>
                   <Text
                     style={[
                       styles.teamStatVal,
                       {
                         color:
-                          (teamDashboardData?.personalStatus?.direct5ActiveCount ?? user.direct5ActiveCount ?? 0) >= 5
+                          (teamDashboardData?.personalStatus?.direct5ActiveCount ?? user.direct5ActiveCount ?? 0) >=
+                          (teamDashboardData?.personalStatus?.requiredDirectActive ?? 5)
                             ? '#059669'
                             : '#DC2626',
                       },
                     ]}
                   >
-                    {(teamDashboardData?.personalStatus?.direct5ActiveCount ?? user.direct5ActiveCount ?? 0) >= 5
-                      ? '✅ 5/5'
-                      : `❌ ${teamDashboardData?.personalStatus?.direct5ActiveCount ?? user.direct5ActiveCount ?? 0}/5`}
+                    {(teamDashboardData?.personalStatus?.direct5ActiveCount ?? user.direct5ActiveCount ?? 0) >=
+                    (teamDashboardData?.personalStatus?.requiredDirectActive ?? 5)
+                      ? `✅ ${teamDashboardData?.personalStatus?.requiredDirectActive ?? 5}/${teamDashboardData?.personalStatus?.requiredDirectActive ?? 5}`
+                      : `❌ ${teamDashboardData?.personalStatus?.direct5ActiveCount ?? user.direct5ActiveCount ?? 0}/${teamDashboardData?.personalStatus?.requiredDirectActive ?? 5}`}
                   </Text>
-                  <Text style={styles.teamStatSub}>5 Direct ≥ ₹2k</Text>
+                  <Text style={styles.teamStatSub}>
+                    {teamDashboardData?.personalStatus?.requiredDirectActive ?? 5} Direct ≥ ₹
+                    {(teamDashboardData?.personalStatus?.requiredPurchase ?? 2000).toLocaleString('en-IN')}
+                  </Text>
                 </View>
 
                 {/* 7-Level Team */}

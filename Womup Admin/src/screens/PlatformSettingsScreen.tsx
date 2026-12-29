@@ -22,6 +22,7 @@ import {
   Coins,
   Plus,
   Trash2,
+  Users,
 } from 'lucide-react-native';
 import { ApiService } from '../services/api';
 
@@ -53,6 +54,9 @@ interface SettingsFormState {
   regLevels: LevelEntry[];
   inrLevelIncomeEnabled: boolean;
   inrLevels: LevelEntry[];
+  teamLevelIncomeEnabled: boolean;
+  teamVegIncomePercent: string;
+  teamOtherIncomePercent: string;
 }
 
 const DEFAULT_REG_LEVELS: LevelEntry[] = [
@@ -80,6 +84,9 @@ const DEFAULT_FORM: SettingsFormState = {
   regLevels: DEFAULT_REG_LEVELS,
   inrLevelIncomeEnabled: true,
   inrLevels: DEFAULT_INR_LEVELS,
+  teamLevelIncomeEnabled: true,
+  teamVegIncomePercent: '3',
+  teamOtherIncomePercent: '0.4',
 };
 
 function parseLevelsFromServer(rawMap: any, fallback: LevelEntry[]): LevelEntry[] {
@@ -124,6 +131,9 @@ export const PlatformSettingsScreen: React.FC = () => {
     regLevels: parseLevelsFromServer(d?.registrationLevels, DEFAULT_REG_LEVELS),
     inrLevelIncomeEnabled: d?.inrLevelIncomeEnabled !== false,
     inrLevels: parseLevelsFromServer(d?.inrLevelIncome, DEFAULT_INR_LEVELS),
+    teamLevelIncomeEnabled: d?.teamLevelIncomeEnabled !== false,
+    teamVegIncomePercent: String(d?.teamVegIncomePercent ?? 3),
+    teamOtherIncomePercent: String(d?.teamOtherIncomePercent ?? 0.4),
   });
 
   const loadSettings = async () => {
@@ -143,7 +153,13 @@ export const PlatformSettingsScreen: React.FC = () => {
   }, []);
 
   const updateBaseNumeric = (
-    key: 'blueTickEligiblePoints' | 'blueTickEligibleCustomerCount' | 'monthlyCustomerPoints' | 'pointsToInrRate',
+    key:
+      | 'blueTickEligiblePoints'
+      | 'blueTickEligibleCustomerCount'
+      | 'monthlyCustomerPoints'
+      | 'pointsToInrRate'
+      | 'teamVegIncomePercent'
+      | 'teamOtherIncomePercent',
     allowDecimal: boolean,
   ) => (text: string) => {
     const cleaned = allowDecimal
@@ -194,7 +210,7 @@ export const PlatformSettingsScreen: React.FC = () => {
   };
 
   const handleToggleSection = async (
-    field: 'registrationCoinsEnabled' | 'inrLevelIncomeEnabled',
+    field: 'registrationCoinsEnabled' | 'inrLevelIncomeEnabled' | 'teamLevelIncomeEnabled',
     val: boolean,
   ) => {
     const nextForm = { ...form, [field]: val };
@@ -220,6 +236,9 @@ export const PlatformSettingsScreen: React.FC = () => {
       registrationLevels,
       inrLevelIncomeEnabled: nextForm.inrLevelIncomeEnabled,
       inrLevelIncome,
+      teamLevelIncomeEnabled: nextForm.teamLevelIncomeEnabled,
+      teamVegIncomePercent: Number(nextForm.teamVegIncomePercent || 0),
+      teamOtherIncomePercent: Number(nextForm.teamOtherIncomePercent || 0),
     });
     setSaving(false);
 
@@ -227,9 +246,15 @@ export const PlatformSettingsScreen: React.FC = () => {
       const mapped = res.data ? mapServerToForm(res.data) : nextForm;
       setForm(mapped);
       setSavedSnapshot(mapped);
+      const label =
+        field === 'inrLevelIncomeEnabled'
+          ? 'INR Level Income'
+          : field === 'teamLevelIncomeEnabled'
+          ? '7-Level Team Income'
+          : 'Registration Level Coins';
       setStatusMsg({
         type: 'success',
-        text: `${field === 'inrLevelIncomeEnabled' ? 'INR Level Income' : 'Registration Level Coins'} turned ${val ? 'ON (TRUE)' : 'OFF (FALSE)'} and saved.`,
+        text: `${label} turned ${val ? 'ON (TRUE)' : 'OFF (FALSE)'} and saved.`,
       });
     } else {
       setStatusMsg({ type: 'error', text: res?.error || res?.message || 'Failed to update toggle.' });
@@ -256,6 +281,8 @@ export const PlatformSettingsScreen: React.FC = () => {
     for (const item of form.inrLevels) {
       inrLevelIncome[item.key] = Number(item.value || 0);
     }
+    const teamVegIncomePercent = Number(form.teamVegIncomePercent || 0);
+    const teamOtherIncomePercent = Number(form.teamOtherIncomePercent || 0);
 
     if (
       Number.isNaN(blueTickEligiblePoints) ||
@@ -264,10 +291,14 @@ export const PlatformSettingsScreen: React.FC = () => {
       blueTickEligibleCustomerCount < 0 ||
       Number.isNaN(monthlyCustomerPoints) ||
       monthlyCustomerPoints < 0 ||
+      Number.isNaN(teamVegIncomePercent) ||
+      teamVegIncomePercent < 0 ||
+      Number.isNaN(teamOtherIncomePercent) ||
+      teamOtherIncomePercent < 0 ||
       Object.values(registrationLevels).some((v) => Number.isNaN(v) || v < 0) ||
       Object.values(inrLevelIncome).some((v) => Number.isNaN(v) || v < 0)
     ) {
-      setStatusMsg({ type: 'error', text: 'All points, referral levels, and INR income values must be 0 or greater.' });
+      setStatusMsg({ type: 'error', text: 'All points, referral levels, INR income, and team % values must be 0 or greater.' });
       return;
     }
 
@@ -287,6 +318,9 @@ export const PlatformSettingsScreen: React.FC = () => {
       registrationLevels,
       inrLevelIncomeEnabled: form.inrLevelIncomeEnabled,
       inrLevelIncome,
+      teamLevelIncomeEnabled: form.teamLevelIncomeEnabled,
+      teamVegIncomePercent,
+      teamOtherIncomePercent,
     });
     setSaving(false);
 
@@ -596,6 +630,83 @@ export const PlatformSettingsScreen: React.FC = () => {
                 </View>
               );
             })}
+          </View>
+        )}
+      </View>
+
+      {/* Card 4: 7-Level Team Income Management */}
+      <View style={styles.card}>
+        <View style={[styles.cardTitleRow, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Users size={16} color={BRAND.pink} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>7-Level Team Income Management</Text>
+              <Text style={styles.cardSub}>
+                Toggle ON/OFF to give or stop 7-Level Team GMV commission and configure Vegetables / Other %
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.cardHeaderControls}>
+            <View
+              style={[
+                styles.togglePill,
+                { backgroundColor: form.teamLevelIncomeEnabled ? '#ECFDF5' : '#FEF2F2' },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.togglePillText,
+                  { color: form.teamLevelIncomeEnabled ? '#059669' : '#DC2626' },
+                ]}
+              >
+                {form.teamLevelIncomeEnabled ? 'TRUE (Active)' : 'FALSE (Off)'}
+              </Text>
+            </View>
+            <Switch
+              value={form.teamLevelIncomeEnabled}
+              onValueChange={(val) => handleToggleSection('teamLevelIncomeEnabled', val)}
+              disabled={loading || saving}
+              trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
+              thumbColor={form.teamLevelIncomeEnabled ? BRAND.pink : '#64748B'}
+            />
+          </View>
+        </View>
+
+        {loading ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="small" color={BRAND.pink} />
+          </View>
+        ) : (
+          <View style={[styles.grid, !form.teamLevelIncomeEnabled && { opacity: 0.55 }]}>
+            <View style={[styles.fieldBox, { width: colWidth as any }]}>
+              <Text style={styles.fieldLabel}>Vegetables Income (%)</Text>
+              <TextInput
+                style={[styles.input, focusedKey === 'teamVegIncomePercent' && styles.inputFocused]}
+                value={form.teamVegIncomePercent}
+                onChangeText={updateBaseNumeric('teamVegIncomePercent', true)}
+                onFocus={() => setFocusedKey('teamVegIncomePercent')}
+                onBlur={() => setFocusedKey(null)}
+                editable={form.teamLevelIncomeEnabled}
+                keyboardType="decimal-pad"
+                placeholder="3"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
+            <View style={[styles.fieldBox, { width: colWidth as any }]}>
+              <Text style={styles.fieldLabel}>Other Products Income (%)</Text>
+              <TextInput
+                style={[styles.input, focusedKey === 'teamOtherIncomePercent' && styles.inputFocused]}
+                value={form.teamOtherIncomePercent}
+                onChangeText={updateBaseNumeric('teamOtherIncomePercent', true)}
+                onFocus={() => setFocusedKey('teamOtherIncomePercent')}
+                onBlur={() => setFocusedKey(null)}
+                editable={form.teamLevelIncomeEnabled}
+                keyboardType="decimal-pad"
+                placeholder="0.4"
+                placeholderTextColor="#94A3B8"
+              />
+            </View>
           </View>
         )}
       </View>

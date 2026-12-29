@@ -6699,6 +6699,12 @@ export class AdminRealtimeController {
       inrLevelIncomeEnabled:
         body?.inrLevelIncomeEnabled ?? current.inrLevelIncomeEnabled,
       inrLevelIncome: hasInrObj ? body.inrLevelIncome : current.inrLevelIncome,
+      teamLevelIncomeEnabled:
+        body?.teamLevelIncomeEnabled ?? current.teamLevelIncomeEnabled,
+      teamVegIncomePercent:
+        body?.teamVegIncomePercent ?? current.teamVegIncomePercent,
+      teamOtherIncomePercent:
+        body?.teamOtherIncomePercent ?? current.teamOtherIncomePercent,
       updatedAt: new Date(),
     });
 

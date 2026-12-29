@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import { getPlatformSettings, getTeamIncomeRates } from '../common/platform-settings.util';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { Vendor, VendorDocument } from './schemas/vendor.schema';
@@ -405,8 +406,9 @@ export class LocalShopsService implements OnModuleInit {
       try {
         const sponsor = await this.userModel.findById(sponsorId);
         if (sponsor && !sponsor.isCompanyAccount) {
+          const teamRates = getTeamIncomeRates(await getPlatformSettings(this.vendorModel.db));
           const isVeg = vendor?.categoryName === 'Vegetables' || (vendor as any)?.storeCategory === 'Vegetables';
-          const sponsorRate = isVeg ? 0.03 : 0.004;
+          const sponsorRate = isVeg ? teamRates.vegRate : teamRates.otherRate;
           const teamIncome = Number((billAmount * sponsorRate).toFixed(2));
           if (teamIncome > 0) {
             await this.incomeTxModel.create({
@@ -419,7 +421,7 @@ export class LocalShopsService implements OnModuleInit {
               availableFrom: new Date(),
               isUsable: true,
               status: 'AVAILABLE',
-              description: `${isVeg ? '3% Veg' : '0.4% Other'} Shopping Referral Income from ${customer.fullNameAsPerAadhaar || customer.name || 'Team member'} at ${vendor.storeName}`,
+              description: `${isVeg ? `${teamRates.vegPercent}% Veg` : `${teamRates.otherPercent}% Other`} Shopping Referral Income from ${customer.fullNameAsPerAadhaar || customer.name || 'Team member'} at ${vendor.storeName}`,
             });
             sponsor.availableIncome = Number(((sponsor.availableIncome || 0) + teamIncome).toFixed(2));
             sponsor.walletBalance = Number(((sponsor.walletBalance || 0) + teamIncome).toFixed(2));
@@ -2160,8 +2162,9 @@ export class LocalShopsService implements OnModuleInit {
           try {
             const sponsor = await this.userModel.findById(sponsorId);
             if (sponsor && !sponsor.isCompanyAccount) {
+              const teamRates = getTeamIncomeRates(await getPlatformSettings(this.vendorModel.db));
               const isVeg = vendor?.categoryName === 'Vegetables' || (vendor as any)?.storeCategory === 'Vegetables';
-              const sponsorRate = isVeg ? 0.03 : 0.004;
+              const sponsorRate = isVeg ? teamRates.vegRate : teamRates.otherRate;
               const teamIncome = Number((request.billAmount * sponsorRate).toFixed(2));
               if (teamIncome > 0) {
                 await this.incomeTxModel.create({
@@ -2174,7 +2177,7 @@ export class LocalShopsService implements OnModuleInit {
                   availableFrom: new Date(),
                   isUsable: true,
                   status: 'AVAILABLE',
-                  description: `${isVeg ? '3% Veg' : '0.4% Other'} Shopping Referral Income from ${customer.fullNameAsPerAadhaar || customer.name || 'Team member'} at ${vendor?.storeName || 'Vendor'}`,
+                  description: `${isVeg ? `${teamRates.vegPercent}% Veg` : `${teamRates.otherPercent}% Other`} Shopping Referral Income from ${customer.fullNameAsPerAadhaar || customer.name || 'Team member'} at ${vendor?.storeName || 'Vendor'}`,
                 });
                 sponsor.availableIncome = Number(((sponsor.availableIncome || 0) + teamIncome).toFixed(2));
                 sponsor.walletBalance = Number(((sponsor.walletBalance || 0) + teamIncome).toFixed(2));

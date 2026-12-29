@@ -6,6 +6,7 @@ import {
   Logger,
   OnModuleInit,
 } from '@nestjs/common';
+import { getPlatformSettings, getTeamIncomeRates } from '../../common/platform-settings.util';
 import { InjectModel, InjectConnection } from '@nestjs/mongoose';
 import { Model, Types, Connection } from 'mongoose';
 import {
@@ -1242,8 +1243,9 @@ export class DeliveryOrderService implements OnModuleInit {
               try {
                 const sponsor = await this.connection.collection('users').findOne({ _id: new Types.ObjectId(sponsorId.toString()) });
                 if (sponsor && !sponsor.isCompanyAccount) {
-                  const vegCommission = vegGmv * 0.03;
-                  const otherCommission = otherGmv * 0.004;
+                  const teamRates = getTeamIncomeRates(await getPlatformSettings(this.connection));
+                  const vegCommission = vegGmv * teamRates.vegRate;
+                  const otherCommission = otherGmv * teamRates.otherRate;
                   const totalReferralCommission = Math.round((vegCommission + otherCommission) * 100) / 100;
 
                   if (totalReferralCommission > 0) {

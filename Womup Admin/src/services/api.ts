@@ -2821,6 +2821,9 @@ export const ApiService = {
     registrationLevels: Record<string, number>;
     inrLevelIncomeEnabled?: boolean;
     inrLevelIncome?: Record<string, number>;
+    teamLevelIncomeEnabled?: boolean;
+    teamVegIncomePercent?: number;
+    teamOtherIncomePercent?: number;
   }): Promise<any> {
     try {
       const res = await fetch(`${NEST_API_BASE_URL}/admin/settings`, {
