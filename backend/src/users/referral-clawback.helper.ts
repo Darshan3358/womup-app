@@ -52,9 +52,22 @@ export async function reverseReferralBonusesForDeletedUser(
   const now = new Date();
 
   // 1. Reverse Registration Referral Shopping Coins (exact historical amounts)
+  const candidateRefs = Array.from(
+    new Set(
+      [
+        deletedIdStr,
+        deletedUser.referralCode,
+        deletedUser.customerCode,
+        deletedUser.phone,
+      ]
+        .map((v) => (v ? String(v).trim() : ''))
+        .filter(Boolean),
+    ),
+  );
+
   const coinTxs = await coinTxCol
     .find({
-      referenceId: deletedIdStr,
+      referenceId: { $in: candidateRefs },
       referenceType: { $in: ['REFERRAL', 'REFERRAL_REWARD'] },
       type: 'EARN',
       status: { $ne: 'REVERSED' },
@@ -198,28 +211,43 @@ export async function reverseReferralBonusesForDeletedUser(
     ).catch(() => null);
   }
 
-  // 4. Emit real-time wallet updates to affected sponsors
+  // 4. Recalculate teamSize/direct5ActiveCount & emit real-time wallet updates to affected sponsors
+  const wasDeletedActive = Boolean(deletedUser.isActiveMember || (deletedUser.monthlyPurchaseValue || 0) >= 2000);
   for (const sponsorId of affectedSponsorIds) {
     try {
-      const updated = await usersCol.findOne({ _id: new Types.ObjectId(sponsorId) });
-      if (updated && trackingGateway?.emitWalletUpdated) {
-        trackingGateway.emitWalletUpdated(sponsorId, {
-          shoppingCoins: updated.shoppingCoins,
-          pendingIncome: updated.pendingIncome,
-          availableIncome: updated.availableIncome,
-          walletBalance: updated.walletBalance,
-          appDownloadIncome: updated.appDownloadIncome,
-        });
+      const sponsorObjId = new Types.ObjectId(sponsorId);
+      const updated = await usersCol.findOne({ _id: sponsorObjId });
+      if (updated) {
+        const nextTeamSize = Math.max(0, Number(updated.teamSize || 0) - 1);
+        const nextDirectActive = wasDeletedActive
+          ? Math.max(0, Number(updated.direct5ActiveCount || 0) - 1)
+          : Number(updated.direct5ActiveCount || 0);
+        await usersCol.updateOne(
+          { _id: sponsorObjId },
+          { $set: { teamSize: nextTeamSize, direct5ActiveCount: nextDirectActive } },
+        );
+        if (trackingGateway?.emitWalletUpdated) {
+          trackingGateway.emitWalletUpdated(sponsorId, {
+            shoppingCoins: updated.shoppingCoins,
+            pendingIncome: updated.pendingIncome,
+            availableIncome: updated.availableIncome,
+            walletBalance: updated.walletBalance,
+            appDownloadIncome: updated.appDownloadIncome,
+            teamSize: nextTeamSize,
+          });
+        }
       }
     } catch {}
   }
 
   summary.affectedSponsors = Array.from(affectedSponsorIds);
 
-  // 5. Write audit log
+  // 5. Write audit log to admin_audit_logs
   if (summary.reversedCoinsCount > 0 || summary.reversedInrCount > 0) {
-    await db.collection('audit_logs').insertOne({
+    await db.collection('admin_audit_logs').insertOne({
       action: 'CUSTOMER_DELETE_REFERRAL_CLAWBACK',
+      entityType: 'CUSTOMER',
+      entityId: deletedIdStr,
       deletedUserId: deletedIdStr,
       deletedUserLabel: deletedLabel,
       ...summary,

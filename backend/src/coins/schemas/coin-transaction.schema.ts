@@ -52,6 +52,15 @@ export class CoinTransaction {
 
   @Prop({ default: 'UPI' })
   paymentMethod?: string;
+
+  @Prop({ enum: ['PENDING', 'COMPLETED', 'REVERSED'], default: 'COMPLETED' })
+  status?: string;
+
+  @Prop()
+  reversedAt?: Date;
+
+  @Prop({ type: Types.ObjectId })
+  originalTransactionId?: Types.ObjectId;
 }
 
 export const CoinTransactionSchema = SchemaFactory.createForClass(CoinTransaction);

@@ -2301,6 +2301,7 @@ export class UsersService {
     }
 
     await this.userModel.deleteMany({ $or: filterOr });
+    this.myTeamCache.clear();
 
     try {
       this.trackingGateway?.server?.emit('customer_deleted', { id, userId: resolvedStr });
