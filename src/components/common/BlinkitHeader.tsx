@@ -16,11 +16,9 @@ import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { AppIcon } from './AppIcon';
 import { useApp } from '../../context/AppContext';
+import { api } from '../../services/api';
 import { useNotifications } from '../../context/NotificationContext';
 import { NotificationCenterModal } from './NotificationCenterModal';
-import { api } from '../../services/api';
-
-const THEME_CACHE_KEY = '@womup_app_theme_color';
 
 interface BlinkitHeaderProps {
   variant?: 'gradient' | 'plain';
@@ -55,30 +53,6 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
   const { width } = useWindowDimensions();
   const isCompact = width < 768;
   const isVerySmall = width < 480;
-  const [themeColor, setThemeColor] = useState<'PINK' | 'ORANGE'>('PINK');
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const cached = await AsyncStorage.getItem(THEME_CACHE_KEY);
-        if (active && (cached === 'ORANGE' || cached === 'PINK')) {
-          setThemeColor(cached);
-        }
-      } catch {}
-      try {
-        const res = await api.get<any>('/settings/public');
-        const serverTheme = String(res?.data?.appThemeColor || '').toUpperCase();
-        if (active && (serverTheme === 'ORANGE' || serverTheme === 'PINK')) {
-          setThemeColor(serverTheme);
-          AsyncStorage.setItem(THEME_CACHE_KEY, serverTheme).catch(() => {});
-        }
-      } catch {}
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const {
     walletBalance,
@@ -236,6 +210,31 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
     }
     return null;
   })();
+
+  const [themeColor, setThemeColor] = useState<'PINK' | 'ORANGE'>('PINK');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const cached = await AsyncStorage.getItem('@womup_app_theme_color');
+        if (active && (cached === 'ORANGE' || cached === 'PINK')) {
+          setThemeColor(cached);
+        }
+      } catch {}
+      try {
+        const res = await api.get<any>('/settings/public');
+        const serverTheme = String(res?.data?.appThemeColor || '').toUpperCase();
+        if (active && (serverTheme === 'ORANGE' || serverTheme === 'PINK')) {
+          setThemeColor(serverTheme);
+          AsyncStorage.setItem('@womup_app_theme_color', serverTheme).catch(() => {});
+        }
+      } catch {}
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const headerBgSource =
     themeColor === 'ORANGE'
