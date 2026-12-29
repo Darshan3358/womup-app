@@ -230,6 +230,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
       } else {
         const isConflict = res.message?.includes('already registered') || res.message?.includes('already exists');
         if (isConflict) {
+          setError(res.message || 'This mobile number is already registered. Please sign in.');
           Alert.alert(
             'Account Already Exists',
             res.message || 'This mobile number is already registered. Please login.',
@@ -272,6 +273,7 @@ export const S06_MobileNumberScreen: React.FC = () => {
       } else {
         const isConflict = res.message?.includes('already registered') || res.message?.includes('already exists');
         if (isConflict) {
+          setError(res.message || 'This email is already registered. Please sign in.');
           Alert.alert(
             'Account Already Exists',
             res.message || 'This email is already registered. Please login.',
