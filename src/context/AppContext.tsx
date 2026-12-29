@@ -685,12 +685,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setCurrentArea = (areaId: string, areaName: string) => {
     if (areaId && !isValidMongoId(areaId)) {
-      console.warn(`[AppContext Guard] Invalid non-MongoDB areaId "${areaId}". Resolving live authoritative area...`);
-      LocationService.resolveArea().then((loc) => {
-        if (loc?.areaId && isValidMongoId(loc.areaId)) {
-          setCurrentArea(loc.areaId, loc.areaName);
-        }
-      });
+      // Preserve the user's selected areaName (e.g. slug/GPS area) instead of reverting to another zone
+      setCurrentAreaId(areaId);
+      if (areaName) {
+        setCurrentAreaName(areaName);
+      }
+      setCatalogVersion((v) => v + 1);
       return;
     }
 

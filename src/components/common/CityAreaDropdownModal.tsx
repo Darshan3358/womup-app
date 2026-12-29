@@ -115,10 +115,14 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
                 a.hubStoreId ||
                 (a.assignedStores && a.assignedStores[0]?.storeId);
 
+              const rawMongoId = a._id?.toString ? a._id.toString() : (typeof a._id === 'string' ? a._id : '');
+              const resolvedAreaId = /^[a-f\d]{24}$/i.test(rawMongoId)
+                ? rawMongoId
+                : (a.id || rawMongoId);
               const lat = Number(a.latitude ?? a.center?.lat ?? a.location?.coordinates?.[1]);
               const lng = Number(a.longitude ?? a.center?.lng ?? a.location?.coordinates?.[0]);
               return {
-                id: a.id || (a._id?.toString ? a._id.toString() : String(a._id || '')),
+                id: resolvedAreaId,
                 name: a.name,
                 cityName: a.cityName || a.city || 'Ahmedabad',
                 cityId: a.cityId?.toString ? a.cityId.toString() : a.cityId,
@@ -218,7 +222,7 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
 
   const handleSelectArea = (area: AdminArea) => {
     setCurrentCityName(area.cityName);
-    setCurrentArea(area.id, area.name);
+    setCurrentArea(area.id || '', area.name);
     if (area.hubStoreId) {
       setCurrentStore(area.hubStoreId, area.darkStoreName || null);
     }
@@ -260,7 +264,7 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
         }
 
         const gpsArea: AdminArea = {
-          id: resolved?.areaId || 'gps-detected',
+          id: resolved?.areaId || '',
           name: resolved?.areaName || 'Current Location',
           cityName: resolved?.cityName || 'Ahmedabad',
           pincode: resolved?.pincode,

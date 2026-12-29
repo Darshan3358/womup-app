@@ -69,6 +69,7 @@ export const LocalShopHomeScreen: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [manualZoneCoords, setManualZoneCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const manualZoneSelectedRef = React.useRef(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number }>({
     lat: 23.0125,
     lng: 72.5082,
@@ -102,21 +103,23 @@ export const LocalShopHomeScreen: React.FC = () => {
   useEffect(() => {
     (async () => {
       try {
-        if (manualZoneCoords) return;
+        if (manualZoneSelectedRef.current || manualZoneCoords) return;
         const { status } = await Location.requestForegroundPermissionsAsync();
+        if (manualZoneSelectedRef.current) return;
         if (status === 'granted') {
           const loc = await Location.getCurrentPositionAsync({
             accuracy: Location.Accuracy.Balanced,
           });
+          if (manualZoneSelectedRef.current) return;
           setUserLocation({
             lat: loc.coords.latitude,
             lng: loc.coords.longitude,
           });
           try {
             const resolved = await LocationService.resolveArea(loc.coords.latitude, loc.coords.longitude, true);
-            if (resolved?.areaName) {
+            if (!manualZoneSelectedRef.current && resolved?.areaName) {
               setCurrentCityName(resolved.cityName || 'Ahmedabad');
-              setCurrentArea(resolved.areaId || 'gps-detected', resolved.areaName);
+              setCurrentArea(resolved.areaId || '', resolved.areaName);
               setDeliveryLocation(`${resolved.areaName}, ${resolved.cityName || 'Ahmedabad'}`);
             }
           } catch {}
@@ -513,6 +516,7 @@ export const LocalShopHomeScreen: React.FC = () => {
         currentSelectedCity={currentCityName || 'Ahmedabad'}
         currentSelectedArea={currentAreaName || undefined}
         onSelectArea={async (area: AdminArea) => {
+          manualZoneSelectedRef.current = true;
           let nextLat = area.latitude;
           let nextLng = area.longitude;
           if ((!nextLat || !nextLng) && area.pincode) {
