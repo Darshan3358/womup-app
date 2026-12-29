@@ -9,9 +9,10 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  Switch,
   useWindowDimensions,
 } from 'react-native';
-import { Settings, Save, RotateCcw, CheckCircle2, Sparkles, IndianRupee } from 'lucide-react-native';
+import { Settings, Save, RotateCcw, CheckCircle2, Sparkles, IndianRupee, Coins } from 'lucide-react-native';
 import { ApiService } from '../services/api';
 
 const BRAND = {
@@ -32,6 +33,7 @@ interface SettingsFormState {
   blueTickEligibleCustomerCount: string;
   monthlyCustomerPoints: string;
   pointsToInrRate: string;
+  registrationCoinsEnabled: boolean;
   level1: string;
   level2: string;
   level3: string;
@@ -39,6 +41,7 @@ interface SettingsFormState {
   level5: string;
   level6: string;
   level7: string;
+  inrLevelIncomeEnabled: boolean;
   inrLevel1: string;
   inrLevel2: string;
   inrLevel3: string;
@@ -49,6 +52,7 @@ const DEFAULT_FORM: SettingsFormState = {
   blueTickEligibleCustomerCount: '5',
   monthlyCustomerPoints: '2000.00',
   pointsToInrRate: '1.00',
+  registrationCoinsEnabled: true,
   level1: '400',
   level2: '300',
   level3: '300',
@@ -56,6 +60,7 @@ const DEFAULT_FORM: SettingsFormState = {
   level5: '0',
   level6: '0',
   level7: '0',
+  inrLevelIncomeEnabled: true,
   inrLevel1: '20',
   inrLevel2: '10',
   inrLevel3: '5',
@@ -78,6 +83,7 @@ export const PlatformSettingsScreen: React.FC = () => {
     blueTickEligibleCustomerCount: String(Math.round(Number(d?.blueTickEligibleCustomerCount ?? 5))),
     monthlyCustomerPoints: Number(d?.monthlyCustomerPoints ?? 2000).toFixed(2),
     pointsToInrRate: Number(d?.pointsToInrRate ?? 1).toFixed(2),
+    registrationCoinsEnabled: d?.registrationCoinsEnabled !== false,
     level1: String(d?.registrationLevels?.level1 ?? 400),
     level2: String(d?.registrationLevels?.level2 ?? 300),
     level3: String(d?.registrationLevels?.level3 ?? 300),
@@ -85,6 +91,7 @@ export const PlatformSettingsScreen: React.FC = () => {
     level5: String(d?.registrationLevels?.level5 ?? 0),
     level6: String(d?.registrationLevels?.level6 ?? 0),
     level7: String(d?.registrationLevels?.level7 ?? 0),
+    inrLevelIncomeEnabled: d?.inrLevelIncomeEnabled !== false,
     inrLevel1: String(d?.inrLevelIncome?.level1 ?? 20),
     inrLevel2: String(d?.inrLevelIncome?.level2 ?? 10),
     inrLevel3: String(d?.inrLevelIncome?.level3 ?? 5),
@@ -166,7 +173,9 @@ export const PlatformSettingsScreen: React.FC = () => {
       blueTickEligibleCustomerCount,
       monthlyCustomerPoints,
       pointsToInrRate,
+      registrationCoinsEnabled: form.registrationCoinsEnabled,
       registrationLevels: levels,
+      inrLevelIncomeEnabled: form.inrLevelIncomeEnabled,
       inrLevelIncome,
     });
     setSaving(false);
@@ -187,7 +196,7 @@ export const PlatformSettingsScreen: React.FC = () => {
   const colWidth = isWide ? '23.5%' : isTablet ? '48.5%' : '100%';
 
   const fields: {
-    key: keyof SettingsFormState;
+    key: Exclude<keyof SettingsFormState, 'registrationCoinsEnabled' | 'inrLevelIncomeEnabled'>;
     label: string;
     decimal: boolean;
     placeholder: string;
@@ -196,6 +205,14 @@ export const PlatformSettingsScreen: React.FC = () => {
     { key: 'blueTickEligibleCustomerCount', label: 'Blue Tick Eligible Customer Count', decimal: false, placeholder: '5' },
     { key: 'monthlyCustomerPoints', label: 'Monthly Customer Points', decimal: true, placeholder: '2000.00' },
     { key: 'pointsToInrRate', label: '1 Points for inr rs', decimal: true, placeholder: '1.00' },
+  ];
+
+  const registrationFields: {
+    key: Exclude<keyof SettingsFormState, 'registrationCoinsEnabled' | 'inrLevelIncomeEnabled'>;
+    label: string;
+    decimal: boolean;
+    placeholder: string;
+  }[] = [
     { key: 'level1', label: 'Registration Level 1', decimal: false, placeholder: '400' },
     { key: 'level2', label: 'Registration Level 2', decimal: false, placeholder: '300' },
     { key: 'level3', label: 'Registration Level 3', decimal: false, placeholder: '300' },
@@ -206,7 +223,7 @@ export const PlatformSettingsScreen: React.FC = () => {
   ];
 
   const inrFields: {
-    key: keyof SettingsFormState;
+    key: Exclude<keyof SettingsFormState, 'registrationCoinsEnabled' | 'inrLevelIncomeEnabled'>;
     label: string;
     decimal: boolean;
     placeholder: string;
@@ -285,11 +302,11 @@ export const PlatformSettingsScreen: React.FC = () => {
         </View>
       )}
 
-      {/* Main Card */}
+      {/* Main Card: Reward & Blue Tick Configuration */}
       <View style={styles.card}>
         <View style={styles.cardTitleRow}>
           <Sparkles size={16} color={BRAND.pink} />
-          <Text style={styles.cardTitle}>Reward, Blue Tick &amp; Referral Level Configuration</Text>
+          <Text style={styles.cardTitle}>Reward &amp; Blue Tick Configuration</Text>
         </View>
 
         {loading ? (
@@ -306,7 +323,7 @@ export const PlatformSettingsScreen: React.FC = () => {
                   <Text style={styles.fieldLabel}>{f.label}</Text>
                   <TextInput
                     style={[styles.input, isFocused && styles.inputFocused]}
-                    value={form[f.key]}
+                    value={String(form[f.key])}
                     onChangeText={updateNumeric(f.key, f.decimal)}
                     onFocus={() => setFocusedKey(f.key)}
                     onBlur={() => setFocusedKey(null)}
@@ -321,15 +338,46 @@ export const PlatformSettingsScreen: React.FC = () => {
         )}
       </View>
 
-      {/* INR Level Income Management Card */}
+      {/* Registration Level (Shopping Coins) Card */}
       <View style={styles.card}>
-        <View style={styles.cardTitleRow}>
-          <IndianRupee size={16} color={BRAND.pink} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.cardTitle}>INR Level Income Management</Text>
-            <Text style={{ fontSize: 12, color: BRAND.slate, marginTop: 2 }}>
-              App Download Cash Income (₹) credited to KYC-verified upline sponsors
-            </Text>
+        <View style={[styles.cardTitleRow, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Coins size={16} color={BRAND.pink} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>Registration Level (Shopping Coins)</Text>
+              <Text style={{ fontSize: 12, color: BRAND.slate, marginTop: 2 }}>
+                Toggle ON/OFF to give or stop Shopping Coins referral income on registration
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 999,
+                backgroundColor: form.registrationCoinsEnabled ? '#ECFDF5' : '#FEF2F2',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: form.registrationCoinsEnabled ? '#059669' : '#DC2626',
+                }}
+              >
+                {form.registrationCoinsEnabled ? 'TRUE (Active)' : 'FALSE (Off)'}
+              </Text>
+            </View>
+            <Switch
+              value={form.registrationCoinsEnabled}
+              onValueChange={(val) => {
+                setForm((prev) => ({ ...prev, registrationCoinsEnabled: val }));
+                setStatusMsg(null);
+              }}
+              trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
+              thumbColor={form.registrationCoinsEnabled ? BRAND.pink : '#64748B'}
+            />
           </View>
         </View>
 
@@ -338,7 +386,79 @@ export const PlatformSettingsScreen: React.FC = () => {
             <ActivityIndicator size="small" color={BRAND.pink} />
           </View>
         ) : (
-          <View style={styles.grid}>
+          <View style={[styles.grid, !form.registrationCoinsEnabled && { opacity: 0.55 }]}>
+            {registrationFields.map((f) => {
+              const isFocused = focusedKey === f.key;
+              return (
+                <View key={f.key} style={[styles.fieldBox, { width: colWidth as any }]}>
+                  <Text style={styles.fieldLabel}>{f.label}</Text>
+                  <TextInput
+                    style={[styles.input, isFocused && styles.inputFocused]}
+                    value={String(form[f.key])}
+                    onChangeText={updateNumeric(f.key, f.decimal)}
+                    onFocus={() => setFocusedKey(f.key)}
+                    onBlur={() => setFocusedKey(null)}
+                    editable={form.registrationCoinsEnabled}
+                    keyboardType="number-pad"
+                    placeholder={f.placeholder}
+                    placeholderTextColor="#94A3B8"
+                  />
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </View>
+
+      {/* INR Level Income Management Card */}
+      <View style={styles.card}>
+        <View style={[styles.cardTitleRow, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+            <IndianRupee size={16} color={BRAND.pink} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>INR Level Income Management</Text>
+              <Text style={{ fontSize: 12, color: BRAND.slate, marginTop: 2 }}>
+                Toggle ON/OFF to give or stop App Download Cash Income (₹) to KYC-verified sponsors
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View
+              style={{
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 999,
+                backgroundColor: form.inrLevelIncomeEnabled ? '#ECFDF5' : '#FEF2F2',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: form.inrLevelIncomeEnabled ? '#059669' : '#DC2626',
+                }}
+              >
+                {form.inrLevelIncomeEnabled ? 'TRUE (Active)' : 'FALSE (Off)'}
+              </Text>
+            </View>
+            <Switch
+              value={form.inrLevelIncomeEnabled}
+              onValueChange={(val) => {
+                setForm((prev) => ({ ...prev, inrLevelIncomeEnabled: val }));
+                setStatusMsg(null);
+              }}
+              trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
+              thumbColor={form.inrLevelIncomeEnabled ? BRAND.pink : '#64748B'}
+            />
+          </View>
+        </View>
+
+        {loading ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="small" color={BRAND.pink} />
+          </View>
+        ) : (
+          <View style={[styles.grid, !form.inrLevelIncomeEnabled && { opacity: 0.55 }]}>
             {inrFields.map((f) => {
               const isFocused = focusedKey === f.key;
               return (
@@ -346,10 +466,11 @@ export const PlatformSettingsScreen: React.FC = () => {
                   <Text style={styles.fieldLabel}>{f.label}</Text>
                   <TextInput
                     style={[styles.input, isFocused && styles.inputFocused]}
-                    value={form[f.key]}
+                    value={String(form[f.key])}
                     onChangeText={updateNumeric(f.key, f.decimal)}
                     onFocus={() => setFocusedKey(f.key)}
                     onBlur={() => setFocusedKey(null)}
+                    editable={form.inrLevelIncomeEnabled}
                     keyboardType="decimal-pad"
                     placeholder={f.placeholder}
                     placeholderTextColor="#94A3B8"

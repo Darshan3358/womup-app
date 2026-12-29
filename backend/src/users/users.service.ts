@@ -1643,7 +1643,7 @@ export class UsersService {
         const isExistingMigratedRegistration = Boolean(
           user.isMigrated || user.legacyCustomerId || user.legacyPasswordHash
         );
-        if (tier.appIncome > 0 && user.isIncomeEligible && !isExistingMigratedRegistration) {
+        if (platformSettings.inrLevelIncomeEnabled && tier.appIncome > 0 && user.isIncomeEligible && !isExistingMigratedRegistration) {
           // Idempotency: avoid duplicate rewards for the same user & sponsor
           const existingTx = await this.incomeTxModel.findOne({
             userId: sponsor._id,
@@ -1688,7 +1688,7 @@ export class UsersService {
           referenceType: { $in: ['REFERRAL', 'REFERRAL_REWARD'] },
         });
 
-        if (!existingCoinTx && tier.coinIncome > 0) {
+        if (!existingCoinTx && platformSettings.registrationCoinsEnabled && tier.coinIncome > 0) {
           const coinBefore = sponsor.shoppingCoins || 0;
           sponsor.shoppingCoins = coinBefore + tier.coinIncome;
 

@@ -6692,6 +6692,8 @@ export class AdminRealtimeController {
         body?.blueTickEligibleCustomerCount ?? current.blueTickEligibleCustomerCount,
       monthlyCustomerPoints: body?.monthlyCustomerPoints ?? current.monthlyCustomerPoints,
       pointsToInrRate: body?.pointsToInrRate ?? current.pointsToInrRate,
+      registrationCoinsEnabled:
+        body?.registrationCoinsEnabled ?? current.registrationCoinsEnabled,
       registrationLevels: {
         level1: lv.level1 ?? body?.level1 ?? current.registrationLevels.level1,
         level2: lv.level2 ?? body?.level2 ?? current.registrationLevels.level2,
@@ -6701,6 +6703,8 @@ export class AdminRealtimeController {
         level6: lv.level6 ?? body?.level6 ?? current.registrationLevels.level6,
         level7: lv.level7 ?? body?.level7 ?? current.registrationLevels.level7,
       },
+      inrLevelIncomeEnabled:
+        body?.inrLevelIncomeEnabled ?? current.inrLevelIncomeEnabled,
       inrLevelIncome: {
         level1: inrLv.level1 ?? body?.inrLevel1 ?? current.inrLevelIncome.level1,
         level2: inrLv.level2 ?? body?.inrLevel2 ?? current.inrLevelIncome.level2,

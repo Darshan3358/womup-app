@@ -1229,6 +1229,10 @@ export class AuthService {
    */
   async distributeInstantRegistrationCoins(user: any) {
     const settings = await getPlatformSettings(this.userModel.db);
+    if (!settings.registrationCoinsEnabled) {
+      this.logger.log(`[Instant Referral Coins] Disabled by Admin Platform Settings; skipping for ${user.name}`);
+      return;
+    }
     const lv = settings.registrationLevels;
     const TIERS = [
       { level: 1, coinIncome: lv.level1 },

@@ -2817,6 +2817,7 @@ export const ApiService = {
     blueTickEligibleCustomerCount: number;
     monthlyCustomerPoints: number;
     pointsToInrRate: number;
+    registrationCoinsEnabled?: boolean;
     registrationLevels: {
       level1: number;
       level2: number;
@@ -2826,6 +2827,7 @@ export const ApiService = {
       level6: number;
       level7: number;
     };
+    inrLevelIncomeEnabled?: boolean;
     inrLevelIncome?: {
       level1: number;
       level2: number;

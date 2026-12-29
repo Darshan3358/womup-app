@@ -20,7 +20,9 @@ export interface PlatformSettingsConfig {
   blueTickEligibleCustomerCount: number;
   monthlyCustomerPoints: number;
   pointsToInrRate: number;
+  registrationCoinsEnabled: boolean;
   registrationLevels: RegistrationLevelsConfig;
+  inrLevelIncomeEnabled: boolean;
   inrLevelIncome: InrLevelIncomeConfig;
   updatedAt?: Date;
 }
@@ -31,6 +33,7 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
   blueTickEligibleCustomerCount: 5,
   monthlyCustomerPoints: 2000,
   pointsToInrRate: 1,
+  registrationCoinsEnabled: true,
   registrationLevels: {
     level1: 400,
     level2: 300,
@@ -40,6 +43,7 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
     level6: 0,
     level7: 0,
   },
+  inrLevelIncomeEnabled: true,
   inrLevelIncome: {
     level1: 20,
     level2: 10,
@@ -57,6 +61,13 @@ function toNonNegativeNumber(val: any, fallback: number): number {
   return num;
 }
 
+function toBoolean(val: any, fallback: boolean): boolean {
+  if (typeof val === 'boolean') return val;
+  if (val === 'true' || val === 1 || val === '1') return true;
+  if (val === 'false' || val === 0 || val === '0') return false;
+  return fallback;
+}
+
 export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
   const d = DEFAULT_PLATFORM_SETTINGS;
   const lv = raw?.registrationLevels || {};
@@ -70,6 +81,7 @@ export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
     ),
     monthlyCustomerPoints: toNonNegativeNumber(raw?.monthlyCustomerPoints, d.monthlyCustomerPoints),
     pointsToInrRate: Math.max(0.01, toNonNegativeNumber(raw?.pointsToInrRate, d.pointsToInrRate)),
+    registrationCoinsEnabled: toBoolean(raw?.registrationCoinsEnabled, d.registrationCoinsEnabled),
     registrationLevels: {
       level1: toNonNegativeNumber(lv.level1 ?? raw?.level1, d.registrationLevels.level1),
       level2: toNonNegativeNumber(lv.level2 ?? raw?.level2, d.registrationLevels.level2),
@@ -79,6 +91,7 @@ export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
       level6: toNonNegativeNumber(lv.level6 ?? raw?.level6, d.registrationLevels.level6),
       level7: toNonNegativeNumber(lv.level7 ?? raw?.level7, d.registrationLevels.level7),
     },
+    inrLevelIncomeEnabled: toBoolean(raw?.inrLevelIncomeEnabled, d.inrLevelIncomeEnabled),
     inrLevelIncome: {
       level1: toNonNegativeNumber(inrLv.level1 ?? raw?.inrLevel1, d.inrLevelIncome.level1),
       level2: toNonNegativeNumber(inrLv.level2 ?? raw?.inrLevel2, d.inrLevelIncome.level2),
