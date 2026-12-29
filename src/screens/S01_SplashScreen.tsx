@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Image,
@@ -6,22 +6,22 @@ import {
   Pressable,
   StatusBar,
   Animated,
-  Dimensions,
   Platform,
   Linking,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { StorageService } from '../services/storageService';
+import { api } from '../services/api';
 import { extractReferralCode, getAndCacheInstallReferrer } from '../utils/installReferrer';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const THEME_CACHE_KEY = '@womup_app_theme_color';
 
 export const S01_SplashScreen: React.FC = () => {
-  const insets = useSafeAreaInsets();
   const { setActiveScreen } = useApp();
   const { isAuthenticated, isLoading } = useAuth();
+  const [themeColor, setThemeColor] = useState<'PINK' | 'ORANGE'>('PINK');
 
   const setActiveScreenRef = useRef(setActiveScreen);
   setActiveScreenRef.current = setActiveScreen;
@@ -77,6 +77,24 @@ export const S01_SplashScreen: React.FC = () => {
   };
 
   useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const cached = await AsyncStorage.getItem(THEME_CACHE_KEY);
+        if (active && (cached === 'ORANGE' || cached === 'PINK')) {
+          setThemeColor(cached);
+        }
+      } catch {}
+      try {
+        const res = await api.get<any>('/settings/public');
+        const serverTheme = String(res?.data?.appThemeColor || '').toUpperCase();
+        if (active && (serverTheme === 'ORANGE' || serverTheme === 'PINK')) {
+          setThemeColor(serverTheme);
+          AsyncStorage.setItem(THEME_CACHE_KEY, serverTheme).catch(() => {});
+        }
+      } catch {}
+    })();
+
     // Smooth initial stabilization
     Animated.timing(contentFade, {
       toValue: 1,
@@ -90,6 +108,7 @@ export const S01_SplashScreen: React.FC = () => {
     }, 1600);
 
     return () => {
+      active = false;
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
@@ -97,59 +116,26 @@ export const S01_SplashScreen: React.FC = () => {
     };
   }, []);
 
-  const logoWidth = Math.min(SCREEN_WIDTH * 0.72, 310);
-  const logoHeight = logoWidth * (338 / 366); // Exact preserved aspect ratio of clean logo
-
-  const illustrationHeight = Math.min(SCREEN_HEIGHT * 0.32, 240);
-  const bottomSafePadding = Math.max(insets.bottom, Platform.OS === 'android' ? 20 : 12);
+  const isOrange = themeColor === 'ORANGE';
+  const splashSource = isOrange
+    ? require('../../assets/splash_orange.png')
+    : require('../../assets/splash_pink.png');
+  const bgColor = isOrange ? '#FFF3E6' : '#FED2EB';
 
   return (
-    <Pressable onPress={navigateNext} style={styles.container}>
+    <Pressable onPress={navigateNext} style={[styles.container, { backgroundColor: bgColor }]}>
       <StatusBar
         barStyle="dark-content"
-        backgroundColor="#FED2EB"
+        backgroundColor={bgColor}
         translucent={Platform.OS === 'android'}
       />
 
-      <Animated.View
-        style={[
-          styles.contentWrapper,
-          {
-            paddingTop: Math.max(insets.top, 24),
-            paddingBottom: bottomSafePadding,
-          },
-        ]}
-      >
-        {/* CENTER STAGE: Approved WOMART Logo with strict aspect ratio */}
-        <Animated.View
-          style={[
-            styles.centerLogoContainer,
-            {
-              opacity: contentFade,
-            },
-          ]}
-        >
-          <Image
-            source={require('../../assets/womart_logo_clean.png')}
-            style={[
-              styles.logoImage,
-              {
-                width: logoWidth,
-                height: logoHeight,
-              },
-            ]}
-            resizeMode="contain"
-          />
-        </Animated.View>
-
-        {/* BOTTOM STAGE: Shopping Line-Art Illustration safely padded above navigation bar */}
-        <View style={[styles.bottomIllustrationContainer, { height: illustrationHeight }]}>
-          <Image
-            source={require('../../assets/womart_illustration_clean.png')}
-            style={styles.illustrationImage}
-            resizeMode="contain"
-          />
-        </View>
+      <Animated.View style={[styles.contentWrapper, { opacity: contentFade }]}>
+        <Image
+          source={splashSource}
+          style={styles.fullSplashImage}
+          resizeMode="cover"
+        />
       </Animated.View>
     </Pressable>
   );
@@ -166,8 +152,11 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  },
+  fullSplashImage: {
+    width: '100%',
+    height: '100%',
+  },
     backgroundColor: '#FED2EB',
   },
   centerLogoContainer: {
