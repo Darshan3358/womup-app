@@ -21,9 +21,11 @@ import { ProductService } from '../../services/productService';
 import { useApp, mapProductToBlinkit } from '../../context/AppContext';
 import { BlinkitProduct } from '../../types';
 import { resolveImageDetail, resolveProductImageSource } from '../../utils/imageUrl';
+import { useAppThemePalette } from '../../components/common/ThemedScreenBackground';
 
 export const BlinkitProductDetailScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
+  const { isOrange } = useAppThemePalette();
   const {
     selectedBlinkitProduct,
     getBlinkitQty,
@@ -218,7 +220,10 @@ export const BlinkitProductDetailScreen: React.FC = () => {
                 onPress={() => setActiveImageIndex(idx)}
                 style={[
                   styles.carouselDot,
-                  activeImageIndex === idx && styles.activeCarouselDot,
+                  activeImageIndex === idx && [
+                    styles.activeCarouselDot,
+                    isOrange && { backgroundColor: '#FF6900' },
+                  ],
                 ]}
               />
             ))}
@@ -243,9 +248,9 @@ export const BlinkitProductDetailScreen: React.FC = () => {
             <TouchableOpacity
               activeOpacity={0.7}
               onPress={() => setSpecModalVisible(true)}
-              style={styles.viewDetailsPill}
+              style={[styles.viewDetailsPill, isOrange && { borderColor: '#FF6900', backgroundColor: '#FCE7F3' }]}
             >
-              <Text style={styles.viewDetailsText}>View details</Text>
+              <Text style={[styles.viewDetailsText, isOrange && { color: '#FF6900' }]}>View details</Text>
             </TouchableOpacity>
           </ScrollView>
 
@@ -358,7 +363,7 @@ export const BlinkitProductDetailScreen: React.FC = () => {
                 activeOpacity={0.7}
                 onPress={() => setSpecModalVisible(true)}
               >
-                <Text style={styles.inlineSpecsViewAll}>View all ▸</Text>
+                <Text style={[styles.inlineSpecsViewAll, isOrange && { color: '#FF6900' }]}>View all ▸</Text>
               </TouchableOpacity>
             </View>
             <View style={styles.inlineSpecsList}>
@@ -453,7 +458,7 @@ export const BlinkitProductDetailScreen: React.FC = () => {
                 activeVariant?.id
               )
             }
-            style={styles.stickyAddToCartBtn}
+            style={[styles.stickyAddToCartBtn, isOrange && { backgroundColor: '#FF6900' }]}
             accessibilityLabel="Add to cart"
           >
             <Text style={styles.stickyAddToCartBtnText}>Add to cart</Text>

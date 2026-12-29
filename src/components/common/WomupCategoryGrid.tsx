@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { API_BASE_URL } from '../../services/api';
+import { useAppThemePalette } from './ThemedScreenBackground';
 
 export interface WomupCategoryItem {
   id: string;
@@ -109,6 +110,7 @@ const WomupCategoryGridComponent: React.FC<WomupCategoryGridProps> = ({
   onViewAll,
 }) => {
   const { width } = useWindowDimensions();
+  const { isOrange, accent } = useAppThemePalette();
   const [liveCategories, setLiveCategories] = useState<WomupCategoryItem[]>(CATEGORIES_DATA);
 
   useEffect(() => {
@@ -164,13 +166,13 @@ const WomupCategoryGridComponent: React.FC<WomupCategoryGridProps> = ({
         {/* Header Row with Pink Bag Icon */}
         <View style={styles.headerRow}>
           <View style={styles.headerLeftGroup}>
-            <View style={styles.headerBagBadge}>
+            <View style={[styles.headerBagBadge, isOrange && { backgroundColor: '#FF6900' }]}>
               <Ionicons name="bag-handle" size={15} color="#FFFFFF" />
             </View>
             <Text style={styles.sectionTitle}>Shop by Category</Text>
           </View>
           <TouchableOpacity activeOpacity={0.8} onPress={onViewAll} style={styles.viewAllRow}>
-            <Text style={styles.viewAllText}>View All →</Text>
+            <Text style={[styles.viewAllText, isOrange && { color: accent }]}>View All →</Text>
           </TouchableOpacity>
         </View>
 
@@ -206,7 +208,15 @@ const WomupCategoryGridComponent: React.FC<WomupCategoryGridProps> = ({
               accessibilityLabel={cat.name.replace('\n', ' ')}
             >
               <Image
-                source={cat.imageUrl ? { uri: cat.imageUrl } : cat.localImage}
+                source={
+                  cat.id === 'c12' || cat.slug === 'more' || cat.name.toLowerCase().trim() === 'more'
+                    ? isOrange
+                      ? require('../../../assets/categories/more_orange.png')
+                      : require('../../../assets/categories/more_pink.png')
+                    : cat.imageUrl
+                    ? { uri: cat.imageUrl }
+                    : cat.localImage
+                }
                 style={[
                   styles.categoryImage,
                   {

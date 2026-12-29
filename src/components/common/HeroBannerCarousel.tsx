@@ -49,8 +49,11 @@ interface HeroBannerCarouselProps {
   banners?: any[];
 }
 
+import { useAppThemePalette } from './ThemedScreenBackground';
+
 const HeroBannerCarouselComponent: React.FC<HeroBannerCarouselProps> = ({ onBannerPress, banners }) => {
   const { width } = useWindowDimensions();
+  const { themeColor } = useAppThemePalette();
   // Ensure the banner container never exceeds viewport width minus 24px padding
   const bannerWidth = Math.min(width - 24, 1400);
 
@@ -60,8 +63,12 @@ const HeroBannerCarouselComponent: React.FC<HeroBannerCarouselProps> = ({ onBann
   const isInteracting = useRef(false);
 
   const slides: HeroBannerItem[] = useMemo(() => {
-    if (banners && banners.length > 0) {
-      return banners.map((b: any, idx: number) => {
+    const themedBanners = (banners || []).filter((b: any) => {
+      const tc = String(b?.themeColor || 'ALL').toUpperCase();
+      return !tc || tc === 'ALL' || tc === themeColor;
+    });
+    if (themedBanners.length > 0) {
+      return themedBanners.map((b: any, idx: number) => {
         const fallback = HERO_SLIDES[idx % HERO_SLIDES.length];
         const isCat = b.targetType?.toLowerCase() === 'category' || !!b.targetId;
         return {
@@ -75,7 +82,7 @@ const HeroBannerCarouselComponent: React.FC<HeroBannerCarouselProps> = ({ onBann
       });
     }
     return HERO_SLIDES;
-  }, [banners]);
+  }, [banners, themeColor]);
 
   const startAutoScroll = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);

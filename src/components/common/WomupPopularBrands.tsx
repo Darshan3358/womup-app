@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { BrandLogo } from './BrandLogos';
 import { Award, ChevronRight } from 'lucide-react-native';
+import { useAppThemePalette } from './ThemedScreenBackground';
 
 interface WomupPopularBrandsProps {
   onSelectBrand?: (brand: string) => void;
@@ -37,6 +38,7 @@ const WomupPopularBrandsComponent: React.FC<WomupPopularBrandsProps> = ({
   onSelectBrand,
   onViewAll,
 }) => {
+  const { isOrange, accent, softBg, border } = useAppThemePalette();
   const scrollRef = useRef<ScrollView | null>(null);
   const scrollOffset = useRef(0);
   const isHovered = useRef(false);
@@ -72,20 +74,20 @@ const WomupPopularBrandsComponent: React.FC<WomupPopularBrandsProps> = ({
 
   return (
     <View style={styles.sectionContainer}>
-      {/* Header with Pink Brand Accent & Professional Award Badge */}
+      {/* Header with Brand Accent & Professional Award Badge */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeftGroup}>
-          <View style={styles.iconBadge}>
-            <Award size={19} color="#EC4899" strokeWidth={2.4} />
+          <View style={[styles.iconBadge, isOrange && { backgroundColor: softBg, borderColor: border }]}>
+            <Award size={19} color={isOrange ? accent : '#EC4899'} strokeWidth={2.4} />
           </View>
           <View style={styles.titleWrap}>
             <Text style={styles.sectionTitle}>Popular </Text>
-            <Text style={styles.sectionTitlePink}>Brands</Text>
+            <Text style={[styles.sectionTitlePink, isOrange && { color: accent }]}>Brands</Text>
           </View>
         </View>
         <TouchableOpacity activeOpacity={0.8} onPress={onViewAll} style={styles.viewAllRow}>
-          <Text style={styles.viewAllText}>View All</Text>
-          <ChevronRight size={15} color="#EC4A9D" strokeWidth={2.4} />
+          <Text style={[styles.viewAllText, isOrange && { color: accent }]}>View All</Text>
+          <ChevronRight size={15} color={isOrange ? accent : '#EC4A9D'} strokeWidth={2.4} />
         </TouchableOpacity>
       </View>
 

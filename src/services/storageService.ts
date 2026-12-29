@@ -14,6 +14,7 @@ const KEYS = {
   WISHLIST: '@wormup_wishlist',
   AUTH_VERIFICATION_ID: '@wormup_verification_id',
   AREAS: '@wormup_dynamic_areas',
+  MANUAL_AREA: '@wormup_manual_selected_area',
 };
 
 export const StorageService = {

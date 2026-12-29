@@ -18,6 +18,7 @@ import { COLORS, GRADIENTS } from '../theme/colors';
 import { SPACING, RADIUS } from '../theme/spacing';
 import { Header } from '../components/common/Header';
 import { useApp } from '../context/AppContext';
+import { useAppThemePalette } from '../components/common/ThemedScreenBackground';
 import { LinearGradient } from 'expo-linear-gradient';
 import { DynamicLiveMap } from '../components/tracking/DynamicLiveMap';
 import { S27_ChatModal } from '../components/tracking/S27_ChatModal';
@@ -27,6 +28,7 @@ import { resolveProductImageSource } from '../utils/imageUrl';
 
 export const S24_OrderTrackingScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
+  const { isOrange } = useAppThemePalette();
   const { currentOrder, setActiveScreen, goBack, user, addToCart } = useApp();
 
   const [freshOrder, setFreshOrder] = useState<any>(null);
@@ -849,8 +851,8 @@ export const S24_OrderTrackingScreen: React.FC = () => {
         {!isTerminal && (
           <View style={styles.riderStatusCard}>
             <View style={styles.riderStatusLeft}>
-              <View style={styles.bikeIconCircle}>
-                <Ionicons name="bicycle" size={22} color="#E11D48" />
+              <View style={[styles.bikeIconCircle, isOrange && { backgroundColor: '#FFF7ED' }]}>
+                <Ionicons name="bicycle" size={22} color={isOrange ? '#FF6900' : '#E11D48'} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.riderStatusTitle}>
@@ -926,9 +928,9 @@ export const S24_OrderTrackingScreen: React.FC = () => {
               </View>
             </View>
           ) : (
-            <View style={styles.assigningCard}>
-              <View style={styles.assigningPulse}>
-                <ActivityIndicator size="small" color="#E11D48" />
+            <View style={[styles.assigningCard, isOrange && { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' }]}>
+              <View style={[styles.assigningPulse, isOrange && { backgroundColor: '#FFEDD5' }]}>
+                <ActivityIndicator size="small" color={isOrange ? '#FF6900' : '#E11D48'} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.assigningTitle}>Assigning delivery partner...</Text>
@@ -1313,7 +1315,7 @@ export const S24_OrderTrackingScreen: React.FC = () => {
               {/* Grand Total */}
               <View style={styles.billTotalRow}>
                 <Text style={styles.billTotalLabel}>Total Amount Paid</Text>
-                <Text style={styles.billTotalValue}>₹{totalPaid}</Text>
+                <Text style={[styles.billTotalValue, isOrange && { color: '#FF6900' }]}>₹{totalPaid}</Text>
               </View>
 
               <View style={styles.paymentMethodRow}>
@@ -1346,7 +1348,7 @@ export const S24_OrderTrackingScreen: React.FC = () => {
           style={styles.actionBtnWrapper}
         >
           <LinearGradient
-            colors={GRADIENTS.primary}
+            colors={isOrange ? ['#FF6900', '#EA580C'] : GRADIENTS.primary}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.actionGradient}

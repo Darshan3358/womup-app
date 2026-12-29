@@ -10,6 +10,7 @@ import {
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { BlinkitHeader } from '../../components/common/BlinkitHeader';
+import { ThemedScreenBackground } from '../../components/common/ThemedScreenBackground';
 import { FloatingCartPill } from '../../components/common/FloatingCartPill';
 import { useApp } from '../../context/AppContext';
 import { API_BASE_URL } from '../../services/api';
@@ -134,7 +135,7 @@ export const BlinkitCategoriesScreen: React.FC = () => {
         ];
 
   return (
-    <View style={styles.container}>
+    <ThemedScreenBackground style={styles.container}>
       {/* Pinned Gradient Header with Search */}
       <BlinkitHeader
         variant="gradient"
@@ -156,7 +157,7 @@ export const BlinkitCategoriesScreen: React.FC = () => {
 
       {/* Floating View Cart pill above bottom navigation */}
       <FloatingCartPill bottomOffset={84} />
-    </View>
+    </ThemedScreenBackground>
   );
 };
 

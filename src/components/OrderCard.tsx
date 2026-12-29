@@ -10,6 +10,7 @@ import {
 import { Ionicons, Feather } from '@expo/vector-icons';
 import { resolveProductImageSource } from '../utils/imageUrl';
 import { ProductService } from '../services/productService';
+import { useAppThemePalette } from './common/ThemedScreenBackground';
 
 export interface OrderCardItem {
   productId?: string;
@@ -53,6 +54,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({
   onPressDetails,
   onPressReorder,
 }) => {
+  const { isOrange } = useAppThemePalette();
   // Resolve props from either explicit props or order object
   const finalId = orderId || order?.id || order?._id || '';
   const finalOrderNumber = orderNumber || order?.orderNumber || '#W000000';
@@ -248,7 +250,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={onPressReorder}
-          style={styles.repeatOrderBtn}
+          style={[styles.repeatOrderBtn, isOrange && { backgroundColor: '#FF6900' }]}
         >
           <Ionicons name="repeat-outline" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
           <Text style={styles.repeatOrderBtnText}>Repeat Order</Text>

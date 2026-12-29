@@ -14,6 +14,7 @@ import { Ionicons, Feather } from '@expo/vector-icons';
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { BlinkitHeader } from '../../components/common/BlinkitHeader';
+import { ThemedScreenBackground, useAppThemePalette } from '../../components/common/ThemedScreenBackground';
 import { FloatingCartPill } from '../../components/common/FloatingCartPill';
 import { useApp, mapProductToBlinkit } from '../../context/AppContext';
 import { ProductService } from '../../services/productService';
@@ -39,6 +40,7 @@ const DEFAULT_PAST_ORDERS: Order[] = [];
 
 export const BlinkitOrderAgainScreen: React.FC = () => {
   const { width } = useWindowDimensions();
+  const { isOrange } = useAppThemePalette();
   const isSmall = width < 480;
 
   const {
@@ -237,7 +239,7 @@ export const BlinkitOrderAgainScreen: React.FC = () => {
   };
 
   return (
-    <View style={styles.container}>
+    <ThemedScreenBackground style={styles.container}>
       {/* Pinned Navy Header with Search & Integrated Order Type Tabs */}
       <BlinkitHeader
         variant="gradient"
@@ -258,8 +260,8 @@ export const BlinkitOrderAgainScreen: React.FC = () => {
             {/* Past Orders Hero Introduction Banner (SRS Section 13) */}
             <View style={styles.heroBanner}>
               <View style={styles.bannerLeft}>
-                <View style={styles.clockIconCircle}>
-                  <Ionicons name="time-outline" size={20} color="#F23D9B" />
+                <View style={[styles.clockIconCircle, isOrange && { borderColor: '#FED7AA' }]}>
+                  <Ionicons name="time-outline" size={20} color={isOrange ? '#FF6900' : '#F23D9B'} />
                 </View>
                 <View style={styles.bannerTextColumn}>
                   <Text style={styles.bannerTitle}>Your Past Orders</Text>
@@ -309,7 +311,7 @@ export const BlinkitOrderAgainScreen: React.FC = () => {
 
       {/* Persistent Floating View Cart pill above bottom navigation */}
       <FloatingCartPill bottomOffset={84} />
-    </View>
+    </ThemedScreenBackground>
   );
 };
 

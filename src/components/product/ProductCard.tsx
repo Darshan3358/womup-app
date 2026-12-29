@@ -17,6 +17,7 @@ import { QuantityStepper } from './QuantityStepper';
 import { useApp } from '../../context/AppContext';
 import { resolveProductImageSource } from '../../utils/imageUrl';
 import { Skeleton } from '../common/Skeleton';
+import { useAppThemePalette } from '../common/ThemedScreenBackground';
 
 interface ProductCardProps {
   product: Product;
@@ -31,6 +32,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onPress,
   style,
 }) => {
+  const { isOrange } = useAppThemePalette();
   const { cart, addToCart, updateQuantity, setSelectedProduct, setSelectedBlinkitProduct, setActiveScreen, getBlinkitQty } = useApp();
   const [imgLoaded, setImgLoaded] = useState(false);
 
@@ -152,7 +154,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </View>
           )}
           {currentDiscount > 0 && (
-            <View style={styles.discountBadge}>
+            <View style={[styles.discountBadge, isOrange && { backgroundColor: '#FF6900' }]}>
               <Text style={styles.discountText}>{currentDiscount}% OFF</Text>
             </View>
           )}
@@ -193,13 +195,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                       }}
                       style={[
                         styles.variantPill,
-                        isSelected && styles.variantPillActive,
+                        isSelected && [
+                          styles.variantPillActive,
+                          isOrange && { borderColor: '#FF6900', backgroundColor: '#FCE7F3' },
+                        ],
                       ]}
                     >
                       <Text
                         style={[
                           styles.variantPillText,
-                          isSelected && styles.variantPillTextActive,
+                          isSelected && [
+                            styles.variantPillTextActive,
+                            isOrange && { color: '#FF6900' },
+                          ],
                         ]}
                       >
                         {v.label}
@@ -252,9 +260,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 e.stopPropagation();
                 handleAddToCart();
               }}
-              style={styles.addButton}
+              style={[
+                styles.addButton,
+                isOrange && { borderColor: '#f49153', backgroundColor: '#fff6fb' },
+              ]}
             >
-              <Text style={styles.addButtonText}>ADD</Text>
+              <Text style={[styles.addButtonText, isOrange && { color: '#565757' }]}>ADD</Text>
             </TouchableOpacity>
           ) : (
             <QuantityStepper
@@ -277,7 +288,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     >
       {/* Discount Badge */}
       {currentDiscount > 0 && (
-        <View style={styles.discountBadge}>
+        <View style={[styles.discountBadge, isOrange && { backgroundColor: '#FF6900' }]}>
           <Text style={styles.discountText}>{currentDiscount}% OFF</Text>
         </View>
       )}

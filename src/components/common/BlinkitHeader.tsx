@@ -236,18 +236,8 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
     };
   }, []);
 
-  const headerBgSource =
-    themeColor === 'ORANGE'
-      ? require('../../../assets/top_header_orange.png')
-      : require('../../../assets/top_header_pink.png');
-
-  return (
-    <ImageBackground
-      source={headerBgSource}
-      style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 8) }]}
-      imageStyle={styles.headerBgImage}
-      resizeMode="stretch"
-    >
+  const headerInner = (
+    <>
       <View style={styles.containerInner}>
         {/* Row 1: Logo & Location (Left) | 3 Circle Action Icons (Right) */}
         <View style={styles.headerTopRow}>
@@ -311,10 +301,10 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
               <Feather
                 name="heart"
                 size={18}
-                color={wishlist.length > 0 ? '#E11D88' : '#1F2937'}
+                color={wishlist.length > 0 ? (themeColor === 'ORANGE' ? '#FF6900' : '#E11D88') : '#1F2937'}
               />
               {wishlist.length > 0 && (
-                <View style={styles.badgePill}>
+                <View style={[styles.badgePill, themeColor === 'ORANGE' && { backgroundColor: '#FF6900' }]}>
                   <Text style={styles.badgeText}>{wishlist.length}</Text>
                 </View>
               )}
@@ -329,7 +319,7 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
             >
               <Feather name="bell" size={18} color="#1F2937" />
               {unreadCount > 0 && (
-                <View style={[styles.badgePill, { backgroundColor: '#EF4444' }]}>
+                <View style={[styles.badgePill, { backgroundColor: themeColor === 'ORANGE' ? '#FF6900' : '#EF4444' }]}>
                   <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
                 </View>
               )}
@@ -376,7 +366,7 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
               style={styles.micButton}
               accessibilityLabel="Voice search"
             >
-              <Ionicons name="mic" size={19} color="#E11D88" />
+              <Ionicons name="mic" size={19} color={themeColor === 'ORANGE' ? '#FF6900' : '#E11D88'} />
             </TouchableOpacity>
           </TouchableOpacity>
 
@@ -395,7 +385,7 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
           >
             <Feather name="shopping-bag" size={19} color="#111827" />
             {totalCartCount > 0 ? (
-              <View style={styles.badgePill}>
+              <View style={[styles.badgePill, themeColor === 'ORANGE' && { backgroundColor: '#FF6900' }]}>
                 <Text style={styles.badgeText}>{totalCartCount}</Text>
               </View>
             ) : null}
@@ -409,6 +399,25 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
         visible={isNotificationCenterVisible}
         onClose={() => setNotificationCenterVisible(false)}
       />
+    </>
+  );
+
+  if (themeColor === 'ORANGE') {
+    return (
+      <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 8), backgroundColor: 'transparent' }]}>
+        {headerInner}
+      </View>
+    );
+  }
+
+  return (
+    <ImageBackground
+      source={require('../../../assets/top_header_pink.png')}
+      style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 8) }]}
+      imageStyle={styles.headerBgImage}
+      resizeMode="stretch"
+    >
+      {headerInner}
     </ImageBackground>
   );
 };
@@ -448,6 +457,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     flex: 1,
+    marginLeft: 20,
     marginRight: 8,
   },
   logoContainer: {
@@ -457,6 +467,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
     flexShrink: 0,
     shadowColor: 'rgba(0, 0, 0, 0.08)',
     shadowOffset: { width: 0, height: 2 },
@@ -465,8 +476,9 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   headerLogoImage: {
-    width: 30,
-    height: 30,
+    width: 38,
+    height: 38,
+    transform: [{ scale: 1.25 }],
   },
   locationWrapper: {
     flexDirection: 'row',

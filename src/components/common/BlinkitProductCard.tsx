@@ -17,6 +17,7 @@ import { BlinkitProduct } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { resolveImageThumbnail, resolveProductImageSource } from '../../utils/imageUrl';
 import { Skeleton } from './Skeleton';
+import { useAppThemePalette } from './ThemedScreenBackground';
 
 interface BlinkitProductCardProps {
   product: BlinkitProduct;
@@ -52,6 +53,7 @@ const BlinkitProductCardComponent: React.FC<BlinkitProductCardProps> = ({
 
   const variants = product.variants || [];
   const defaultVariant = variants.find((v) => v.isDefault) || variants[0];
+  const { isOrange } = useAppThemePalette();
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(defaultVariant?.id || null);
 
   // F-09 / B-10: Stable dependency to prevent effect firing on every parent render
@@ -170,7 +172,7 @@ const BlinkitProductCardComponent: React.FC<BlinkitProductCardProps> = ({
             onLoad={() => setImgLoaded(true)}
           />
           {product.discountBadge && (
-            <View style={styles.wishlistDiscountBadge}>
+            <View style={[styles.wishlistDiscountBadge, isOrange && { backgroundColor: '#FF6900' }]}>
               <Text style={styles.wishlistDiscountBadgeText}>{product.discountBadge}</Text>
             </View>
           )}
@@ -210,7 +212,7 @@ const BlinkitProductCardComponent: React.FC<BlinkitProductCardProps> = ({
               style={styles.wishlistHeartButton}
               accessibilityLabel="Remove from wishlist"
             >
-              <AppIcon name="heart-filled" size={20} color="#E11D48" />
+              <AppIcon name="heart-filled" size={20} color={isOrange ? "#FF6900" : "#E11D48"} />
             </TouchableOpacity>
           </View>
 
@@ -349,13 +351,13 @@ const BlinkitProductCardComponent: React.FC<BlinkitProductCardProps> = ({
           <AppIcon
             name={isWishlisted ? 'heart-filled' : 'heart'}
             size={16}
-            color={isWishlisted ? '#E11D48' : COLORS.textMuted}
+            color={isWishlisted ? (isOrange ? '#FF6900' : '#E11D48') : COLORS.textMuted}
           />
         </TouchableOpacity>
 
         {/* Discount Badge Top Left */}
         {product.discountBadge && (
-          <View style={styles.discountBadge}>
+          <View style={[styles.discountBadge, isOrange && { backgroundColor: '#FF6900' }]}>
             <Text style={styles.discountBadgeText}>{product.discountBadge}</Text>
           </View>
         )}
@@ -465,16 +467,18 @@ const BlinkitProductCardComponent: React.FC<BlinkitProductCardProps> = ({
               disabled={isLoading || activeStock === 0 || !isServiceable}
               style={[
                 styles.addButton,
+                isOrange && { borderColor: '#f49153', backgroundColor: '#fff6fb' },
                 (activeStock === 0 || !isServiceable) && styles.disabledButton,
               ]}
               accessibilityLabel={`Add ${product.name} to cart`}
             >
               {isLoading ? (
-                <ActivityIndicator size="small" color={COLORS.primary} />
+                <ActivityIndicator size="small" color={isOrange ? '#f49153' : COLORS.primary} />
               ) : (
                 <Text
                   style={[
                     styles.addButtonText,
+                    isOrange && { color: '#565757' },
                     (activeStock === 0 || !isServiceable) && styles.disabledButtonText,
                   ]}
                 >
@@ -490,7 +494,7 @@ const BlinkitProductCardComponent: React.FC<BlinkitProductCardProps> = ({
                 style={styles.stepperButton}
                 accessibilityLabel="Decrease quantity"
               >
-                <AppIcon name="minus" size={14} color={COLORS.primary} />
+                <AppIcon name="minus" size={14} color={isOrange ? "#FF6900" : COLORS.primary} />
               </TouchableOpacity>
               <Text style={styles.stepperQtyText}>{quantity}</Text>
               <TouchableOpacity
@@ -503,7 +507,7 @@ const BlinkitProductCardComponent: React.FC<BlinkitProductCardProps> = ({
                 ]}
                 accessibilityLabel="Increase quantity"
               >
-                <AppIcon name="plus" size={14} color={COLORS.primary} />
+                <AppIcon name="plus" size={14} color={isOrange ? "#FF6900" : COLORS.primary} />
               </TouchableOpacity>
             </View>
           )}

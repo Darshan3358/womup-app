@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { AppIcon } from '../components/common/AppIcon';
 import { COLORS } from '../theme/colors';
+import { useAppThemePalette } from '../components/common/ThemedScreenBackground';
 import { TYPOGRAPHY } from '../theme/typography';
 import { TeamService, TeamMember, MemberTransactionDetails } from '../services/teamService';
 
@@ -30,6 +31,7 @@ interface DrilldownEntry {
 const TEAM_PAGE_SIZE = 10;
 
 export const MyTeamScreen: React.FC = () => {
+  const { isOrange, accent } = useAppThemePalette();
   const insets = useSafeAreaInsets();
   const topInset = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0);
   const { goBack, user } = useApp();
@@ -295,7 +297,7 @@ export const MyTeamScreen: React.FC = () => {
         {/* Total Shopping Row */}
         <View style={styles.shoppingRow}>
           <View style={styles.shoppingLeft}>
-            <AppIcon name="shopping-bag" size={16} color={COLORS.primary} />
+            <AppIcon name="shopping-bag" size={16} color={accent} />
             <Text style={styles.shoppingLabel}>Total Shopping:</Text>
           </View>
           <Text style={styles.shoppingAmount}>₹{item.totalShopping.toLocaleString('en-IN')}</Text>
@@ -308,7 +310,7 @@ export const MyTeamScreen: React.FC = () => {
             activeOpacity={0.8}
             onPress={() => handleShowMember(item)}
           >
-            <AppIcon name="users" size={14} color={COLORS.primary} />
+            <AppIcon name="users" size={14} color={accent} />
             <Text style={styles.showMemberText}>Show Member</Text>
           </TouchableOpacity>
 
@@ -355,9 +357,9 @@ export const MyTeamScreen: React.FC = () => {
             </View>
           )}
         </View>
-        <View style={styles.networkStatBadge}>
-          <AppIcon name="users" size={14} color={COLORS.primary} />
-          <Text style={styles.networkStatText}>{totalUsers}</Text>
+        <View style={[styles.networkStatBadge, isOrange && { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' }]}>
+          <AppIcon name="users" size={14} color={accent} />
+          <Text style={[styles.networkStatText, isOrange && { color: accent }]}>{totalUsers}</Text>
         </View>
       </View>
 
@@ -394,7 +396,7 @@ export const MyTeamScreen: React.FC = () => {
 
         {/* Sort Button */}
         <TouchableOpacity
-          style={[styles.sortBtn, sortBy !== 'newest' && styles.sortBtnActive]}
+          style={[styles.sortBtn, sortBy !== 'newest' && [styles.sortBtnActive, isOrange && { backgroundColor: accent }]]}
           activeOpacity={0.8}
           onPress={() => setSortModalVisible(true)}
         >
@@ -418,7 +420,7 @@ export const MyTeamScreen: React.FC = () => {
             return (
               <TouchableOpacity
                 key={opt.key}
-                style={[styles.levelPill, isSelected && styles.levelPillSelected]}
+                style={[styles.levelPill, isSelected && [styles.levelPillSelected, isOrange && { backgroundColor: accent, borderColor: accent }]]}
                 onPress={() => setSelectedLevel(opt.key)}
                 activeOpacity={0.7}
               >
@@ -455,7 +457,7 @@ export const MyTeamScreen: React.FC = () => {
       {/* 5. Members List */}
       {loading && page === 1 ? (
         <View style={styles.loaderContainer}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={accent} />
           <Text style={styles.loaderText}>Loading your team members...</Text>
         </View>
       ) : (
@@ -470,7 +472,7 @@ export const MyTeamScreen: React.FC = () => {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => fetchTeam(true, 1)}
-              colors={[COLORS.primary]}
+              colors={[accent]}
             />
           }
           ListFooterComponent={
@@ -486,18 +488,18 @@ export const MyTeamScreen: React.FC = () => {
                     of <Text style={styles.paginationBold}>{totalUsers.toLocaleString()}</Text> users
                   </Text>
                   {loadingMore && (
-                    <ActivityIndicator size="small" color={COLORS.primary} style={{ marginLeft: 8 }} />
+                    <ActivityIndicator size="small" color={accent} style={{ marginLeft: 8 }} />
                   )}
                 </View>
                 {totalPages > 1 && (
                   <View style={styles.paginationControls}>
                     <TouchableOpacity
-                      style={[styles.pageNavBtn, (page <= 1 || loadingMore) && styles.pageNavBtnDisabled]}
+                      style={[styles.pageNavBtn, isOrange && { borderColor: '#FED7AA', backgroundColor: '#FFF7ED' }, (page <= 1 || loadingMore) && styles.pageNavBtnDisabled]}
                       onPress={() => handlePageChange(page - 1)}
                       disabled={page <= 1 || loadingMore}
                       activeOpacity={0.7}
                     >
-                      <Text style={[styles.pageNavText, (page <= 1 || loadingMore) && styles.pageNavTextDisabled]}>
+                      <Text style={[styles.pageNavText, isOrange && { color: accent }, (page <= 1 || loadingMore) && styles.pageNavTextDisabled]}>
                         Prev
                       </Text>
                     </TouchableOpacity>
@@ -509,7 +511,7 @@ export const MyTeamScreen: React.FC = () => {
                         ) : (
                           <TouchableOpacity
                             key={num}
-                            style={[styles.pageChip, num === page && styles.pageChipActive]}
+                            style={[styles.pageChip, num === page && [styles.pageChipActive, isOrange && { backgroundColor: accent }]]}
                             onPress={() => handlePageChange(num)}
                             disabled={loadingMore || num === page}
                             activeOpacity={0.7}
@@ -523,12 +525,12 @@ export const MyTeamScreen: React.FC = () => {
                     </View>
 
                     <TouchableOpacity
-                      style={[styles.pageNavBtn, (page >= totalPages || loadingMore) && styles.pageNavBtnDisabled]}
+                      style={[styles.pageNavBtn, isOrange && { borderColor: '#FED7AA', backgroundColor: '#FFF7ED' }, (page >= totalPages || loadingMore) && styles.pageNavBtnDisabled]}
                       onPress={() => handlePageChange(page + 1)}
                       disabled={page >= totalPages || loadingMore}
                       activeOpacity={0.7}
                     >
-                      <Text style={[styles.pageNavText, (page >= totalPages || loadingMore) && styles.pageNavTextDisabled]}>
+                      <Text style={[styles.pageNavText, isOrange && { color: accent }, (page >= totalPages || loadingMore) && styles.pageNavTextDisabled]}>
                         Next
                       </Text>
                     </TouchableOpacity>
@@ -588,7 +590,7 @@ export const MyTeamScreen: React.FC = () => {
                   {s.label}
                 </Text>
                 {sortBy === s.key && (
-                  <AppIcon name="check" size={18} color={COLORS.primary} />
+                  <AppIcon name="check" size={18} color={accent} />
                 )}
               </TouchableOpacity>
             ))}
@@ -623,7 +625,7 @@ export const MyTeamScreen: React.FC = () => {
 
             {loadingTx ? (
               <View style={styles.txLoaderContainer}>
-                <ActivityIndicator size="large" color={COLORS.primary} />
+                <ActivityIndicator size="large" color={accent} />
                 <Text style={styles.txLoaderText}>Fetching transactions...</Text>
               </View>
             ) : selectedMemberTx ? (

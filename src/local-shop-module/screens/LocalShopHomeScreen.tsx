@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useApp } from '../../context/AppContext';
 import { LocationService } from '../../services/locationService';
+import { StorageService } from '../../services/storageService';
 
 // Local Shop Components
 import { WomupHeader } from '../components/WomupHeader';
@@ -69,6 +70,7 @@ export const LocalShopHomeScreen: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [manualZoneCoords, setManualZoneCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [manualZoneName, setManualZoneName] = useState<string | null>(null);
   const manualZoneSelectedRef = React.useRef(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number }>({
     lat: 23.0125,
@@ -99,11 +101,21 @@ export const LocalShopHomeScreen: React.FC = () => {
   const [vendors, setVendors] = useState<LocalVendor[]>(() => cachedLocalVendors[cacheKey] || []);
   const [isLoading, setIsLoading] = useState<boolean>(() => !cachedLocalVendors[cacheKey]);
 
-  // Obtain user's GPS coords & auto-detect real area on mount if no manual zone was chosen
+  // Restore manually selected zone coords & prevent GPS from overriding manual selection
   useEffect(() => {
     (async () => {
       try {
-        if (manualZoneSelectedRef.current || manualZoneCoords) return;
+        const savedManual = await StorageService.getItem<any>(StorageService.KEYS.MANUAL_AREA, null);
+        if (savedManual && savedManual.areaName) {
+          manualZoneSelectedRef.current = true;
+          setManualZoneName(savedManual.areaName);
+          if (typeof savedManual.latitude === 'number' && typeof savedManual.longitude === 'number') {
+            setManualZoneCoords({ lat: savedManual.latitude, lng: savedManual.longitude });
+            setUserLocation({ lat: savedManual.latitude, lng: savedManual.longitude });
+          }
+          return;
+        }
+        if (manualZoneSelectedRef.current || manualZoneCoords || currentAreaName) return;
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (manualZoneSelectedRef.current) return;
         if (status === 'granted') {
@@ -379,7 +391,7 @@ export const LocalShopHomeScreen: React.FC = () => {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* 1. Header (Logo, Location: Admin-verified City/Area, Real Notifications Popup) */}
       <WomupHeader
-        location={currentAreaName ? `${currentAreaName}` : (currentCityName || 'Ahmedabad')}
+        location={manualZoneName || currentAreaName || currentCityName || 'Ahmedabad'}
         onSelectLocation={() => {
           setIsCityModalVisible(true);
         }}
@@ -514,9 +526,10 @@ export const LocalShopHomeScreen: React.FC = () => {
         visible={isCityModalVisible}
         onClose={() => setIsCityModalVisible(false)}
         currentSelectedCity={currentCityName || 'Ahmedabad'}
-        currentSelectedArea={currentAreaName || undefined}
+        currentSelectedArea={manualZoneName || currentAreaName || undefined}
         onSelectArea={async (area: AdminArea) => {
           manualZoneSelectedRef.current = true;
+          setManualZoneName(area.name);
           let nextLat = area.latitude;
           let nextLng = area.longitude;
           if ((!nextLat || !nextLng) && area.pincode) {
@@ -531,7 +544,6 @@ export const LocalShopHomeScreen: React.FC = () => {
           if (nextLat && nextLng) {
             setManualZoneCoords({ lat: nextLat, lng: nextLng });
             setUserLocation({ lat: nextLat, lng: nextLng });
-            loadVendors(true, nextLat, nextLng);
           } else {
             loadVendors(true);
           }

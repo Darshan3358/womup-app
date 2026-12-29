@@ -14,12 +14,14 @@ import {
   Linking,
   ActivityIndicator,
   Image,
+  ImageBackground,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, GRADIENTS } from '../../theme/colors';
+import { useAppThemeColor } from '../../components/common/ThemedScreenBackground';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { AppIcon, IconName } from '../../components/common/AppIcon';
 import { useApp } from '../../context/AppContext';
@@ -35,6 +37,8 @@ import { useToast } from '../../context/ToastContext';
 import * as Clipboard from 'expo-clipboard';
 
 export const BlinkitProfileScreen: React.FC = () => {
+  const themeColor = useAppThemeColor();
+  const isOrangeTheme = themeColor === 'ORANGE';
   const insets = useSafeAreaInsets();
   const {
     user,
@@ -674,7 +678,19 @@ export const BlinkitProfileScreen: React.FC = () => {
     rows: { icon: IconName; label: string; subtitle?: string; badge?: string; isDestructive?: boolean; onPress?: () => void }[]
   ) => (
     <View style={styles.sectionGroup}>
-      <Text style={[TYPOGRAPHY.sectionTitle, styles.sectionHeaderTitle]}>{title}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, paddingHorizontal: 4 }}>
+        <View
+          style={{
+            width: 3.5,
+            height: 16,
+            borderRadius: 2,
+            backgroundColor: isOrangeTheme ? '#FF6900' : COLORS.primary,
+          }}
+        />
+        <Text style={[TYPOGRAPHY.sectionTitle, styles.sectionHeaderTitle, { marginBottom: 0, paddingHorizontal: 0 }]}>
+          {title}
+        </Text>
+      </View>
       <View style={styles.cardBlock}>
         {rows.map((row, index) => {
           const isLast = index === rows.length - 1;
@@ -711,8 +727,8 @@ export const BlinkitProfileScreen: React.FC = () => {
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 {row.badge ? (
-                  <View style={styles.rowBadge}>
-                    <Text style={styles.rowBadgeText}>{row.badge}</Text>
+                  <View style={[styles.rowBadge, isOrangeTheme && { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' }]}>
+                    <Text style={[styles.rowBadgeText, isOrangeTheme && { color: '#C2410C' }]}>{row.badge}</Text>
                   </View>
                 ) : null}
                 <AppIcon name="chevron-right" size={18} color={COLORS.secondaryText} />
@@ -731,13 +747,10 @@ export const BlinkitProfileScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Compact Navy Header with Circular Back Button */}
-        <LinearGradient
-          colors={GRADIENTS.navyHeader}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={[styles.topHeaderGradient, { paddingTop: insets.top + 10 }]}
-        >
+        {/* Compact Header: FullBackimage (Orange) or Navy Gradient (Pink) */}
+        {(() => {
+          const headerInner = (
+            <>
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={goBack}
@@ -765,15 +778,19 @@ export const BlinkitProfileScreen: React.FC = () => {
                   <AppIcon name="user" size={40} color={COLORS.primary} />
                 )}
               </View>
-              <View style={styles.avatarEditBadge}>
+              <View style={[styles.avatarEditBadge, isOrangeTheme && { backgroundColor: '#FF6900' }]}>
                 <Ionicons name="camera" size={14} color={COLORS.white} />
               </View>
             </TouchableOpacity>
-            <Text style={styles.accountHeading}>{user.fullName || 'Ayushi Thanki'}</Text>
+            <Text style={[styles.accountHeading, isOrangeTheme && { color: '#171717' }]}>
+              {user.fullName || 'Ayushi Thanki'}
+            </Text>
             {user.email ? (
-              <Text style={styles.emailText}>{user.email}</Text>
+              <Text style={[styles.emailText, isOrangeTheme && { color: '#334155', opacity: 1 }]}>
+                {user.email}
+              </Text>
             ) : null}
-            <Text style={styles.phoneNumberText}>
+            <Text style={[styles.phoneNumberText, isOrangeTheme && { color: '#334155', opacity: 1 }]}>
               {user.phoneNumber ? `+91 ${user.phoneNumber}` : '+91 98765 43210'}
             </Text>
 
@@ -815,7 +832,7 @@ export const BlinkitProfileScreen: React.FC = () => {
               </View>
 
               {user.sponsorCode ? (
-                <View style={styles.sponsorPill}>
+                <View style={[styles.sponsorPill, isOrangeTheme && { backgroundColor: '#171717', borderColor: '#171717' }]}>
                   <Text style={styles.sponsorPillText}>Sponsor: {user.sponsorCode.replace(/^WORMUP/i, 'WOMUP')}</Text>
                 </View>
               ) : null}
@@ -824,20 +841,51 @@ export const BlinkitProfileScreen: React.FC = () => {
                 <TouchableOpacity
                   activeOpacity={0.7}
                   onPress={handleCopyReferralId}
-                  style={styles.referralPill}
+                  style={[
+                    styles.referralPill,
+                    isOrangeTheme && { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' },
+                  ]}
                 >
-                  <Ionicons name="gift-outline" size={12} color="#4338CA" />
-                  <Text style={styles.referralPillText}>Ref ID: {myReferralCode}</Text>
+                  <Ionicons name="gift-outline" size={12} color={isOrangeTheme ? '#FF6900' : '#4338CA'} />
+                  <Text style={[styles.referralPillText, isOrangeTheme && { color: '#FF6900' }]}>
+                    Ref ID: {myReferralCode}
+                  </Text>
                   <Ionicons
                     name={copiedReferral ? 'checkmark-circle' : 'copy-outline'}
                     size={11}
-                    color="#4338CA"
+                    color={isOrangeTheme ? '#FF6900' : '#4338CA'}
                   />
                 </TouchableOpacity>
               )}
             </View>
           </View>
-        </LinearGradient>
+            </>
+          );
+
+          if (isOrangeTheme) {
+            return (
+              <ImageBackground
+                source={require('../../../assets/top_header_orange.png')}
+                style={[styles.topHeaderGradient, { paddingTop: insets.top + 10 }]}
+                imageStyle={{ resizeMode: 'stretch' }}
+                resizeMode="stretch"
+              >
+                {headerInner}
+              </ImageBackground>
+            );
+          }
+
+          return (
+            <LinearGradient
+              colors={GRADIENTS.navyHeader}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={[styles.topHeaderGradient, { paddingTop: insets.top + 10 }]}
+            >
+              {headerInner}
+            </LinearGradient>
+          );
+        })()}
 
         <View style={styles.bodyContent}>
           {/* Quick Actions Row: 3 Equal Cards */}
@@ -847,7 +895,7 @@ export const BlinkitProfileScreen: React.FC = () => {
               onPress={() => setActiveScreen('Blinkit_OrderAgain')}
               style={styles.quickActionCard}
             >
-              <AppIcon name="shopping-basket" size={24} color={COLORS.primary} />
+              <AppIcon name="shopping-basket" size={24} color={isOrangeTheme ? '#FF6900' : COLORS.primary} />
               <Text style={styles.quickActionLabel}>Your orders</Text>
             </TouchableOpacity>
 
@@ -856,7 +904,7 @@ export const BlinkitProfileScreen: React.FC = () => {
               onPress={() => setActiveScreen('Blinkit_Money')}
               style={styles.quickActionCard}
             >
-              <AppIcon name="wallet" size={24} color={COLORS.primary} />
+              <AppIcon name="wallet" size={24} color={isOrangeTheme ? '#FF6900' : COLORS.primary} />
               <Text style={styles.quickActionLabel}>Womup Money</Text>
               <Text style={styles.quickActionSubLabel}>🪙 {user.shoppingCoins ?? 2000} Coins</Text>
             </TouchableOpacity>
@@ -866,7 +914,7 @@ export const BlinkitProfileScreen: React.FC = () => {
               onPress={() => setActiveScreen('Blinkit_Support')}
               style={styles.quickActionCard}
             >
-              <AppIcon name="headphones" size={24} color={COLORS.primary} />
+              <AppIcon name="headphones" size={24} color={isOrangeTheme ? '#FF6900' : COLORS.primary} />
               <Text style={styles.quickActionLabel}>Customer Support</Text>
             </TouchableOpacity>
           </View>
@@ -1664,7 +1712,7 @@ export const BlinkitProfileScreen: React.FC = () => {
             </View>
 
             {/* Big Coins Balance Banner */}
-            <LinearGradient colors={GRADIENTS.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.coinsBanner}>
+            <LinearGradient colors={isOrangeTheme ? ["#FF6900", "#FB923C"] : GRADIENTS.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.coinsBanner}>
               <Text style={styles.coinsBannerTitle}>Total Balance</Text>
               <Text style={styles.coinsBannerNumber}>{user.shoppingCoins} Coins</Text>
               <Text style={styles.coinsBannerSub}>1 Coin = ₹1 Discount at Checkout</Text>
@@ -1685,7 +1733,7 @@ export const BlinkitProfileScreen: React.FC = () => {
                 </View>
               ) : (
                 <View style={{ alignItems: 'center' }}>
-                  <Ionicons name="sparkles" size={32} color={COLORS.primary} />
+                  <Ionicons name="sparkles" size={32} color={isOrangeTheme ? "#FF6900" : COLORS.primary} />
                   <Text style={styles.scratchPromptText}>Tap to scratch & reveal coins!</Text>
                   <Text style={styles.scratchPromptSub}>Guaranteed up to 100 coins</Text>
                 </View>
@@ -1701,7 +1749,7 @@ export const BlinkitProfileScreen: React.FC = () => {
             ].map((coupon) => (
               <View key={coupon.code} style={styles.couponRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.couponCodeText}>{coupon.code}</Text>
+                  <Text style={[styles.couponCodeText, isOrangeTheme && { color: "#FF6900" }]}>{coupon.code}</Text>
                   <Text style={styles.couponDescText}>{coupon.title} • {coupon.desc}</Text>
                 </View>
                 <TouchableOpacity onPress={() => copyCouponCode(coupon.code)} style={styles.copyBtn}>

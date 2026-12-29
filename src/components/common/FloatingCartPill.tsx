@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, ImageBackground } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, GRADIENTS } from '../../theme/colors';
 import { AppIcon } from './AppIcon';
 import { useApp } from '../../context/AppContext';
+import { useAppThemePalette } from './ThemedScreenBackground';
 import { CartService } from '../../services/cartService';
 import { matchAreaByName } from '../../data/areas';
 
@@ -16,6 +17,7 @@ export const FloatingCartPill: React.FC<FloatingCartPillProps> = ({
   bottomOffset = 84,
 }) => {
   const insets = useSafeAreaInsets();
+  const { isOrange } = useAppThemePalette();
   const {
     blinkitCartCount,
     blinkitCartTotal,
@@ -86,30 +88,81 @@ export const FloatingCartPill: React.FC<FloatingCartPillProps> = ({
         style={styles.touchable}
         accessibilityLabel={`View cart with ${blinkitCartCount} items`}
       >
-        <LinearGradient
-          colors={GRADIENTS.primary}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={styles.gradientPill}
-        >
-          {/* Left Bag Icon Avatar */}
-          <View style={styles.avatarCircle}>
-            <AppIcon name="shopping-bag" size={16} color={COLORS.primary} />
-          </View>
+        {isOrange ? (
+          <ImageBackground
+            source={require('../../../assets/top_header_orange.png')}
+            style={[
+              styles.gradientPill,
+              {
+                height: 52,
+                borderWidth: 1.5,
+                borderColor: '#f49153',
+                overflow: 'hidden',
+              },
+            ]}
+            imageStyle={{ width: '100%', height: '100%', resizeMode: 'stretch' }}
+            resizeMode="stretch"
+          >
+            {/* Left Bag Icon Avatar */}
+            <View
+              style={[
+                styles.avatarCircle,
+                { width: 34, height: 34, borderRadius: 17, borderWidth: 1.2, borderColor: '#f49153' },
+              ]}
+            >
+              <AppIcon name="shopping-bag" size={16} color="#1E293B" />
+            </View>
 
-          {/* Center Text Stack */}
-          <View style={styles.textContainer}>
-            <Text style={styles.viewCartTitle}>View cart</Text>
-            <Text style={styles.itemCountSubtitle}>
-              {blinkitCartCount} {blinkitCartCount === 1 ? 'item' : 'items'} • ₹{blinkitCartTotal}
-            </Text>
-          </View>
+            <View
+              style={{
+                width: 1,
+                height: 24,
+                backgroundColor: 'rgba(244, 145, 83, 0.35)',
+                marginLeft: 10,
+              }}
+            />
 
-          {/* Right Chevron */}
-          <View style={styles.chevronContainer}>
-            <AppIcon name="chevron-right" size={20} color={COLORS.white} />
-          </View>
-        </LinearGradient>
+            {/* Center Text Stack */}
+            <View style={[styles.textContainer, { marginLeft: 10 }]}>
+              <Text style={[styles.viewCartTitle, { color: '#1E293B', fontWeight: '800' }]}>
+                View cart
+              </Text>
+              <Text style={[styles.itemCountSubtitle, { color: '#64748B', fontWeight: '500' }]}>
+                {blinkitCartCount} {blinkitCartCount === 1 ? 'item' : 'items'} • ₹{blinkitCartTotal}
+              </Text>
+            </View>
+
+            {/* Right Chevron */}
+            <View style={styles.chevronContainer}>
+              <AppIcon name="chevron-right" size={20} color="#1E293B" />
+            </View>
+          </ImageBackground>
+        ) : (
+          <LinearGradient
+            colors={GRADIENTS.primary}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.gradientPill}
+          >
+            {/* Left Bag Icon Avatar */}
+            <View style={styles.avatarCircle}>
+              <AppIcon name="shopping-bag" size={16} color={COLORS.primary} />
+            </View>
+
+            {/* Center Text Stack */}
+            <View style={styles.textContainer}>
+              <Text style={styles.viewCartTitle}>View cart</Text>
+              <Text style={styles.itemCountSubtitle}>
+                {blinkitCartCount} {blinkitCartCount === 1 ? 'item' : 'items'} • ₹{blinkitCartTotal}
+              </Text>
+            </View>
+
+            {/* Right Chevron */}
+            <View style={styles.chevronContainer}>
+              <AppIcon name="chevron-right" size={20} color={COLORS.white} />
+            </View>
+          </LinearGradient>
+        )}
       </TouchableOpacity>
     </View>
   );

@@ -15,9 +15,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { useApp } from '../../context/AppContext';
-import { LocationService } from '../../services/locationService';
+import { LocationService, DetectedLocation, ResolvedArea } from '../../services/locationService';
 import { api } from '../../services/api';
+import { StorageService } from '../../services/storageService';
 import { getDynamicAreas, syncAreasFromBackend, AreaOption } from '../../data/areas';
+import { LocalShopApi } from '../../local-shop-module/api/localShopApi';
 
 export interface AdminCity {
   id: string;
@@ -88,6 +90,10 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
   );
   const [searchQuery, setSearchQuery] = useState('');
   const [isDetectingGps, setIsDetectingGps] = useState(false);
+  const [gpsLocation, setGpsLocation] = useState<DetectedLocation | null>(null);
+  const [gpsResolved, setGpsResolved] = useState<ResolvedArea | null>(null);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [storeCounts, setStoreCounts] = useState<Record<string, number>>({});
 
   // Fetch real database areas and dark stores whenever modal becomes visible
   useEffect(() => {
@@ -119,8 +125,8 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
               const resolvedAreaId = /^[a-f\d]{24}$/i.test(rawMongoId)
                 ? rawMongoId
                 : (a.id || rawMongoId);
-              const lat = Number(a.latitude ?? a.center?.lat ?? a.location?.coordinates?.[1]);
-              const lng = Number(a.longitude ?? a.center?.lng ?? a.location?.coordinates?.[0]);
+              const lat = Number(a.latitude ?? a.centerLat ?? a.center?.lat ?? a.location?.coordinates?.[1]);
+              const lng = Number(a.longitude ?? a.centerLng ?? a.center?.lng ?? a.location?.coordinates?.[0]);
               return {
                 id: resolvedAreaId,
                 name: a.name,
@@ -178,10 +184,52 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
 
   useEffect(() => {
     if (visible) {
-      setActiveCity(currentSelectedCity || currentCityName || 'Ahmedabad');
+      const candidate = (currentSelectedCity || currentCityName || 'Ahmedabad').trim();
+      const hasMatch = areas.some((a) => a.cityName.toLowerCase() === candidate.toLowerCase());
+      setActiveCity(hasMatch ? candidate : (areas[0]?.cityName || 'Ahmedabad'));
       setSearchQuery('');
+      // Auto-detect current GPS address in background for display
+      detectGpsStatus();
     }
   }, [visible, currentSelectedCity, currentCityName]);
+
+  // Keep activeCity aligned to a real city from areas
+  useEffect(() => {
+    if (areas.length > 0 && !areas.some((a) => a.cityName.toLowerCase() === activeCity.toLowerCase())) {
+      setActiveCity(areas[0].cityName || 'Ahmedabad');
+    }
+  }, [areas, activeCity]);
+
+  // Fetch local store count per area (within 5km radius)
+  useEffect(() => {
+    if (!visible || areas.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const entries = await Promise.all(
+        areas.map(async (area) => {
+          if (typeof area.latitude !== 'number' || typeof area.longitude !== 'number') {
+            return [area.id, 0] as const;
+          }
+          try {
+            const list = await LocalShopApi.getNearbyShops(undefined, undefined, area.latitude, area.longitude, 5);
+            return [area.id, Array.isArray(list) ? list.length : 0] as const;
+          } catch {
+            return [area.id, 0] as const;
+          }
+        })
+      );
+      if (!cancelled) {
+        const next: Record<string, number> = {};
+        for (const [id, cnt] of entries) {
+          next[id] = cnt;
+        }
+        setStoreCounts(next);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, areas]);
 
   // Dynamic cities derived exclusively from active database areas
   const adminCities: AdminCity[] = useMemo(() => {
@@ -204,6 +252,13 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
     }));
   }, [areas]);
 
+  const resolvedActiveCity = useMemo(() => {
+    if (areas.some((a) => a.cityName.toLowerCase() === activeCity.toLowerCase())) {
+      return activeCity;
+    }
+    return areas[0]?.cityName || 'Ahmedabad';
+  }, [areas, activeCity]);
+
   // Filtered areas from database for the currently active city or search query
   const filteredAreas = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -216,11 +271,26 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
       );
     }
     return areas.filter(
-      (a) => a.cityName.toLowerCase() === activeCity.toLowerCase()
+      (a) => a.cityName.toLowerCase() === resolvedActiveCity.toLowerCase()
     );
-  }, [areas, activeCity, searchQuery]);
+  }, [areas, resolvedActiveCity, searchQuery]);
 
   const handleSelectArea = (area: AdminArea) => {
+    StorageService.saveItem(StorageService.KEYS.MANUAL_AREA, {
+      areaId: area.id || '',
+      areaName: area.name,
+      cityName: area.cityName,
+      pincode: area.pincode || '',
+      latitude: area.latitude,
+      longitude: area.longitude,
+      hubStoreId: area.hubStoreId,
+      darkStoreName: area.darkStoreName,
+      deliveryMinutes: area.deliveryMinutes,
+      ts: Date.now(),
+    }).catch(() => {});
+    if (onSelectArea) {
+      onSelectArea(area);
+    }
     setCurrentCityName(area.cityName);
     setCurrentArea(area.id || '', area.name);
     if (area.hubStoreId) {
@@ -229,62 +299,63 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
     setDeliveryLocation(`${area.name}, ${area.cityName}`);
     setDeliveryEtaMinutes(area.deliveryMinutes);
     setIsServiceable(area.isActive);
-
-    if (onSelectArea) {
-      onSelectArea(area);
-    }
     onClose();
   };
 
-  const handleAutoDetect = async () => {
+  const detectGpsStatus = async (): Promise<{ loc: DetectedLocation | null; resolved: ResolvedArea | null }> => {
     setIsDetectingGps(true);
+    setGpsError(null);
     try {
       const loc = await LocationService.getCurrentLocation();
-      if (loc) {
+      if (loc && typeof loc.latitude === 'number' && typeof loc.longitude === 'number') {
+        setGpsLocation(loc);
         const resolved = await LocationService.resolveArea(loc.latitude, loc.longitude, true);
-        const rName = (resolved?.areaName || '').toLowerCase();
-        const rPin = (resolved?.pincode || '').trim();
-
-        const match =
-          areas.find((a) => rName && a.name.toLowerCase() === rName) ||
-          areas.find((a) => rPin && a.pincode && a.pincode === rPin) ||
-          areas.find(
-            (a) =>
-              rName &&
-              (a.name.toLowerCase().includes(rName) || rName.includes(a.name.toLowerCase())),
-          );
-
-        if (match) {
-          handleSelectArea({
-            ...match,
-            latitude: loc.latitude,
-            longitude: loc.longitude,
-          });
-          return;
-        }
-
-        const gpsArea: AdminArea = {
-          id: resolved?.areaId || '',
-          name: resolved?.areaName || 'Current Location',
-          cityName: resolved?.cityName || 'Ahmedabad',
-          pincode: resolved?.pincode,
-          deliveryMinutes: 9,
-          isActive: true,
-          latitude: loc.latitude,
-          longitude: loc.longitude,
-        };
-        handleSelectArea(gpsArea);
-        return;
+        setGpsResolved(resolved);
+        return { loc, resolved };
+      } else {
+        setGpsError('Unable to detect GPS coordinates. Please allow location access or pick a zone below.');
       }
-      if (areas.length > 0) {
-        handleSelectArea(areas[0]);
-      }
-    } catch {
-      if (areas.length > 0) {
-        handleSelectArea(areas[0]);
-      }
+    } catch (err: any) {
+      setGpsError(err?.message || 'Unable to detect GPS coordinates.');
     } finally {
       setIsDetectingGps(false);
+    }
+    return { loc: null, resolved: null };
+  };
+
+  const handleAutoDetect = async () => {
+    const { loc, resolved } = await detectGpsStatus();
+    if (!loc) return;
+
+    const rName = (resolved?.areaName || '').toLowerCase();
+    const rPin = (resolved?.pincode || '').trim();
+    const match =
+      areas.find((a) => rName && a.name.toLowerCase() === rName) ||
+      areas.find((a) => rPin && a.pincode && a.pincode === rPin) ||
+      areas.find(
+        (a) =>
+          rName &&
+          (a.name.toLowerCase().includes(rName) || rName.includes(a.name.toLowerCase())),
+      );
+
+    // Only auto-select & close if GPS is actually serviceable; otherwise keep modal open so user sees "Not Serviceable" and picks a zone
+    if (resolved?.serviceable && match) {
+      handleSelectArea({
+        ...match,
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+      });
+    } else if (resolved?.serviceable && resolved?.areaId) {
+      handleSelectArea({
+        id: resolved.areaId,
+        name: resolved.areaName || loc.areaLandmark || loc.city || 'Current Location',
+        cityName: resolved.cityName || loc.city || 'Ahmedabad',
+        pincode: resolved.pincode || loc.pincode,
+        deliveryMinutes: resolved.deliveryMinutes || 9,
+        isActive: true,
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+      });
     }
   };
 
@@ -345,26 +416,154 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
             )}
           </View>
 
-          {/* GPS Location Button */}
-          <TouchableOpacity
-            style={styles.gpsBanner}
-            onPress={handleAutoDetect}
-            disabled={isDetectingGps}
-            activeOpacity={0.8}
+          {/* Current Device Location Card (matching Customer App) */}
+          <View
+            style={{
+              backgroundColor: gpsResolved?.serviceable ? '#ECFDF5' : gpsLocation ? '#FEF2F2' : '#FFF1F2',
+              borderWidth: 1,
+              borderColor: gpsResolved?.serviceable ? '#A7F3D0' : gpsLocation ? '#FECACA' : '#FECDD3',
+              borderRadius: 16,
+              padding: 12,
+              marginBottom: 14,
+            }}
           >
-            <View style={styles.gpsIconCircle}>
-              {isDetectingGps ? (
-                <ActivityIndicator size="small" color="#E11D48" />
-              ) : (
-                <Ionicons name="navigate" size={18} color="#E11D48" />
-              )}
-            </View>
-            <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.gpsTitle}>Use Current Location</Text>
-              <Text style={styles.gpsSub}>Auto-detect GPS coordinates via satellite</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
-          </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleAutoDetect}
+              disabled={isDetectingGps}
+              activeOpacity={0.8}
+              style={{ flexDirection: 'row', alignItems: 'flex-start' }}
+            >
+              <View
+                style={[
+                  styles.gpsIconCircle,
+                  {
+                    backgroundColor: gpsResolved?.serviceable ? '#DCFCE7' : gpsLocation ? '#FEE2E2' : '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: gpsResolved?.serviceable ? '#86EFAC' : gpsLocation ? '#FCA5A5' : '#FECDD3',
+                  },
+                ]}
+              >
+                {isDetectingGps ? (
+                  <ActivityIndicator size="small" color={gpsResolved?.serviceable ? '#15803D' : '#DC2626'} />
+                ) : (
+                  <Ionicons
+                    name="location-outline"
+                    size={18}
+                    color={gpsResolved?.serviceable ? '#15803D' : gpsLocation ? '#DC2626' : '#E11D48'}
+                  />
+                )}
+              </View>
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: '800',
+                      color: gpsResolved?.serviceable ? '#14532D' : '#14532D',
+                    }}
+                  >
+                    {gpsLocation ? 'Current Device Location' : 'Use Current Location'}
+                  </Text>
+                  {gpsLocation ? (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        paddingHorizontal: 8,
+                        paddingVertical: 2,
+                        borderRadius: 12,
+                        backgroundColor: '#FFFFFF',
+                        borderWidth: 1,
+                        borderColor: gpsResolved?.serviceable ? '#86EFAC' : '#FCA5A5',
+                      }}
+                    >
+                      <Ionicons
+                        name={gpsResolved?.serviceable ? 'checkmark-circle' : 'warning-outline'}
+                        size={12}
+                        color={gpsResolved?.serviceable ? '#15803D' : '#DC2626'}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: '700',
+                          color: gpsResolved?.serviceable ? '#15803D' : '#DC2626',
+                        }}
+                      >
+                        {gpsResolved?.serviceable ? 'Serviceable' : 'Not Serviceable'}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                {gpsLocation ? (
+                  <>
+                    <Text
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: '700',
+                        color: '#0F172A',
+                        marginTop: 4,
+                        lineHeight: 17,
+                      }}
+                      numberOfLines={2}
+                    >
+                      {gpsLocation.readableAddress || [gpsLocation.areaLandmark, gpsLocation.city, gpsLocation.pincode].filter(Boolean).join(', ')}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: '#475569', marginTop: 3 }}>
+                      Lat: {gpsLocation.latitude.toFixed(4)}, Lng: {gpsLocation.longitude.toFixed(4)}
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={styles.gpsSub}>
+                    {gpsError || 'Auto-detect GPS coordinates via satellite'}
+                  </Text>
+                )}
+              </View>
+            </TouchableOpacity>
+
+            {gpsLocation && !gpsResolved?.serviceable ? (
+              <View
+                style={{
+                  marginTop: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  borderRadius: 10,
+                  backgroundColor: '#FFF5F5',
+                  borderWidth: 1,
+                  borderColor: '#FECACA',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Ionicons name="alert-circle-outline" size={15} color="#DC2626" />
+                <Text style={{ flex: 1, fontSize: 11, fontWeight: '600', color: '#DC2626', lineHeight: 15 }}>
+                  Wom Up delivery is not yet available at your GPS location. Please select a zone below.
+                </Text>
+              </View>
+            ) : null}
+
+            <TouchableOpacity
+              onPress={handleAutoDetect}
+              disabled={isDetectingGps}
+              activeOpacity={0.75}
+              style={{
+                marginTop: 8,
+                paddingTop: 8,
+                borderTopWidth: 1,
+                borderTopColor: gpsResolved?.serviceable ? '#BBF7D0' : '#FECACA',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <Ionicons name="sparkles-outline" size={14} color="#15803D" />
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#15803D' }}>
+                {isDetectingGps ? 'Detecting GPS...' : 'Redetect GPS'}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
           {/* Admin Cities Selector (Horizontal Tabs) */}
           <Text style={styles.sectionHeaderLabel}>OFFICIAL ADMIN CITIES</Text>
@@ -374,7 +573,7 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
             contentContainerStyle={styles.cityTabsContainer}
           >
             {adminCities.map((city) => {
-              const isSelected = activeCity.toLowerCase() === city.name.toLowerCase() && !searchQuery;
+              const isSelected = resolvedActiveCity.toLowerCase() === city.name.toLowerCase() && !searchQuery;
               return (
                 <TouchableOpacity
                   key={city.id}
@@ -435,9 +634,9 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
           {/* Areas List */}
           <View style={styles.areasHeaderRow}>
             <Text style={styles.sectionHeaderLabel}>
-              {searchQuery ? `SEARCH RESULTS (${filteredAreas.length})` : `SERVICEABLE AREAS IN ${activeCity.toUpperCase()} (${filteredAreas.length})`}
+              {searchQuery ? `SEARCH RESULTS (${filteredAreas.length})` : `SERVICEABLE AREAS IN ${resolvedActiveCity.toUpperCase()} (${filteredAreas.length})`}
             </Text>
-            <Text style={styles.guaranteeTag}>⚡ 9-11 Min Quick Delivery</Text>
+            <Text style={styles.guaranteeTag}>Local Partner Stores</Text>
           </View>
 
           <ScrollView
@@ -447,9 +646,8 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
           >
             {filteredAreas.length > 0 ? (
               filteredAreas.map((area) => {
-                const isSelected =
-                  (currentSelectedArea && currentSelectedArea.toLowerCase() === area.name.toLowerCase()) ||
-                  (currentAreaName && currentAreaName.toLowerCase() === area.name.toLowerCase());
+                const activeAreaName = (currentSelectedArea || currentAreaName || '').trim().toLowerCase();
+                const isSelected = Boolean(activeAreaName && activeAreaName === area.name.toLowerCase());
 
                 return (
                   <TouchableOpacity
@@ -479,8 +677,21 @@ export const CityAreaDropdownModal: React.FC<CityAreaDropdownModalProps> = ({
                       </View>
 
                       <View style={styles.areaMetaRow}>
-                        <Ionicons name="flash" size={12} color="#D97706" />
-                        <Text style={styles.etaText}>Instant Delivery · {area.deliveryMinutes} mins</Text>
+                        <Ionicons
+                          name="storefront-outline"
+                          size={12}
+                          color={(storeCounts[area.id] ?? 0) > 0 ? '#15803D' : '#64748B'}
+                        />
+                        <Text
+                          style={[
+                            styles.etaText,
+                            { color: (storeCounts[area.id] ?? 0) > 0 ? '#15803D' : '#64748B' },
+                          ]}
+                        >
+                          {storeCounts[area.id] === undefined
+                            ? 'Checking local stores...'
+                            : `${storeCounts[area.id]} Local ${storeCounts[area.id] === 1 ? 'Store' : 'Stores'} Available`}
+                        </Text>
                       </View>
                     </View>
 

@@ -18,6 +18,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../theme/colors';
+import { useAppThemePalette } from '../../components/common/ThemedScreenBackground';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { AppIcon } from '../../components/common/AppIcon';
 import { ShieldCheck, CheckCircle2, MapPin, Compass, Home as HomeIcon, Check, Plus, X, ArrowRight, AlertCircle } from 'lucide-react-native';
@@ -72,6 +73,7 @@ const loadRazorpayScript = (): Promise<boolean> => {
 };
 
 export const BlinkitCheckoutScreen: React.FC = () => {
+  const { isOrange, accent } = useAppThemePalette();
   const insets = useSafeAreaInsets();
   const {
     blinkitCartList,
@@ -1100,8 +1102,8 @@ export const BlinkitCheckoutScreen: React.FC = () => {
         {/* 1. Delivery Location & Address (100% matched to website flow) */}
         <View style={styles.cardSection}>
           <View style={[styles.sectionHeaderRow, { marginBottom: 14 }]}>
-            <View style={styles.iconCircle}>
-              <AppIcon name="map-pin" size={18} color={COLORS.primary} />
+            <View style={[styles.iconCircle, isOrange && { backgroundColor: '#FFF7ED' }]}>
+              <AppIcon name="map-pin" size={18} color={accent} />
             </View>
             <View style={styles.headerTextCol}>
               <Text style={[TYPOGRAPHY.bodyMdMedium, styles.sectionTitle]}>
@@ -1116,7 +1118,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
               style={styles.changeBtn}
               onPress={() => setLocationModalVisible(true)}
             >
-              <Text style={styles.changeBtnText}>+ Choose on Map / Add</Text>
+              <Text style={[styles.changeBtnText, isOrange && { color: accent }]}>+ Choose on Map / Add</Text>
             </TouchableOpacity>
           </View>
 
@@ -1170,7 +1172,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                 onPress={() => handleSelectSavedAddr(activeSavedAddr || savedAddrs[0])}
                 style={[
                   styles.choiceCard,
-                  selectedAddressType === 'SAVED' && styles.choiceCardActiveSaved,
+                  selectedAddressType === 'SAVED' && [styles.choiceCardActiveSaved, isOrange && { borderColor: accent }],
                 ]}
               >
                 <View style={styles.choiceBadgeRow}>
@@ -1191,7 +1193,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                     </Text>
                   </View>
                   {selectedAddressType === 'SAVED' && (
-                    <View style={[styles.greenCheckCircle, { backgroundColor: COLORS.primary }]}>
+                    <View style={[styles.greenCheckCircle, { backgroundColor: accent }]}>
                       <Check size={10} color="#FFFFFF" strokeWidth={3} />
                     </View>
                   )}
@@ -1202,7 +1204,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                 <Text style={styles.choiceCoords} numberOfLines={1}>
                   {activeSavedAddr?.areaLandmark || activeSavedAddr?.street || activeSavedAddr?.city || 'Ahmedabad'}
                 </Text>
-                <Text style={[styles.choiceSub, { color: COLORS.primary }]}>
+                <Text style={[styles.choiceSub, { color: accent }]}>
                   🏠 Doorstep verified address
                 </Text>
               </TouchableOpacity>
@@ -1215,8 +1217,8 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                   { borderStyle: 'dashed', borderColor: '#CBD5E1', backgroundColor: '#FAFAFA', justifyContent: 'center', alignItems: 'center' },
                 ]}
               >
-                <Plus size={16} color={COLORS.primary} />
-                <Text style={[styles.choiceTitle, { fontSize: 13, color: COLORS.primary, marginTop: 4 }]}>
+                <Plus size={16} color={accent} />
+                <Text style={[styles.choiceTitle, { fontSize: 13, color: accent, marginTop: 4 }]}>
                   Add Saved Address
                 </Text>
                 <Text style={[styles.choiceCoords, { textAlign: 'center' }]}>
@@ -1242,13 +1244,13 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                       onPress={() => handleSelectSavedAddr(addr)}
                       style={[
                         styles.otherAddrChip,
-                        isCurActive && styles.otherAddrChipActive,
+                        isCurActive && [styles.otherAddrChipActive, isOrange && { borderColor: accent, backgroundColor: '#FFF7ED' }],
                       ]}
                     >
                       <Text
                         style={[
                           styles.otherAddrChipText,
-                          isCurActive && styles.otherAddrChipTextActive,
+                          isCurActive && [styles.otherAddrChipTextActive, isOrange && { color: accent }],
                         ]}
                       >
                         {addr.type || 'Home'}: {addr.houseFlat}
@@ -1411,13 +1413,13 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                 onPress={() => handleSelectDeliveryInstruction(inst)}
                 style={[
                   styles.instructionPill,
-                  deliveryInstruction === inst && styles.instructionPillActive,
+                  deliveryInstruction === inst && [styles.instructionPillActive, isOrange && { backgroundColor: '#FFF7ED', borderColor: accent }],
                 ]}
               >
                 <Text
                   style={[
                     styles.instructionText,
-                    deliveryInstruction === inst && styles.instructionTextActive,
+                    deliveryInstruction === inst && [styles.instructionTextActive, isOrange && { color: accent }],
                   ]}
                 >
                   {inst}
@@ -1449,7 +1451,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
               </View>
             </View>
             <Switch
-              trackColor={{ false: '#D1D5DB', true: COLORS.primary }}
+              trackColor={{ false: '#D1D5DB', true: accent }}
               thumbColor={useCoins ? COLORS.white : '#f4f3f4'}
               onValueChange={async (val) => {
                 if (availableCoins > 0) {
@@ -1481,8 +1483,8 @@ export const BlinkitCheckoutScreen: React.FC = () => {
           {/* WOMUP Money (Wallet) Toggle */}
           <View style={styles.walletToggleRow}>
             <View style={styles.walletToggleLeft}>
-              <View style={[styles.paymentIconBox, { backgroundColor: COLORS.lightPink }]}>
-                <AppIcon name="wallet" size={20} color={COLORS.primary} />
+              <View style={[styles.paymentIconBox, { backgroundColor: isOrange ? '#FFF7ED' : COLORS.lightPink }]}>
+                <AppIcon name="wallet" size={20} color={accent} />
               </View>
               <View style={{ flex: 1, marginRight: 8 }}>
                 <Text style={[TYPOGRAPHY.bodyMdMedium, styles.paymentTitle]}>
@@ -1492,7 +1494,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
               </View>
             </View>
             <Switch
-              trackColor={{ false: '#D1D5DB', true: COLORS.primary }}
+              trackColor={{ false: '#D1D5DB', true: accent }}
               thumbColor={useWalletBalance ? COLORS.white : '#f4f3f4'}
               onValueChange={(val) => {
                 if (effectiveWalletBalance > 0) {
@@ -1555,10 +1557,10 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                     <View
                       style={[
                         styles.radioOuter,
-                        selectedPayment === 'upi' && styles.radioOuterActive,
+                        selectedPayment === 'upi' && [styles.radioOuterActive, isOrange && { borderColor: accent }],
                       ]}
                     >
-                      {selectedPayment === 'upi' && <View style={styles.radioInner} />}
+                      {selectedPayment === 'upi' && <View style={[styles.radioInner, isOrange && { backgroundColor: accent }]} />}
                     </View>
                   </TouchableOpacity>
 
@@ -1589,10 +1591,10 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                     <View
                       style={[
                         styles.radioOuter,
-                        selectedPayment === 'card' && styles.radioOuterActive,
+                        selectedPayment === 'card' && [styles.radioOuterActive, isOrange && { borderColor: accent }],
                       ]}
                     >
-                      {selectedPayment === 'card' && <View style={styles.radioInner} />}
+                      {selectedPayment === 'card' && <View style={[styles.radioInner, isOrange && { backgroundColor: accent }]} />}
                     </View>
                   </TouchableOpacity>
 
@@ -1620,10 +1622,10 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                 <View
                   style={[
                     styles.radioOuter,
-                    selectedPayment === 'cod' && styles.radioOuterActive,
+                    selectedPayment === 'cod' && [styles.radioOuterActive, isOrange && { borderColor: accent }],
                   ]}
                 >
-                  {selectedPayment === 'cod' && <View style={styles.radioInner} />}
+                  {selectedPayment === 'cod' && <View style={[styles.radioInner, isOrange && { backgroundColor: accent }]} />}
                 </View>
               </TouchableOpacity>
             </>
@@ -1736,7 +1738,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
           {tipAmount > 0 && (
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>Delivery Partner Tip</Text>
-              <Text style={[styles.summaryValue, { color: COLORS.primary, fontWeight: '700' }]}>
+              <Text style={[styles.summaryValue, { color: accent, fontWeight: '700' }]}>
                 + ₹{tipAmount}
               </Text>
             </View>
@@ -1765,7 +1767,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
             {isCalculatingFee ? (
               <Skeleton width={80} height={20} borderRadius={4} />
             ) : (
-              <Text style={[TYPOGRAPHY.priceLg, styles.finalPayableValue]}>
+              <Text style={[TYPOGRAPHY.priceLg, styles.finalPayableValue, isOrange && { color: accent }]}>
                 ₹{finalPayable}
               </Text>
             )}
@@ -1810,6 +1812,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
               onPress={handlePlaceOrderClick}
               style={[
                 styles.placeOrderBtn,
+                isOrange && { backgroundColor: accent },
                 (isSubmitting || isRazorpayVerifying || isCalculatingFee || isOrderBlockedByServiceability) && {
                   opacity: 0.6,
                   backgroundColor: '#94A3B8',
@@ -1944,7 +1947,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
                 Order {currentOrder.orderNumber}
               </Text>
             ) : null}
-            <Text style={[TYPOGRAPHY.bodyMd, styles.successEta]}>
+            <Text style={[TYPOGRAPHY.bodyMd, styles.successEta, isOrange && { color: accent }]}>
               Order Confirmed & Preparing 📦
             </Text>
             <Text style={styles.successDesc}>
@@ -1954,7 +1957,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={handleTrackOrder}
-              style={styles.trackOrderBtn}
+              style={[styles.trackOrderBtn, isOrange && { backgroundColor: accent }]}
             >
               <AppIcon name="map-pin" size={18} color={COLORS.white} />
               <Text style={styles.trackOrderText}>Track Live Order</Text>
@@ -2158,8 +2161,8 @@ export const BlinkitCheckoutScreen: React.FC = () => {
 
             {/* Header */}
             <View style={styles.confirmModalHeader}>
-              <View style={styles.confirmIconCircle}>
-                <MapPin size={22} color={COLORS.primary} />
+              <View style={[styles.confirmIconCircle, isOrange && { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' }]}>
+                <MapPin size={22} color={accent} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.confirmModalTitle}>Please Confirm Delivery Address</Text>
@@ -2257,7 +2260,7 @@ export const BlinkitCheckoutScreen: React.FC = () => {
 
               <TouchableOpacity
                 activeOpacity={0.85}
-                style={styles.confirmProceedBtn}
+                style={[styles.confirmProceedBtn, isOrange && { backgroundColor: accent, shadowColor: accent }]}
                 onPress={handleConfirmAddressAndPlaceOrder}
               >
                 <Text style={styles.confirmProceedBtnText}>Confirm & Place Order</Text>

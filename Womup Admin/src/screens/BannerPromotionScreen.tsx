@@ -43,6 +43,7 @@ interface BannerItem {
   imageUrl: string;
   videoUrl?: string;
   placement: 'HOME_HERO' | 'CATEGORY_SPOTLIGHT' | 'FESTIVE_RAIL' | string;
+  themeColor?: 'ALL' | 'PINK' | 'ORANGE' | string;
   targetType: string;
   targetId: string;
   sortOrder: number;
@@ -71,6 +72,7 @@ export const BannerPromotionScreen: React.FC = () => {
   const [imageError, setImageError] = useState<string | null>(null);
   const [formVideoUrl, setFormVideoUrl] = useState('');
   const [formPlacement, setFormPlacement] = useState<'HOME_HERO' | 'CATEGORY_SPOTLIGHT' | 'FESTIVE_RAIL'>('HOME_HERO');
+  const [formThemeColor, setFormThemeColor] = useState<'ALL' | 'PINK' | 'ORANGE'>('ALL');
   const [formTargetType, setFormTargetType] = useState('CATEGORY');
   const [formTargetId, setFormTargetId] = useState('');
   const [formSortOrder, setFormSortOrder] = useState('0');
@@ -112,6 +114,7 @@ export const BannerPromotionScreen: React.FC = () => {
     setImageError(null);
     setFormVideoUrl('');
     setFormPlacement('HOME_HERO');
+    setFormThemeColor('ALL');
     setFormTargetType('CATEGORY');
     setFormTargetId('');
     setFormSortOrder('0');
@@ -129,6 +132,8 @@ export const BannerPromotionScreen: React.FC = () => {
     setImageError(null);
     setFormVideoUrl(b.videoUrl || '');
     setFormPlacement((b.placement as any) || 'HOME_HERO');
+    const tc = String(b.themeColor || 'ALL').toUpperCase();
+    setFormThemeColor(tc === 'PINK' ? 'PINK' : tc === 'ORANGE' ? 'ORANGE' : 'ALL');
     setFormTargetType(b.targetType || 'CATEGORY');
     setFormTargetId(b.targetId || '');
     setFormSortOrder(String(b.sortOrder || 0));
@@ -268,6 +273,7 @@ export const BannerPromotionScreen: React.FC = () => {
         imageUrl: finalUrl,
         videoUrl: formVideoUrl.trim() || undefined,
         placement: formPlacement,
+        themeColor: formThemeColor,
         targetType: formTargetType,
         targetId: formTargetId.trim(),
         sortOrder: Number(formSortOrder) || 0,
@@ -437,6 +443,29 @@ export const BannerPromotionScreen: React.FC = () => {
                   ) : null}
                   <View style={[styles.placementBadge, b.placement === 'HOME_HERO' ? styles.heroBadge : styles.festiveBadge]}>
                     <Text style={styles.placementBadgeText}>{b.placement.replace('_', ' ')}</Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.placementBadge,
+                      {
+                        left: undefined,
+                        right: 10,
+                        backgroundColor:
+                          String(b.themeColor || 'ALL').toUpperCase() === 'ORANGE'
+                            ? '#FF6900'
+                            : String(b.themeColor || 'ALL').toUpperCase() === 'PINK'
+                            ? '#EC4899'
+                            : '#334155',
+                      },
+                    ]}
+                  >
+                    <Text style={styles.placementBadgeText}>
+                      {String(b.themeColor || 'ALL').toUpperCase() === 'ORANGE'
+                        ? 'ORANGE THEME'
+                        : String(b.themeColor || 'ALL').toUpperCase() === 'PINK'
+                        ? 'PINK THEME'
+                        : 'ALL THEMES'}
+                    </Text>
                   </View>
                 </View>
 
@@ -659,6 +688,33 @@ export const BannerPromotionScreen: React.FC = () => {
                     >
                       <Text style={[styles.optionBtnText, isSel && styles.optionBtnTextActive]}>
                         {p.replace('_', ' ')}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.fieldLabel, { marginTop: 10 }]}>Display For Theme (Pink / Orange)</Text>
+              <View style={styles.optionRow}>
+                {([
+                  { key: 'ALL', label: 'All Themes' },
+                  { key: 'PINK', label: 'Pink Theme' },
+                  { key: 'ORANGE', label: 'Orange Theme' },
+                ] as const).map((t) => {
+                  const isSel = formThemeColor === t.key;
+                  const activeBg =
+                    t.key === 'ORANGE' ? '#FF6900' : t.key === 'PINK' ? '#EC4899' : '#071B52';
+                  return (
+                    <TouchableOpacity
+                      key={t.key}
+                      style={[
+                        styles.optionBtn,
+                        isSel && { backgroundColor: activeBg, borderColor: activeBg },
+                      ]}
+                      onPress={() => setFormThemeColor(t.key)}
+                    >
+                      <Text style={[styles.optionBtnText, isSel && styles.optionBtnTextActive]}>
+                        {t.label}
                       </Text>
                     </TouchableOpacity>
                   );

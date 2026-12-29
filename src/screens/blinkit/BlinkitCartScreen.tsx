@@ -13,6 +13,7 @@ import {
 import { CheckCircle2 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS } from '../../theme/colors';
+import { useAppThemePalette } from '../../components/common/ThemedScreenBackground';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { AppIcon } from '../../components/common/AppIcon';
 import { useApp } from '../../context/AppContext';
@@ -22,6 +23,7 @@ import { matchAreaByName } from '../../data/areas';
 import { CartScreenSkeleton, Skeleton } from '../../components/common/Skeleton';
 
 export const BlinkitCartScreen: React.FC = () => {
+  const { isOrange, accent } = useAppThemePalette();
   const insets = useSafeAreaInsets();
   const {
     blinkitCartList,
@@ -199,7 +201,7 @@ export const BlinkitCartScreen: React.FC = () => {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => setActiveScreen('Blinkit_Home')}
-            style={styles.browseProductsBtn}
+            style={[styles.browseProductsBtn, isOrange && { backgroundColor: accent }]}
           >
             <Text style={styles.browseProductsText}>Browse Products</Text>
           </TouchableOpacity>
@@ -244,14 +246,14 @@ export const BlinkitCartScreen: React.FC = () => {
           style={styles.etaBanner}
         >
           <View style={styles.etaLeft}>
-            <AppIcon name="clock" size={18} color={COLORS.primary} />
+            <AppIcon name="clock" size={18} color={accent} />
             <Text style={styles.etaTitle}>Doorstep Delivery</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1, justifyContent: 'flex-end', marginLeft: 8 }}>
             <Text style={styles.etaLocationText} numberOfLines={1}>
               {deliveryLocation}
             </Text>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>Change</Text>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: accent }}>Change</Text>
           </View>
         </TouchableOpacity>
 
@@ -298,21 +300,21 @@ export const BlinkitCartScreen: React.FC = () => {
                 </View>
 
                 {/* Stepper */}
-                <View style={styles.itemStepper}>
+                <View style={[styles.itemStepper, isOrange && { borderColor: accent }]}>
                   <TouchableOpacity
                     activeOpacity={0.7}
                     onPress={() => updateBlinkitQty(entry.product, -1, itemVariantId)}
                     style={styles.stepperActionBtn}
                   >
-                    <AppIcon name="minus" size={14} color={COLORS.primary} />
+                    <AppIcon name="minus" size={14} color={accent} />
                   </TouchableOpacity>
-                  <Text style={styles.stepperQtyNum}>{entry.quantity}</Text>
+                  <Text style={[styles.stepperQtyNum, isOrange && { color: accent }]}>{entry.quantity}</Text>
                   <TouchableOpacity
                     activeOpacity={0.7}
                     onPress={() => updateBlinkitQty(entry.product, 1, itemVariantId)}
                     style={styles.stepperActionBtn}
                   >
-                    <AppIcon name="plus" size={14} color={COLORS.primary} />
+                    <AppIcon name="plus" size={14} color={accent} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -323,8 +325,8 @@ export const BlinkitCartScreen: React.FC = () => {
         {/* Coupon Code Card */}
         <View style={styles.couponCard}>
           <View style={styles.couponHeaderRow}>
-            <View style={styles.couponIconCircle}>
-              <AppIcon name="tag" size={18} color={COLORS.primary} />
+            <View style={[styles.couponIconCircle, isOrange && { backgroundColor: '#FFF7ED' }]}>
+              <AppIcon name="tag" size={18} color={accent} />
             </View>
             <Text style={[TYPOGRAPHY.bodyMdMedium, styles.couponHeading]}>
               Coupons & Offers
@@ -358,7 +360,7 @@ export const BlinkitCartScreen: React.FC = () => {
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={handleApplyCouponCode}
-                style={styles.applyBtn}
+                style={[styles.applyBtn, isOrange && { backgroundColor: accent }]}
               >
                 <Text style={styles.applyBtnText}>Apply</Text>
               </TouchableOpacity>
@@ -428,7 +430,7 @@ export const BlinkitCartScreen: React.FC = () => {
             {isCalculatingFee ? (
               <Skeleton width={80} height={20} borderRadius={4} />
             ) : (
-              <Text style={[TYPOGRAPHY.priceLg, styles.grandTotalValue]}>₹{grandTotal}</Text>
+              <Text style={[TYPOGRAPHY.priceLg, styles.grandTotalValue, isOrange && { color: accent }]}>₹{grandTotal}</Text>
             )}
           </View>
 
@@ -466,6 +468,7 @@ export const BlinkitCartScreen: React.FC = () => {
           onPress={() => setActiveScreen('Blinkit_Checkout')}
           style={[
             styles.proceedCheckoutBtn,
+            isOrange && { backgroundColor: accent },
             isCalculatingFee && { opacity: 0.6 }
           ]}
           disabled={isCalculatingFee}

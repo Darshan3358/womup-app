@@ -684,6 +684,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const setCurrentArea = (areaId: string, areaName: string) => {
+    activeSelectionEpochRef.current += 1;
     if (areaId && !isValidMongoId(areaId)) {
       // Preserve the user's selected areaName (e.g. slug/GPS area) instead of reverting to another zone
       setCurrentAreaId(areaId);
@@ -713,12 +714,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const setCurrentStore = (storeId: string | null, storeName: string | null) => {
     if (storeId && !isValidMongoId(storeId)) {
-      console.warn(`[AppContext Guard] Invalid non-MongoDB storeId "${storeId}". Resolving live authoritative store...`);
-      LocationService.resolveArea().then((loc) => {
-        if (loc?.storeId && isValidMongoId(loc.storeId)) {
-          setCurrentStore(loc.storeId, loc.storeName || storeName);
-        }
-      });
+      console.warn(`[AppContext Guard] Skipping invalid non-MongoDB storeId "${storeId}" without overwriting selected area.`);
       return;
     }
 
@@ -1865,12 +1861,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       } catch (_) {}
 
-      // 3a. Restore saved address from previous session
+      // 3a. Restore manually selected area/zone from previous session (highest priority over GPS)
       let initialLat: number | undefined = undefined;
       let initialLng: number | undefined = undefined;
       let hasRestoredSavedAddress = false;
 
       try {
+        const manualArea = await StorageService.getItem<any>(StorageService.KEYS.MANUAL_AREA, null);
+        if (manualArea && manualArea.areaName) {
+          hasRestoredSavedAddress = true;
+          if (manualArea.areaId) setCurrentAreaId(manualArea.areaId);
+          setCurrentAreaName(manualArea.areaName);
+          if (manualArea.cityName) setCurrentCityName(manualArea.cityName);
+          if (manualArea.hubStoreId && isValidMongoId(manualArea.hubStoreId)) {
+            setCurrentStoreId(manualArea.hubStoreId);
+            setCurrentStoreName(manualArea.darkStoreName || null);
+          }
+          setDeliveryLocation(`${manualArea.areaName}, ${manualArea.cityName || 'Ahmedabad'}`);
+          setDeliveryEtaMinutes(manualArea.deliveryMinutes || 9);
+          setIsServiceable(true);
+          if (typeof manualArea.latitude === 'number' && typeof manualArea.longitude === 'number') {
+            initialLat = manualArea.latitude;
+            initialLng = manualArea.longitude;
+          }
+        }
+      } catch (_) {}
+
+      if (!hasRestoredSavedAddress) try {
         const savedAddress = await StorageService.getItem<any>(
           StorageService.KEYS.SELECTED_ADDRESS,
           null

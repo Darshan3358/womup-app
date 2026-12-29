@@ -17,6 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { COLORS, GRADIENTS } from '../theme/colors';
+import { useAppThemePalette } from '../components/common/ThemedScreenBackground';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 
@@ -74,6 +75,7 @@ const FAQS: FaqItem[] = [
 ];
 
 export const SupportScreen: React.FC = () => {
+  const { isOrange, accent } = useAppThemePalette();
   const insets = useSafeAreaInsets();
   const { goBack, user, orders } = useApp();
 
@@ -309,7 +311,7 @@ export const SupportScreen: React.FC = () => {
       >
         {/* Banner Card */}
         <LinearGradient
-          colors={['#25105F', '#5E17EB', '#F20B87']}
+          colors={isOrange ? ['#171717', '#EA580C', '#FF6900'] : ['#25105F', '#5E17EB', '#F20B87']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.heroBanner}
@@ -353,12 +355,12 @@ export const SupportScreen: React.FC = () => {
 
           {/* 3. Email */}
           <TouchableOpacity activeOpacity={0.85} onPress={handleEmail} style={styles.quickCard}>
-            <View style={[styles.quickIconCircle, { backgroundColor: '#FCE7F3' }]}>
-              <Ionicons name="mail" size={22} color="#DB2777" />
+            <View style={[styles.quickIconCircle, { backgroundColor: isOrange ? '#FFF7ED' : '#FCE7F3' }]}>
+              <Ionicons name="mail" size={22} color={isOrange ? "#FF6900" : "#DB2777"} />
             </View>
             <Text style={styles.quickCardTitle}>Email</Text>
             <Text style={styles.quickCardSub}>Official Support</Text>
-            <Text style={[styles.quickCardNumber, { color: '#DB2777', fontSize: 10 }]}>support@womup.in</Text>
+            <Text style={[styles.quickCardNumber, { color: isOrange ? '#FF6900' : '#DB2777', fontSize: 10 }]}>support@womup.in</Text>
           </TouchableOpacity>
         </View>
 
@@ -472,10 +474,10 @@ export const SupportScreen: React.FC = () => {
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={handleTakeProofPhoto}
-                    style={[styles.uploadProofBtn, { borderColor: '#F20B87' }]}
+                    style={[styles.uploadProofBtn, { borderColor: isOrange ? '#FF6900' : '#F20B87' }]}
                   >
-                    <Ionicons name="camera-outline" size={20} color="#F20B87" style={{ marginRight: 6 }} />
-                    <Text style={[styles.uploadProofBtnText, { color: '#F20B87' }]}>Camera</Text>
+                    <Ionicons name="camera-outline" size={20} color={isOrange ? "#FF6900" : "#F20B87"} style={{ marginRight: 6 }} />
+                    <Text style={[styles.uploadProofBtnText, { color: isOrange ? '#FF6900' : '#F20B87' }]}>Camera</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -496,7 +498,7 @@ export const SupportScreen: React.FC = () => {
                 style={styles.submitBtn}
               >
                 <LinearGradient
-                  colors={GRADIENTS.primary}
+                  colors={isOrange ? ['#FF6900', '#FB923C'] : GRADIENTS.primary}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.submitBtnGradient}
@@ -550,7 +552,7 @@ export const SupportScreen: React.FC = () => {
                 style={styles.submitBtn}
               >
                 <LinearGradient
-                  colors={GRADIENTS.primary}
+                  colors={isOrange ? ['#FF6900', '#FB923C'] : GRADIENTS.primary}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
                   style={styles.submitBtnGradient}
@@ -568,7 +570,7 @@ export const SupportScreen: React.FC = () => {
         {/* FAQs Accordion */}
         <View style={styles.faqCardContainer}>
           <View style={styles.sectionHeaderRow}>
-            <Ionicons name="help-buoy-outline" size={22} color="#F20B87" />
+            <Ionicons name="help-buoy-outline" size={22} color={isOrange ? "#FF6900" : "#F20B87"} />
             <Text style={styles.sectionTitle}>Frequently Asked Questions (FAQs)</Text>
           </View>
           <Text style={styles.sectionSubtitle}>
@@ -591,7 +593,7 @@ export const SupportScreen: React.FC = () => {
                   <Ionicons
                     name={isOpen ? 'chevron-up' : 'chevron-down'}
                     size={18}
-                    color={isOpen ? '#F20B87' : '#64748B'}
+                    color={isOpen ? (isOrange ? '#FF6900' : '#F20B87') : '#64748B'}
                   />
                 </View>
                 {isOpen && (

@@ -7,9 +7,12 @@ import {
   StyleSheet,
   useWindowDimensions,
   Image,
+  ImageBackground,
   RefreshControl,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Feather, Ionicons } from '@expo/vector-icons';
+import { api } from '../../services/api';
 import { COLORS } from '../../theme/colors';
 import { BlinkitHeader } from '../../components/common/BlinkitHeader';
 import { HeroBannerCarousel, HeroBannerItem } from '../../components/common/HeroBannerCarousel';
@@ -657,6 +660,33 @@ export const BlinkitHomeScreen: React.FC = () => {
     </>
   ), [handleBannerPress, handleSelectCategory, setActiveScreen, diwaliBannerHeight, heroBanners, festiveBanner, activeBanners.length]);
 
+  const [themeColor, setThemeColor] = useState<'PINK' | 'ORANGE'>('PINK');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const cached = await AsyncStorage.getItem('@womup_app_theme_color');
+        if (active && (cached === 'ORANGE' || cached === 'PINK')) {
+          setThemeColor(cached);
+        }
+      } catch {}
+      try {
+        const res = await api.get<any>('/settings/public');
+        const serverTheme = String(res?.data?.appThemeColor || '').toUpperCase();
+        if (active && (serverTheme === 'ORANGE' || serverTheme === 'PINK')) {
+          setThemeColor(serverTheme);
+          AsyncStorage.setItem('@womup_app_theme_color', serverTheme).catch(() => {});
+        }
+      } catch {}
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const isOrangeTheme = themeColor === 'ORANGE';
+
   const ListFooter = useMemo(() => (
     <>
       {/* 24x7 Support & Trust Badges moved to LAST */}
@@ -666,8 +696,8 @@ export const BlinkitHomeScreen: React.FC = () => {
     </>
   ), [setActiveScreen]);
 
-  return (
-    <View style={styles.mainContainer}>
+  const innerContent = (
+    <>
       {/* 1 & 2: Header + Category Bar */}
       <BlinkitHeader
         variant="gradient"
@@ -777,8 +807,8 @@ export const BlinkitHomeScreen: React.FC = () => {
           />
         }
         showsVerticalScrollIndicator={false}
-        style={styles.flatListStyle}
-        contentContainerStyle={styles.listContent}
+        style={[styles.flatListStyle, isOrangeTheme && { backgroundColor: 'transparent' }]}
+        contentContainerStyle={[styles.listContent, isOrangeTheme && { backgroundColor: 'transparent' }]}
         initialNumToRender={3}
         maxToRenderPerBatch={2}
         windowSize={5}
@@ -787,8 +817,23 @@ export const BlinkitHomeScreen: React.FC = () => {
 
       {/* Floating "View Cart" Pill Button above bottom navigation bar */}
       <FloatingCartPill bottomOffset={84} />
-    </View>
+    </>
   );
+
+  if (isOrangeTheme) {
+    return (
+      <ImageBackground
+        source={require('../../../assets/top_header_orange.png')}
+        style={[styles.mainContainer, { backgroundColor: 'transparent' }]}
+        imageStyle={{ width: '100%', height: '100%', resizeMode: 'stretch' }}
+        resizeMode="stretch"
+      >
+        {innerContent}
+      </ImageBackground>
+    );
+  }
+
+  return <View style={styles.mainContainer}>{innerContent}</View>;
 };
 
 const styles = StyleSheet.create({

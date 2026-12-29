@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, GRADIENTS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { VoiceSearchService } from '../../services/voiceSearchService';
+import { useAppThemePalette } from './ThemedScreenBackground';
 
 interface VoiceSearchModalProps {
   visible: boolean;
@@ -30,6 +31,7 @@ export const VoiceSearchModal: React.FC<VoiceSearchModalProps> = ({
   onResult,
   initialQuery = '',
 }) => {
+  const { isOrange } = useAppThemePalette();
   const [transcript, setTranscript] = useState(initialQuery);
   const [isListening, setIsListening] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -165,11 +167,11 @@ export const VoiceSearchModal: React.FC<VoiceSearchModalProps> = ({
             style={styles.closeBtn}
             accessibilityLabel="Close voice search"
           >
-            <Ionicons name="close" size={22} color={COLORS.navy} />
+            <Ionicons name="close" size={22} color={isOrange ? '#171717' : COLORS.navy} />
           </TouchableOpacity>
 
           {/* Heading */}
-          <Text style={[TYPOGRAPHY.headingMd, styles.heading]}>
+          <Text style={[TYPOGRAPHY.headingMd, styles.heading, isOrange && { color: '#171717' }]}>
             {isListening ? 'Listening...' : 'Tap to Speak'}
           </Text>
           <Text style={[TYPOGRAPHY.bodySm, styles.subheading]}>
@@ -192,12 +194,12 @@ export const VoiceSearchModal: React.FC<VoiceSearchModalProps> = ({
           {/* Animated Waveform Visualizer */}
           {isListening && (
             <View style={styles.waveRow}>
-              <Animated.View style={[styles.waveBar, { height: wave1 }]} />
-              <Animated.View style={[styles.waveBar, { height: wave2 }]} />
-              <Animated.View style={[styles.waveBar, { height: wave3 }]} />
-              <Animated.View style={[styles.waveBar, { height: wave4 }]} />
-              <Animated.View style={[styles.waveBar, { height: wave2 }]} />
-              <Animated.View style={[styles.waveBar, { height: wave1 }]} />
+              <Animated.View style={[styles.waveBar, isOrange && { backgroundColor: '#FF6900' }, { height: wave1 }]} />
+              <Animated.View style={[styles.waveBar, isOrange && { backgroundColor: '#FF6900' }, { height: wave2 }]} />
+              <Animated.View style={[styles.waveBar, isOrange && { backgroundColor: '#FF6900' }, { height: wave3 }]} />
+              <Animated.View style={[styles.waveBar, isOrange && { backgroundColor: '#FF6900' }, { height: wave4 }]} />
+              <Animated.View style={[styles.waveBar, isOrange && { backgroundColor: '#FF6900' }, { height: wave2 }]} />
+              <Animated.View style={[styles.waveBar, isOrange && { backgroundColor: '#FF6900' }, { height: wave1 }]} />
             </View>
           )}
 
@@ -206,6 +208,7 @@ export const VoiceSearchModal: React.FC<VoiceSearchModalProps> = ({
             <Animated.View
               style={[
                 styles.pulseRing,
+                isOrange && { backgroundColor: '#FCE7F3', borderColor: '#FF6900' },
                 {
                   transform: [{ scale: pulseAnim }],
                   opacity: isListening ? 0.35 : 0.1,
@@ -218,7 +221,15 @@ export const VoiceSearchModal: React.FC<VoiceSearchModalProps> = ({
               style={styles.micCircleBtn}
             >
               <LinearGradient
-                colors={isListening ? GRADIENTS.primary : [COLORS.navy, '#1E1B4B']}
+                colors={
+                  isListening
+                    ? isOrange
+                      ? ['#FF6900', '#FF6900']
+                      : GRADIENTS.primary
+                    : isOrange
+                    ? ['#171717', '#171717']
+                    : [COLORS.navy, '#1E1B4B']
+                }
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.micGradient}
@@ -240,9 +251,9 @@ export const VoiceSearchModal: React.FC<VoiceSearchModalProps> = ({
                 key={item}
                 activeOpacity={0.75}
                 onPress={() => handlePromptSelect(item)}
-                style={styles.chip}
+                style={[styles.chip, isOrange && { backgroundColor: '#FCE7F3', borderColor: '#FF6900' }]}
               >
-                <Ionicons name="sparkles-outline" size={14} color={COLORS.hotPink} style={{ marginRight: 4 }} />
+                <Ionicons name="sparkles-outline" size={14} color={isOrange ? '#FF6900' : COLORS.hotPink} style={{ marginRight: 4 }} />
                 <Text style={styles.chipText}>{item}</Text>
               </TouchableOpacity>
             ))}

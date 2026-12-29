@@ -18,6 +18,7 @@ import { BlinkitProduct } from '../../types';
 import { useApp, mapProductToBlinkit } from '../../context/AppContext';
 import { ProductSectionSkeleton, Skeleton } from './Skeleton';
 import { resolveImageThumbnail, resolveProductImageSource } from '../../utils/imageUrl';
+import { useAppThemePalette } from './ThemedScreenBackground';
 
 const ProductImageWithLoading: React.FC<{
   source: any;
@@ -79,6 +80,7 @@ const ProductSectionComponent: React.FC<ProductSectionProps> = ({
   cartCount,
 }) => {
   const { width } = useWindowDimensions();
+  const { isOrange, accent } = useAppThemePalette();
   const { blinkitCart, blinkitCartCount, getBlinkitQty, updateBlinkitQty, isInWishlist, toggleWishlist, currentAreaName } = useApp();
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({});
   const [pickerProduct, setPickerProduct] = useState<BlinkitProduct | null>(null);
@@ -201,6 +203,7 @@ const ProductSectionComponent: React.FC<ProductSectionProps> = ({
           <View
             style={[
               styles.discountBadge,
+              isOrange && { backgroundColor: '#FF6900' },
               isCompact && { top: 4, left: 4, paddingHorizontal: 4, paddingVertical: 1 },
             ]}
           >
@@ -352,6 +355,7 @@ const ProductSectionComponent: React.FC<ProductSectionProps> = ({
               }}
               style={[
                 styles.addButton,
+                isOrange && { borderColor: '#f49153', backgroundColor: '#fff6fb' },
                 isCompact && { height: 25, paddingHorizontal: 8 },
                 isOutOfStock && styles.addButtonDisabled,
               ]}
@@ -360,6 +364,7 @@ const ProductSectionComponent: React.FC<ProductSectionProps> = ({
               <Text
                 style={[
                   styles.addButtonText,
+                  isOrange && { color: '#565757' },
                   isCompact && { fontSize: 10 },
                   isOutOfStock && styles.addButtonTextDisabled,
                 ]}
@@ -441,8 +446,8 @@ const ProductSectionComponent: React.FC<ProductSectionProps> = ({
               style={styles.viewAllBtn}
               accessibilityRole="button"
             >
-              <Text style={styles.viewAllText}>{viewAllText}</Text>
-              <ChevronRight size={15} color="#EC4A9D" strokeWidth={2.4} />
+              <Text style={[styles.viewAllText, isOrange && { color: accent }]}>{viewAllText}</Text>
+              <ChevronRight size={15} color={isOrange ? accent : '#EC4A9D'} strokeWidth={2.4} />
             </TouchableOpacity>
           )}
         </View>

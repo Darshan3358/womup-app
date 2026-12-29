@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../context/AppContext';
+import { useAppThemePalette } from './ThemedScreenBackground';
 
 export type BlinkitTabKey =
   | 'Home'
@@ -34,6 +35,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { isAuthenticated } = useApp();
+  const { isOrange, accent } = useAppThemePalette();
 
   const tabs: {
     key: BlinkitTabKey;
@@ -58,7 +60,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
         return (
           <Image
             source={require('../../../assets/nav_home_ref.png')}
-            style={[styles.tabIcon, !isActive && { tintColor: '#8886AE' }]}
+            style={[styles.tabIcon, { tintColor: isActive ? accent : '#8886AE' }]}
             resizeMode="contain"
           />
         );
@@ -66,7 +68,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
         return (
           <Image
             source={require('../../../assets/nav_orders_ref.png')}
-            style={[styles.tabIcon, { tintColor: isActive ? '#F20B87' : '#8886AE' }]}
+            style={[styles.tabIcon, { tintColor: isActive ? accent : '#8886AE' }]}
             resizeMode="contain"
           />
         );
@@ -74,7 +76,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
         return (
           <Image
             source={require('../../../assets/nav_categories_ref.png')}
-            style={[styles.tabIcon, { tintColor: isActive ? '#F20B87' : '#8886AE' }]}
+            style={[styles.tabIcon, { tintColor: isActive ? accent : '#8886AE' }]}
             resizeMode="contain"
           />
         );
@@ -82,7 +84,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
         return (
           <Image
             source={require('../../../assets/nav_login_ref.png')}
-            style={[styles.tabIcon, { tintColor: isActive ? '#F20B87' : '#8886AE' }]}
+            style={[styles.tabIcon, { tintColor: isActive ? accent : '#8886AE' }]}
             resizeMode="contain"
           />
         );
@@ -96,7 +98,13 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
       style={[styles.outerWrapper, { paddingBottom: bottomPadding }]}
       pointerEvents="box-none"
     >
-      <View style={styles.navContainer} pointerEvents="auto">
+      <View
+        style={[
+          styles.navContainer,
+          isOrange && { borderColor: 'rgba(249, 115, 22, 0.22)' },
+        ]}
+        pointerEvents="auto"
+      >
         {tabs.map((tab) => {
           const isActive = Boolean(
             currentTab === tab.key ||
@@ -104,7 +112,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               (currentTab === 'Local Shop' || currentTab === 'App'))
           );
 
-          const activeColor = '#F20B87';
+          const activeColor = accent;
           const inactiveColor = '#657493';
           const labelColor = isActive ? activeColor : inactiveColor;
 
@@ -160,15 +168,15 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
                 style={[
                   styles.tabLabel,
                   { color: labelColor },
-                  isActive && styles.activeTabLabel,
+                  isActive && [styles.activeTabLabel, { color: accent }],
                 ]}
                 numberOfLines={1}
               >
                 {tab.label}
               </Text>
 
-              {/* Pink Underline Pill Indicator under Active Tab */}
-              {isActive && <View style={styles.activeBar} />}
+              {/* Underline Pill Indicator under Active Tab */}
+              {isActive && <View style={[styles.activeBar, { backgroundColor: accent }]} />}
             </TouchableOpacity>
           );
         })}
