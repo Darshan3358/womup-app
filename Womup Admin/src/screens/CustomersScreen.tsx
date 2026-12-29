@@ -167,7 +167,6 @@ export const CustomersScreen: React.FC = () => {
       const areaName = selectedAreaId === 'ALL' ? undefined : zones.find((z) => z.id === selectedAreaId || z._id === selectedAreaId)?.name;
       const { from, to } = resolveDateBounds(dateRange);
       const isTodayPendingKyc = activeCustomerFilter === 'Today Pending KYC';
-      const todayStr = new Date().toISOString().split('T')[0];
       const res = await ApiService.fetchPaginatedCustomers({
         page: pageToLoad,
         limit: PAGE_SIZE,
@@ -175,8 +174,8 @@ export const CustomersScreen: React.FC = () => {
         status: isTodayPendingKyc ? 'Pending KYC' : activeCustomerFilter,
         city: cityName,
         area: areaName,
-        from: isTodayPendingKyc ? todayStr : from,
-        to: isTodayPendingKyc ? todayStr : to,
+        from,
+        to,
       });
       if (reqId !== pageReqIdRef.current) return;
       setPagedCustomers(res.customers);

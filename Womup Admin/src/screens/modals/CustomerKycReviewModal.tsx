@@ -418,7 +418,16 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
                   <InfoItem label="District" value={customer?.district || customer?.districtId || '—'} />
                   <InfoItem label="City" value={customer?.city || customer?.preferredCityName} />
                   <InfoItem label="State" value={customer?.state || 'Gujarat'} />
-                  <InfoItem label="Pincode" value={customer?.customer_pincode || customer?.pincode} />
+                  <InfoItem
+                    label="Registered Pincode"
+                    value={
+                      customer?.registeredPincode ||
+                      customer?.deliveryPincode ||
+                      customer?.customer_pincode ||
+                      customer?.pincode ||
+                      'N/A'
+                    }
+                  />
                 </View>
               </View>
 
