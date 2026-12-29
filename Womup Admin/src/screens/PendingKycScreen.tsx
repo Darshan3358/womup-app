@@ -4,5 +4,11 @@ import { useAdminState } from '../context/AdminStateContext';
 
 export const PendingKycScreen: React.FC = () => {
   const { setActiveTab } = useAdminState();
-  return <CategoryQueueView category="customer-kyc" onBack={() => setActiveTab('Users')} />;
+  return (
+    <CategoryQueueView
+      categoryKey="customer-kyc"
+      onBack={() => setActiveTab('Users')}
+      onRefreshSummary={() => {}}
+    />
+  );
 };

@@ -200,7 +200,7 @@ export const CategoryQueueView: React.FC<CategoryQueueViewProps> = ({
   // Filtered & Sorted items
   const filteredItems = items
     .filter((i) => {
-      if (category === 'customer-kyc') {
+      if (categoryKey === 'customer-kyc') {
         const aadhaar = String((i as any).aadhaarNumber || (i as any).metadata?.aadhaarNumber || (i as any).raw?.aadhaarNumber || '').trim();
         const hasValidAadhaar = Boolean(aadhaar && aadhaar.toLowerCase() !== 'not provided' && aadhaar.length >= 4);
         if (!hasValidAadhaar) return false;
