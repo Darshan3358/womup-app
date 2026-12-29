@@ -23,6 +23,7 @@ export interface PlatformSettingsConfig {
   shoppingCoinsEarnPercent: number;
   womupMoneyMaxUsagePercent: number;
   womupMoneyEarnPercent: number;
+  appThemeColor: 'PINK' | 'ORANGE';
   updatedAt?: Date;
 }
 
@@ -61,6 +62,7 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
   shoppingCoinsEarnPercent: 1,
   womupMoneyMaxUsagePercent: 100,
   womupMoneyEarnPercent: 0,
+  appThemeColor: 'PINK',
 };
 
 const CACHE_TTL_MS = 30_000;
@@ -179,6 +181,8 @@ export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
       100,
       toNonNegativeNumber(raw?.womupMoneyEarnPercent, d.womupMoneyEarnPercent),
     ),
+    appThemeColor:
+      String(raw?.appThemeColor || '').toUpperCase() === 'ORANGE' ? 'ORANGE' : 'PINK',
     updatedAt: raw?.updatedAt ? new Date(raw.updatedAt) : undefined,
   };
 }

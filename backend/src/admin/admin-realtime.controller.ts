@@ -6750,6 +6750,8 @@ export class AdminRealtimeController {
         body?.womupMoneyMaxUsagePercent ?? current.womupMoneyMaxUsagePercent,
       womupMoneyEarnPercent:
         body?.womupMoneyEarnPercent ?? current.womupMoneyEarnPercent,
+      appThemeColor:
+        body?.appThemeColor ?? current.appThemeColor,
       updatedAt: new Date(),
     });
 

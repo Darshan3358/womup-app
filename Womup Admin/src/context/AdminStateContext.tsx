@@ -60,6 +60,7 @@ export type ActiveTab =
   | 'CustomerDashboardsPage'
   | 'PurchaseDashboardsPage'
   | 'PlatformSettingsPage'
+  | 'DesignPage'
   | 'BusinessCategories'
   | 'CategorySections'
   | 'More';

@@ -35,6 +35,7 @@ import { BlueTickScreen } from './src/screens/BlueTickScreen';
 import { TransactionReportScreen } from './src/screens/TransactionReportScreen';
 import { PendingKycScreen } from './src/screens/PendingKycScreen';
 import { PlatformSettingsScreen } from './src/screens/PlatformSettingsScreen';
+import { DesignThemeScreen } from './src/screens/DesignThemeScreen';
 import { BusinessCategoryScreen } from './src/screens/BusinessCategoryScreen';
 import { CategorySectionsScreen } from './src/screens/CategorySectionsScreen';
 
@@ -174,6 +175,8 @@ const MainApp: React.FC = () => {
         return <PendingKycScreen />;
       case 'PlatformSettingsPage':
         return <PlatformSettingsScreen />;
+      case 'DesignPage':
+        return <DesignThemeScreen />;
       case 'BusinessCategories':
         return <BusinessCategoryScreen />;
       case 'CategorySections':
