@@ -4,7 +4,8 @@ ios/
 release-apks/
 *.aab
 *.apk
-*.mp4
+/*.mp4
+!assets/order_placed_video.mp4
 *.mov
 *.pptx
 *.docx
