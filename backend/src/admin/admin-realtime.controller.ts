@@ -6661,6 +6661,7 @@ export class AdminRealtimeController {
     return {
       ...DEFAULT_PLATFORM_SETTINGS,
       registrationLevels: { ...DEFAULT_PLATFORM_SETTINGS.registrationLevels },
+      inrLevelIncome: { ...DEFAULT_PLATFORM_SETTINGS.inrLevelIncome },
       updatedAt: new Date(),
     };
   }
@@ -6684,6 +6685,7 @@ export class AdminRealtimeController {
   async updatePlatformSettings(@Body() body: any) {
     const current = await loadPlatformSettings(this.db, true);
     const lv = body?.registrationLevels || {};
+    const inrLv = body?.inrLevelIncome || {};
     const doc = mergePlatformSettings({
       blueTickEligiblePoints: body?.blueTickEligiblePoints ?? current.blueTickEligiblePoints,
       blueTickEligibleCustomerCount:
@@ -6698,6 +6700,11 @@ export class AdminRealtimeController {
         level5: lv.level5 ?? body?.level5 ?? current.registrationLevels.level5,
         level6: lv.level6 ?? body?.level6 ?? current.registrationLevels.level6,
         level7: lv.level7 ?? body?.level7 ?? current.registrationLevels.level7,
+      },
+      inrLevelIncome: {
+        level1: inrLv.level1 ?? body?.inrLevel1 ?? current.inrLevelIncome.level1,
+        level2: inrLv.level2 ?? body?.inrLevel2 ?? current.inrLevelIncome.level2,
+        level3: inrLv.level3 ?? body?.inrLevel3 ?? current.inrLevelIncome.level3,
       },
       updatedAt: new Date(),
     });

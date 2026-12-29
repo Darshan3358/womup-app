@@ -11,7 +11,7 @@ import {
   Platform,
   useWindowDimensions,
 } from 'react-native';
-import { Settings, Save, RotateCcw, CheckCircle2, Sparkles } from 'lucide-react-native';
+import { Settings, Save, RotateCcw, CheckCircle2, Sparkles, IndianRupee } from 'lucide-react-native';
 import { ApiService } from '../services/api';
 
 const BRAND = {
@@ -39,6 +39,9 @@ interface SettingsFormState {
   level5: string;
   level6: string;
   level7: string;
+  inrLevel1: string;
+  inrLevel2: string;
+  inrLevel3: string;
 }
 
 const DEFAULT_FORM: SettingsFormState = {
@@ -53,6 +56,9 @@ const DEFAULT_FORM: SettingsFormState = {
   level5: '0',
   level6: '0',
   level7: '0',
+  inrLevel1: '20',
+  inrLevel2: '10',
+  inrLevel3: '5',
 };
 
 export const PlatformSettingsScreen: React.FC = () => {
@@ -79,6 +85,9 @@ export const PlatformSettingsScreen: React.FC = () => {
     level5: String(d?.registrationLevels?.level5 ?? 0),
     level6: String(d?.registrationLevels?.level6 ?? 0),
     level7: String(d?.registrationLevels?.level7 ?? 0),
+    inrLevel1: String(d?.inrLevelIncome?.level1 ?? 20),
+    inrLevel2: String(d?.inrLevelIncome?.level2 ?? 10),
+    inrLevel3: String(d?.inrLevelIncome?.level3 ?? 5),
   });
 
   const loadSettings = async () => {
@@ -125,6 +134,12 @@ export const PlatformSettingsScreen: React.FC = () => {
       level7: Number(form.level7 || 0),
     };
 
+    const inrLevelIncome = {
+      level1: Number(form.inrLevel1 || 0),
+      level2: Number(form.inrLevel2 || 0),
+      level3: Number(form.inrLevel3 || 0),
+    };
+
     if (
       Number.isNaN(blueTickEligiblePoints) ||
       blueTickEligiblePoints < 0 ||
@@ -132,9 +147,10 @@ export const PlatformSettingsScreen: React.FC = () => {
       blueTickEligibleCustomerCount < 0 ||
       Number.isNaN(monthlyCustomerPoints) ||
       monthlyCustomerPoints < 0 ||
-      Object.values(levels).some((v) => Number.isNaN(v) || v < 0)
+      Object.values(levels).some((v) => Number.isNaN(v) || v < 0) ||
+      Object.values(inrLevelIncome).some((v) => Number.isNaN(v) || v < 0)
     ) {
-      setStatusMsg({ type: 'error', text: 'All points and referral level values must be 0 or greater.' });
+      setStatusMsg({ type: 'error', text: 'All points, referral levels, and INR income values must be 0 or greater.' });
       return;
     }
 
@@ -151,6 +167,7 @@ export const PlatformSettingsScreen: React.FC = () => {
       monthlyCustomerPoints,
       pointsToInrRate,
       registrationLevels: levels,
+      inrLevelIncome,
     });
     setSaving(false);
 
@@ -186,6 +203,17 @@ export const PlatformSettingsScreen: React.FC = () => {
     { key: 'level5', label: 'Registration Level 5', decimal: false, placeholder: '0' },
     { key: 'level6', label: 'Registration Level 6', decimal: false, placeholder: '0' },
     { key: 'level7', label: 'Registration Level 7', decimal: false, placeholder: '0' },
+  ];
+
+  const inrFields: {
+    key: keyof SettingsFormState;
+    label: string;
+    decimal: boolean;
+    placeholder: string;
+  }[] = [
+    { key: 'inrLevel1', label: 'INR Level 1 (₹)', decimal: true, placeholder: '20' },
+    { key: 'inrLevel2', label: 'INR Level 2 (₹)', decimal: true, placeholder: '10' },
+    { key: 'inrLevel3', label: 'INR Level 3 (₹)', decimal: true, placeholder: '5' },
   ];
 
   return (
@@ -283,6 +311,46 @@ export const PlatformSettingsScreen: React.FC = () => {
                     onFocus={() => setFocusedKey(f.key)}
                     onBlur={() => setFocusedKey(null)}
                     keyboardType={f.decimal ? 'decimal-pad' : 'number-pad'}
+                    placeholder={f.placeholder}
+                    placeholderTextColor="#94A3B8"
+                  />
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </View>
+
+      {/* INR Level Income Management Card */}
+      <View style={styles.card}>
+        <View style={styles.cardTitleRow}>
+          <IndianRupee size={16} color={BRAND.pink} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardTitle}>INR Level Income Management</Text>
+            <Text style={{ fontSize: 12, color: BRAND.slate, marginTop: 2 }}>
+              App Download Cash Income (₹) credited to KYC-verified upline sponsors
+            </Text>
+          </View>
+        </View>
+
+        {loading ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="small" color={BRAND.pink} />
+          </View>
+        ) : (
+          <View style={styles.grid}>
+            {inrFields.map((f) => {
+              const isFocused = focusedKey === f.key;
+              return (
+                <View key={f.key} style={[styles.fieldBox, { width: colWidth as any }]}>
+                  <Text style={styles.fieldLabel}>{f.label}</Text>
+                  <TextInput
+                    style={[styles.input, isFocused && styles.inputFocused]}
+                    value={form[f.key]}
+                    onChangeText={updateNumeric(f.key, f.decimal)}
+                    onFocus={() => setFocusedKey(f.key)}
+                    onBlur={() => setFocusedKey(null)}
+                    keyboardType="decimal-pad"
                     placeholder={f.placeholder}
                     placeholderTextColor="#94A3B8"
                   />

@@ -1616,10 +1616,13 @@ export class UsersService {
   }
 
   async distributeKycRewards(user: any) {
+    const platformSettings = await getPlatformSettings(this.userModel.db);
+    const inrLv = platformSettings.inrLevelIncome;
+    const regLv = platformSettings.registrationLevels;
     const TIERS = [
-      { level: 1, appIncome: 20, coinIncome: 400 },
-      { level: 2, appIncome: 10, coinIncome: 300 },
-      { level: 3, appIncome: 5,  coinIncome: 200 },
+      { level: 1, appIncome: inrLv.level1, coinIncome: regLv.level1 },
+      { level: 2, appIncome: inrLv.level2, coinIncome: regLv.level2 },
+      { level: 3, appIncome: inrLv.level3, coinIncome: regLv.level3 },
     ];
 
     let currentSponsorId: Types.ObjectId | undefined = user.referredBy || (user.isCompanySponsored ? undefined : user.sponsorId);
@@ -1640,7 +1643,7 @@ export class UsersService {
         const isExistingMigratedRegistration = Boolean(
           user.isMigrated || user.legacyCustomerId || user.legacyPasswordHash
         );
-        if (user.isIncomeEligible && !isExistingMigratedRegistration) {
+        if (tier.appIncome > 0 && user.isIncomeEligible && !isExistingMigratedRegistration) {
           // Idempotency: avoid duplicate rewards for the same user & sponsor
           const existingTx = await this.incomeTxModel.findOne({
             userId: sponsor._id,
@@ -1685,7 +1688,7 @@ export class UsersService {
           referenceType: { $in: ['REFERRAL', 'REFERRAL_REWARD'] },
         });
 
-        if (!existingCoinTx) {
+        if (!existingCoinTx && tier.coinIncome > 0) {
           const coinBefore = sponsor.shoppingCoins || 0;
           sponsor.shoppingCoins = coinBefore + tier.coinIncome;
 

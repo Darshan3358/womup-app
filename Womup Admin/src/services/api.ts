@@ -2826,6 +2826,11 @@ export const ApiService = {
       level6: number;
       level7: number;
     };
+    inrLevelIncome?: {
+      level1: number;
+      level2: number;
+      level3: number;
+    };
   }): Promise<any> {
     try {
       const res = await fetch(`${NEST_API_BASE_URL}/admin/settings`, {

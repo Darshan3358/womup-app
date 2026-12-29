@@ -8,6 +8,12 @@ export interface RegistrationLevelsConfig {
   level7: number;
 }
 
+export interface InrLevelIncomeConfig {
+  level1: number;
+  level2: number;
+  level3: number;
+}
+
 export interface PlatformSettingsConfig {
   _id: string;
   blueTickEligiblePoints: number;
@@ -15,6 +21,7 @@ export interface PlatformSettingsConfig {
   monthlyCustomerPoints: number;
   pointsToInrRate: number;
   registrationLevels: RegistrationLevelsConfig;
+  inrLevelIncome: InrLevelIncomeConfig;
   updatedAt?: Date;
 }
 
@@ -33,6 +40,11 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
     level6: 0,
     level7: 0,
   },
+  inrLevelIncome: {
+    level1: 20,
+    level2: 10,
+    level3: 5,
+  },
 };
 
 const CACHE_TTL_MS = 30_000;
@@ -48,6 +60,7 @@ function toNonNegativeNumber(val: any, fallback: number): number {
 export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
   const d = DEFAULT_PLATFORM_SETTINGS;
   const lv = raw?.registrationLevels || {};
+  const inrLv = raw?.inrLevelIncome || {};
   return {
     _id: 'global',
     blueTickEligiblePoints: toNonNegativeNumber(raw?.blueTickEligiblePoints, d.blueTickEligiblePoints),
@@ -65,6 +78,11 @@ export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
       level5: toNonNegativeNumber(lv.level5 ?? raw?.level5, d.registrationLevels.level5),
       level6: toNonNegativeNumber(lv.level6 ?? raw?.level6, d.registrationLevels.level6),
       level7: toNonNegativeNumber(lv.level7 ?? raw?.level7, d.registrationLevels.level7),
+    },
+    inrLevelIncome: {
+      level1: toNonNegativeNumber(inrLv.level1 ?? raw?.inrLevel1, d.inrLevelIncome.level1),
+      level2: toNonNegativeNumber(inrLv.level2 ?? raw?.inrLevel2, d.inrLevelIncome.level2),
+      level3: toNonNegativeNumber(inrLv.level3 ?? raw?.inrLevel3, d.inrLevelIncome.level3),
     },
     updatedAt: raw?.updatedAt ? new Date(raw.updatedAt) : undefined,
   };
