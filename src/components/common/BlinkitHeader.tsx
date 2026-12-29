@@ -11,12 +11,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS } from '../../theme/colors';
 import { TYPOGRAPHY } from '../../theme/typography';
 import { AppIcon } from './AppIcon';
 import { useApp } from '../../context/AppContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { NotificationCenterModal } from './NotificationCenterModal';
+import { api } from '../../services/api';
+
+const THEME_CACHE_KEY = '@womup_app_theme_color';
 
 interface BlinkitHeaderProps {
   variant?: 'gradient' | 'plain';
@@ -51,6 +55,30 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
   const { width } = useWindowDimensions();
   const isCompact = width < 768;
   const isVerySmall = width < 480;
+  const [themeColor, setThemeColor] = useState<'PINK' | 'ORANGE'>('PINK');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const cached = await AsyncStorage.getItem(THEME_CACHE_KEY);
+        if (active && (cached === 'ORANGE' || cached === 'PINK')) {
+          setThemeColor(cached);
+        }
+      } catch {}
+      try {
+        const res = await api.get<any>('/settings/public');
+        const serverTheme = String(res?.data?.appThemeColor || '').toUpperCase();
+        if (active && (serverTheme === 'ORANGE' || serverTheme === 'PINK')) {
+          setThemeColor(serverTheme);
+          AsyncStorage.setItem(THEME_CACHE_KEY, serverTheme).catch(() => {});
+        }
+      } catch {}
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const {
     walletBalance,
@@ -209,9 +237,14 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
     return null;
   })();
 
+  const headerBgSource =
+    themeColor === 'ORANGE'
+      ? require('../../../assets/top_header_orange.png')
+      : require('../../../assets/top_header_pink.png');
+
   return (
     <ImageBackground
-      source={require('../../../assets/HOMEHEADERIMAGE.png')}
+      source={headerBgSource}
       style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 8) }]}
       imageStyle={styles.headerBgImage}
       resizeMode="stretch"
