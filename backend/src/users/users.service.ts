@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, Optional, Logger } 
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as crypto from 'crypto';
+import { getPlatformSettings } from '../common/platform-settings.util';
 import { User, UserDocument } from './schemas/user.schema';
 import { Product, ProductDocument } from '../products/schemas/product.schema';
 import { IncomeTransaction, IncomeTransactionDocument } from './schemas/income-transaction.schema';
@@ -116,9 +117,14 @@ export class UsersService {
     // Auto-sync teamSize & direct5ActiveCount if missing/zero
     if (!user.teamSize || user.teamSize === 0) {
       try {
-        const downlineLevels = await this.get7LevelDownline(user._id);
+        const settings = await getPlatformSettings(this.userModel.db);
+        const platformSettings = await getPlatformSettings(this.userModel.db);
+    const blueTickPoints = platformSettings.blueTickEligiblePoints;
+    const blueTickCount = platformSettings.blueTickEligibleCustomerCount;
+
+    const downlineLevels = await this.get7LevelDownline(user._id);
         const totalTeamSize = downlineLevels.reduce((acc, lvl) => acc + lvl.length, 0);
-        const direct5Active = downlineLevels[0]?.filter((m) => (m.monthlyPurchaseValue || 0) >= 2000).length || 0;
+        const direct5Active = downlineLevels[0]?.filter((m) => (m.monthlyPurchaseValue || 0) >= settings.blueTickEligiblePoints).length || 0;
         if (totalTeamSize > 0) {
           user.teamSize = totalTeamSize;
           user.direct5ActiveCount = direct5Active;
@@ -756,8 +762,9 @@ export class UsersService {
       user.monthlyOtherPurchase = Number(((user.monthlyOtherPurchase || 0) + purchaseAmt).toFixed(2));
     }
 
+    const settings = await getPlatformSettings(this.userModel.db);
     const wasActive = user.isActiveMember;
-    if (user.monthlyPurchaseValue >= 2000) {
+    if (user.monthlyPurchaseValue >= settings.blueTickEligiblePoints) {
       user.isActiveMember = true;
     }
 
@@ -930,6 +937,10 @@ export class UsersService {
     }
     if (!user) throw new NotFoundException('User not found');
 
+    const platformSettings = await getPlatformSettings(this.userModel.db);
+    const blueTickPoints = platformSettings.blueTickEligiblePoints;
+    const blueTickCount = platformSettings.blueTickEligibleCustomerCount;
+
     const downlineLevels = await this.get7LevelDownline(user._id);
     const parentCodeMap = await this.resolveSponsorCodeMap(user, downlineLevels);
     const cleanUserCode = (user.referralCode || (user as any).customerCode || 'WOMADMIN')
@@ -945,7 +956,7 @@ export class UsersService {
       const memberCount = members.length;
       // All members count towards 7-level GMV regardless of pincode
       const eligibleMembers = members;
-      const activeMemberCount = eligibleMembers.filter((m) => (m.monthlyPurchaseValue || 0) >= 2000).length;
+      const activeMemberCount = eligibleMembers.filter((m) => (m.monthlyPurchaseValue || 0) >= blueTickPoints).length;
       const vegetableGMV = Number(eligibleMembers.reduce((sum, m) => sum + (m.monthlyVegetablePurchase || 0), 0).toFixed(2));
       const otherGMV = Number(eligibleMembers.reduce((sum, m) => sum + (m.monthlyOtherPurchase || 0), 0).toFixed(2));
       const incomeEarned = Number(((vegetableGMV * 0.03) + (otherGMV * 0.004)).toFixed(2));
@@ -959,7 +970,7 @@ export class UsersService {
         const veg = Number((m.monthlyVegetablePurchase || 0).toFixed(2));
         const other = Number((m.monthlyOtherPurchase || 0).toFixed(2));
         const mIncome = Number(((veg * 0.03) + (other * 0.004)).toFixed(2));
-        const isActive = (m.monthlyPurchaseValue || 0) >= 2000;
+        const isActive = (m.monthlyPurchaseValue || 0) >= blueTickPoints;
         const memberCode = m.referralCode || m.sponsorCode || (m.phone ? `WOM${m.phone.slice(-5)}` : `WOM${m._id.toString().slice(-5).toUpperCase()}`);
 
         const pId = m.referredBy || m.sponsorId || (m as any).parentId;
@@ -1016,7 +1027,7 @@ export class UsersService {
     const totalPotentialIncome = Number((vegetableIncome + otherIncome).toFixed(2));
 
     const personalPurchase = Number((user.monthlyPurchaseValue || 0).toFixed(2));
-    const isPersonalActive = personalPurchase >= 2000;
+    const isPersonalActive = personalPurchase >= blueTickPoints;
     const isPersonalKyc = user.verificationStatus === 'VERIFIED' || user.customerKycStatus === 2 || user.aadhaarVerified;
     const direct5ActiveCount = levelBreakdown[0]?.activeMemberCount || 0;
     // Rule: Monthly Shopping Coin Level -> KYC: Yes | Active: Yes (Both required)
@@ -1059,12 +1070,12 @@ export class UsersService {
         sponsorName: user.sponsorName || '',
         monthlyPurchaseValue: personalPurchase,
         personalPurchase,
-        requiredPurchase: 2000,
+        requiredPurchase: blueTickPoints,
         isPersonalActive,
         isPersonalKyc,
         kycVerified: isPersonalKyc,
         direct5ActiveCount,
-        requiredDirectActive: 5,
+        requiredDirectActive: blueTickCount,
         isEligible,
         isEligibleForTeamIncome: isEligible,
         totalTeamSize,
@@ -1219,6 +1230,9 @@ export class UsersService {
       }
     }
 
+    const platformSettings = await getPlatformSettings(this.userModel.db);
+    const blueTickPoints = platformSettings.blueTickEligiblePoints;
+
     // Map output records:
     const users = paginated.map(({ member, level }) => {
       const cleanCode = (member.referralCode || (member as any).customerCode || `WOM${member._id.toString().slice(-6).toUpperCase()}`)
@@ -1228,7 +1242,7 @@ export class UsersService {
       const name = member.fullNameAsPerAadhaar || member.fullName || member.name || 'Womup Member';
       const isVerified = member.verificationStatus === 'VERIFIED' || member.customerKycStatus === 2 || !!member.aadhaarVerified;
       const totalShopping = Number((member.monthlyPurchaseValue || 0).toFixed(2));
-      const isActive = totalShopping >= 2000 || member.isActive === true;
+      const isActive = totalShopping >= blueTickPoints || member.isActive === true;
 
       const sIdStr = (member.referredBy || member.sponsorId)?.toString();
       let cleanSponsorCode = (member.sponsorCode || '').trim();
@@ -1552,6 +1566,8 @@ export class UsersService {
     }
 
     // Get downline counts
+    const platformSettings = await getPlatformSettings(this.userModel.db);
+    const blueTickPoints = platformSettings.blueTickEligiblePoints;
     const downlineLevels = await this.get7LevelDownline(customer._id);
     const teamSize = downlineLevels.reduce((acc, lvl) => acc + lvl.length, 0);
 
@@ -1936,18 +1952,21 @@ export class UsersService {
     };
   }
 
-  async adminCreditCustomerCoins(id: string, coins = 2000) {
+  async adminCreditCustomerCoins(id: string, coins?: number) {
     const customer = await this.userModel.findById(id);
     if (!customer) throw new NotFoundException('Customer not found');
 
-    customer.shoppingCoins = (customer.shoppingCoins || 0) + coins;
+    const settings = await getPlatformSettings(this.userModel.db);
+    const creditAmount = coins !== undefined ? coins : settings.monthlyCustomerPoints;
+
+    customer.shoppingCoins = (customer.shoppingCoins || 0) + creditAmount;
     customer.lastMonthlyCoinCredit = new Date();
     customer.monthlyCreditStatus = 1;
     await customer.save();
 
     return {
       success: true,
-      message: `Credited ${coins} Shopping Coins to ${customer.name}`,
+      message: `Credited ${creditAmount} Shopping Coins to ${customer.name}`,
       shoppingCoins: customer.shoppingCoins,
     };
   }
@@ -1956,6 +1975,8 @@ export class UsersService {
     const customer = await this.userModel.findById(id).lean().exec();
     if (!customer) throw new NotFoundException('Customer not found');
 
+    const platformSettings = await getPlatformSettings(this.userModel.db);
+    const blueTickPoints = platformSettings.blueTickEligiblePoints;
     const downlineLevels = await this.get7LevelDownline(customer._id);
     const parentCodeMap = await this.resolveSponsorCodeMap(customer, downlineLevels);
     const cleanCustomerCode = (customer.referralCode || (customer as any).customerCode || 'WOMADMIN')
@@ -2010,7 +2031,7 @@ export class UsersService {
             sponsorName: cleanSponsorName || '',
             sponsorId: pIdStr,
             monthlyPurchaseValue: m.monthlyPurchaseValue || 0,
-            isActiveMember: (m.monthlyPurchaseValue || 0) >= 2000,
+            isActiveMember: (m.monthlyPurchaseValue || 0) >= blueTickPoints,
             verificationStatus: m.verificationStatus,
           };
         }),

@@ -1,6 +1,7 @@
 import * as mongoose from 'mongoose';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
+import { getPlatformSettings } from '../common/platform-settings.util';
 
 // Load environment variables from .env
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -143,8 +144,10 @@ export async function runMonthlyShoppingCoins() {
 
   console.log(`Target Month: ${currentMonth + 1}/${currentYear}`);
 
+  const platformSettings = await getPlatformSettings(mongoose.connection);
+  const monthlyCoins = platformSettings.monthlyCustomerPoints;
   const users = await User.find({ isActive: true });
-  console.log(`Checking ${users.length} active users for monthly ₹2,000 Shopping Coins...`);
+  console.log(`Checking ${users.length} active users for monthly ₹${monthlyCoins} Shopping Coins...`);
 
   let creditedCount = 0;
   let skippedCount = 0;
@@ -162,7 +165,7 @@ export async function runMonthlyShoppingCoins() {
     }
 
     const previousCoins = user.shoppingCoins || 0;
-    const newCoins = previousCoins + 2000;
+    const newCoins = previousCoins + monthlyCoins;
 
     user.shoppingCoins = newCoins;
     user.lastMonthlyCoinCredit = now;
@@ -170,14 +173,14 @@ export async function runMonthlyShoppingCoins() {
 
     await CoinTransaction.create({
       userId: user._id,
-      amount: 2000,
+      amount: monthlyCoins,
       type: 'MONTHLY_ALLOCATION',
-      description: `Monthly ₹2,000 Shopping Coins credit for ${now.toLocaleString('default', { month: 'long', year: 'numeric' })}`,
+      description: `Monthly ₹${monthlyCoins} Shopping Coins credit for ${now.toLocaleString('default', { month: 'long', year: 'numeric' })}`,
       balanceAfter: newCoins,
     });
 
     creditedCount++;
-    console.log(`  User ${user._id} (${user.name || user.phone}): Credited ₹2,000 Shopping Coins (New Balance: ${newCoins})`);
+    console.log(`  User ${user._id} (${user.name || user.phone}): Credited ₹${monthlyCoins} Shopping Coins (New Balance: ${newCoins})`);
   }
 
   console.log(`✅ Monthly Shopping Coins Complete: ${creditedCount} users credited, ${skippedCount} users skipped (idempotent).`);

@@ -18,6 +18,12 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { TrackingGateway } from '../tracking/tracking.gateway';
 import { clearHomeCache } from '../home/home-cache';
 import { DailyIncomeDistributionService } from '../cron/daily-income-distribution.service';
+import {
+  DEFAULT_PLATFORM_SETTINGS,
+  getPlatformSettings as loadPlatformSettings,
+  invalidatePlatformSettingsCache,
+  mergePlatformSettings,
+} from '../common/platform-settings.util';
 import * as bcrypt from 'bcryptjs';
 
 @ApiTags('Admin Realtime Data & Platform Sync')
@@ -6653,20 +6659,8 @@ export class AdminRealtimeController {
   // ── Platform Settings (Global Points, Blue Tick & Registration Levels) ──
   private getDefaultPlatformSettings() {
     return {
-      _id: 'global',
-      blueTickEligiblePoints: 2000,
-      blueTickEligibleCustomerCount: 5,
-      monthlyCustomerPoints: 2000,
-      pointsToInrRate: 1,
-      registrationLevels: {
-        level1: 400,
-        level2: 300,
-        level3: 300,
-        level4: 0,
-        level5: 0,
-        level6: 0,
-        level7: 0,
-      },
+      ...DEFAULT_PLATFORM_SETTINGS,
+      registrationLevels: { ...DEFAULT_PLATFORM_SETTINGS.registrationLevels },
       updatedAt: new Date(),
     };
   }
@@ -6680,31 +6674,33 @@ export class AdminRealtimeController {
       doc = this.getDefaultPlatformSettings();
       await col.updateOne({ _id: 'global' as any }, { $setOnInsert: doc }, { upsert: true });
     }
-    return { success: true, data: doc };
+    return { success: true, data: mergePlatformSettings(doc) };
   }
 
   @Put(['api/v1/admin/settings', 'api/admin/settings', 'admin/settings'])
   @Post(['api/v1/admin/settings', 'api/admin/settings', 'admin/settings'])
+  @Patch(['api/v1/admin/settings', 'api/admin/settings', 'admin/settings'])
   @ApiOperation({ summary: 'Update global platform settings and broadcast change' })
   async updatePlatformSettings(@Body() body: any) {
-    const defaults = this.getDefaultPlatformSettings();
+    const current = await loadPlatformSettings(this.db, true);
     const lv = body?.registrationLevels || {};
-    const doc = {
-      blueTickEligiblePoints: Math.max(0, Number(body?.blueTickEligiblePoints ?? defaults.blueTickEligiblePoints)),
-      blueTickEligibleCustomerCount: Math.max(0, Math.round(Number(body?.blueTickEligibleCustomerCount ?? defaults.blueTickEligibleCustomerCount))),
-      monthlyCustomerPoints: Math.max(0, Number(body?.monthlyCustomerPoints ?? defaults.monthlyCustomerPoints)),
-      pointsToInrRate: Math.max(0.01, Number(body?.pointsToInrRate ?? defaults.pointsToInrRate)),
+    const doc = mergePlatformSettings({
+      blueTickEligiblePoints: body?.blueTickEligiblePoints ?? current.blueTickEligiblePoints,
+      blueTickEligibleCustomerCount:
+        body?.blueTickEligibleCustomerCount ?? current.blueTickEligibleCustomerCount,
+      monthlyCustomerPoints: body?.monthlyCustomerPoints ?? current.monthlyCustomerPoints,
+      pointsToInrRate: body?.pointsToInrRate ?? current.pointsToInrRate,
       registrationLevels: {
-        level1: Math.max(0, Number(lv.level1 ?? body?.level1 ?? defaults.registrationLevels.level1)),
-        level2: Math.max(0, Number(lv.level2 ?? body?.level2 ?? defaults.registrationLevels.level2)),
-        level3: Math.max(0, Number(lv.level3 ?? body?.level3 ?? defaults.registrationLevels.level3)),
-        level4: Math.max(0, Number(lv.level4 ?? body?.level4 ?? defaults.registrationLevels.level4)),
-        level5: Math.max(0, Number(lv.level5 ?? body?.level5 ?? defaults.registrationLevels.level5)),
-        level6: Math.max(0, Number(lv.level6 ?? body?.level6 ?? defaults.registrationLevels.level6)),
-        level7: Math.max(0, Number(lv.level7 ?? body?.level7 ?? defaults.registrationLevels.level7)),
+        level1: lv.level1 ?? body?.level1 ?? current.registrationLevels.level1,
+        level2: lv.level2 ?? body?.level2 ?? current.registrationLevels.level2,
+        level3: lv.level3 ?? body?.level3 ?? current.registrationLevels.level3,
+        level4: lv.level4 ?? body?.level4 ?? current.registrationLevels.level4,
+        level5: lv.level5 ?? body?.level5 ?? current.registrationLevels.level5,
+        level6: lv.level6 ?? body?.level6 ?? current.registrationLevels.level6,
+        level7: lv.level7 ?? body?.level7 ?? current.registrationLevels.level7,
       },
       updatedAt: new Date(),
-    };
+    });
 
     await this.db.collection('platform_settings').updateOne(
       { _id: 'global' as any },
@@ -6712,14 +6708,17 @@ export class AdminRealtimeController {
       { upsert: true },
     );
 
+    invalidatePlatformSettingsCache();
+
     try {
-      (this as any).trackingGateway?.server?.emit('settings:updated', { _id: 'global', ...doc });
+      (this as any).trackingGateway?.server?.emit('settings:updated', doc);
+      (this as any).trackingGateway?.server?.emit('platform_settings_updated', doc);
     } catch {}
 
     return {
       success: true,
       message: 'Settings saved and broadcasted successfully',
-      data: { _id: 'global', ...doc },
+      data: doc,
     };
   }
 

@@ -13,6 +13,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
+import { getPlatformSettings } from '../common/platform-settings.util';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { OtpVerification, OtpVerificationDocument } from './schemas/otp.schema';
 import { RefreshToken, RefreshTokenDocument } from './schemas/refresh-token.schema';
@@ -1118,7 +1119,10 @@ export class AuthService {
       passwordHash = await bcrypt.hash(dto.password.trim(), 10);
     }
 
-    // 6. Create User with 2000 Shopping Coins per SRS
+    const platformSettings = await getPlatformSettings(this.userModel.db);
+    const welcomeCoins = platformSettings.monthlyCustomerPoints;
+
+    // 6. Create User with dynamic Shopping Coins from Platform Settings
     const user = await this.userModel.create({
       name,
       email,
@@ -1153,7 +1157,7 @@ export class AuthService {
       aadhaarVerified: false,
       isEmailVerified: true,
       walletBalance: 0,
-      shoppingCoins: 2000, // SRS: 2,000 Shopping Coins default for all new users
+      shoppingCoins: welcomeCoins,
       appDownloadIncome: 0,
       pendingIncome: 0,
       availableIncome: 0,
@@ -1171,18 +1175,18 @@ export class AuthService {
       },
     });
 
-    // 8. Credit 2000 Shopping Coins welcome bonus transaction
+    // 8. Credit welcome bonus Shopping Coins transaction
     await this.coinTxModel.create({
       userId: user._id,
       type: 'EARN',
-      coins: 2000,
+      coins: welcomeCoins,
       balanceBefore: 0,
-      balanceAfter: 2000,
+      balanceAfter: welcomeCoins,
       referenceType: 'SIGNUP_BONUS',
-      description: 'Welcome bonus - 2000 Shopping Coins',
+      description: `Welcome bonus - ${welcomeCoins} Shopping Coins`,
     });
 
-    // 9. Credit Instant 3-Level Referral Shopping Coins (Level 1: 400, Level 2: 300, Level 3: 200)
+    // 9. Credit Instant Referral Shopping Coins from Admin Platform Settings (Levels 1-7)
     // Rule: NO pincode eligibility restriction. Credited immediately upon user registration.
     try {
       await this.distributeInstantRegistrationCoins(user);
@@ -1219,14 +1223,21 @@ export class AuthService {
   }
 
   /**
-   * Distribute instant 3-level Referral Shopping Coins (400, 300, 200 SC) upon registration.
-   * Business Rule: No pincode eligibility restriction. Credited immediately upon user registration.
+   * Distribute instant Referral Shopping Coins (Levels 1-7) upon registration
+   * using real-time Admin Platform Settings (`platform_settings`).
+   * Business Rule: No pincode eligibility restriction. Levels with value 0 are skipped.
    */
   async distributeInstantRegistrationCoins(user: any) {
+    const settings = await getPlatformSettings(this.userModel.db);
+    const lv = settings.registrationLevels;
     const TIERS = [
-      { level: 1, coinIncome: 400 },
-      { level: 2, coinIncome: 300 },
-      { level: 3, coinIncome: 200 },
+      { level: 1, coinIncome: lv.level1 },
+      { level: 2, coinIncome: lv.level2 },
+      { level: 3, coinIncome: lv.level3 },
+      { level: 4, coinIncome: lv.level4 },
+      { level: 5, coinIncome: lv.level5 },
+      { level: 6, coinIncome: lv.level6 },
+      { level: 7, coinIncome: lv.level7 },
     ];
 
     let currentSponsorId: Types.ObjectId | undefined = user.referredBy || (user.isCompanySponsored ? undefined : user.sponsorId);
@@ -1237,36 +1248,38 @@ export class AuthService {
       const sponsor = await this.userModel.findById(currentSponsorId);
       if (!sponsor || sponsor.isCompanyAccount) break;
 
-      // Idempotency: verify no duplicate referral coin reward for this sponsor & new user
-      const existingTx = await this.coinTxModel.findOne({
-        userId: sponsor._id,
-        referenceId: user._id.toString(),
-        referenceType: { $in: ['REFERRAL', 'REFERRAL_REWARD'] },
-      });
-
-      if (!existingTx) {
-        const coinBefore = sponsor.shoppingCoins || 0;
-        sponsor.shoppingCoins = coinBefore + tier.coinIncome;
-        await sponsor.save();
-
-        await this.coinTxModel.create({
+      if (tier.coinIncome > 0) {
+        // Idempotency: verify no duplicate referral coin reward for this sponsor & new user
+        const existingTx = await this.coinTxModel.findOne({
           userId: sponsor._id,
-          type: 'EARN',
-          coins: tier.coinIncome,
-          balanceBefore: coinBefore,
-          balanceAfter: sponsor.shoppingCoins,
-          referenceType: 'REFERRAL_REWARD',
           referenceId: user._id.toString(),
-          status: 'COMPLETED',
-          description: `Level ${tier.level} Referral Shopping Coins (${tier.coinIncome} SC) from new member: ${user.fullNameAsPerAadhaar || user.name}`,
+          referenceType: { $in: ['REFERRAL', 'REFERRAL_REWARD'] },
         });
 
-        this.logger.log(`[Instant Referral Coins] Credited ${tier.coinIncome} SC (Level ${tier.level}) to sponsor ${sponsor.name} (${sponsor._id}) for new registration ${user.name}`);
+        if (!existingTx) {
+          const coinBefore = sponsor.shoppingCoins || 0;
+          sponsor.shoppingCoins = coinBefore + tier.coinIncome;
+          await sponsor.save();
 
-        if (this.trackingGateway) {
-          this.trackingGateway.emitWalletUpdated(sponsor._id.toString(), {
-            shoppingCoins: sponsor.shoppingCoins,
+          await this.coinTxModel.create({
+            userId: sponsor._id,
+            type: 'EARN',
+            coins: tier.coinIncome,
+            balanceBefore: coinBefore,
+            balanceAfter: sponsor.shoppingCoins,
+            referenceType: 'REFERRAL_REWARD',
+            referenceId: user._id.toString(),
+            status: 'COMPLETED',
+            description: `Level ${tier.level} Referral Shopping Coins (${tier.coinIncome} SC) from new member: ${user.fullNameAsPerAadhaar || user.name}`,
           });
+
+          this.logger.log(`[Instant Referral Coins] Credited ${tier.coinIncome} SC (Level ${tier.level}) to sponsor ${sponsor.name} (${sponsor._id}) for new registration ${user.name}`);
+
+          if (this.trackingGateway) {
+            this.trackingGateway.emitWalletUpdated(sponsor._id.toString(), {
+              shoppingCoins: sponsor.shoppingCoins,
+            });
+          }
         }
       }
 
