@@ -414,19 +414,18 @@ export const S08_CreateAccountScreen: React.FC = () => {
       preferredCityName: selectedCityName,
       sponsorCode: finalSponsor,
       password: password.trim(),
+      pendingAutoRegister: !(authVerificationId && (user as any)?.isOtpVerified),
     } as any);
 
-    const sendOtpAndNavigate = async (targetPhone: string, targetEmail: string) => {
-      if (!targetEmail && targetPhone.length !== 10) {
-        Alert.alert('Contact Required', 'Please enter a valid mobile number and email address to receive your verification OTP.');
+    const sendOtpAndNavigate = async (targetPhone: string) => {
+      if (targetPhone.length !== 10) {
+        Alert.alert('Mobile Required', 'Please enter a valid 10-digit mobile number to receive your verification OTP.');
         return;
       }
       setIsSubmitting(true);
       try {
-        const otpRes =
-          targetPhone.length === 10
-            ? await AuthService.sendOtp(targetPhone, 'SIGNUP', targetEmail || undefined)
-            : await AuthService.sendOtp(targetEmail, 'SIGNUP');
+        // Mobile OTP only (Email OTP removed)
+        const otpRes = await AuthService.sendOtp(targetPhone, 'SIGNUP');
         setIsSubmitting(false);
         if (otpRes.success) {
           if (otpRes.verificationId) {
@@ -505,7 +504,7 @@ export const S08_CreateAccountScreen: React.FC = () => {
           return;
         } else {
           if (res.message?.includes('verified with OTP')) {
-            await sendOtpAndNavigate(cleanPhone, email.trim());
+            await sendOtpAndNavigate(cleanPhone);
             return;
           }
           const isConflict = res.message?.includes('already registered') || res.message?.includes('already exists') || res.message?.includes('Delivery') || res.message?.includes('Store') || res.message?.includes('Vendor');
@@ -526,7 +525,7 @@ export const S08_CreateAccountScreen: React.FC = () => {
         console.warn('Registration error:', e);
         const msg = e?.message || 'Could not complete registration. Please check your network and try again.';
         if (msg.includes('verified with OTP')) {
-          await sendOtpAndNavigate(cleanPhone, email.trim());
+          await sendOtpAndNavigate(cleanPhone);
           return;
         }
         const isConflict = msg.includes('already registered') || msg.includes('already exists') || msg.includes('Delivery') || msg.includes('Store') || msg.includes('Vendor');
@@ -543,10 +542,27 @@ export const S08_CreateAccountScreen: React.FC = () => {
         return;
       }
     } else {
-      await sendOtpAndNavigate(cleanPhone, email.trim());
+      await sendOtpAndNavigate(cleanPhone);
       return;
     }
   };
+
+  // Auto-complete registration immediately when returning from Mobile OTP Verification
+  const autoRegTriggeredRef = useRef(false);
+  useEffect(() => {
+    if (
+      !autoRegTriggeredRef.current &&
+      authVerificationId &&
+      (user as any)?.isOtpVerified &&
+      (tempRegistration as any)?.pendingAutoRegister &&
+      !isSubmitting &&
+      !showSuccessModal
+    ) {
+      autoRegTriggeredRef.current = true;
+      setTempRegistration({ ...(tempRegistration as any), pendingAutoRegister: false });
+      handleContinue();
+    }
+  }, [authVerificationId, (user as any)?.isOtpVerified, (tempRegistration as any)?.pendingAutoRegister]);
 
   const handleCopySponsorId = async () => {
     if (!registeredSponsorId) return;
@@ -1096,6 +1112,18 @@ export const S08_CreateAccountScreen: React.FC = () => {
             disabled={isSubmitting}
             style={styles.button}
           />
+
+          {/* Existing Account Sign In Shortcut */}
+          <TouchableOpacity
+            onPress={() => setActiveScreen('C06_MobileNumber')}
+            activeOpacity={0.75}
+            style={{ alignSelf: 'center', marginTop: 14, paddingVertical: 6 }}
+          >
+            <Text style={{ fontSize: 13, color: COLORS.textMuted, fontWeight: '600' }}>
+              Already have an account?{' '}
+              <Text style={{ color: COLORS.hotPink, fontWeight: '800' }}>Sign In</Text>
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <View />

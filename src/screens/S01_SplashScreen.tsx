@@ -54,30 +54,21 @@ export const S01_SplashScreen: React.FC = () => {
         if (authStateRef.current.isAuthenticated) {
           setActiveScreenRef.current('Blinkit_Home');
         } else {
-          // If launched via a fresh referral deep link while logged out, go straight to Create Account
+          // Capture Auto-Sponsor from deep link or Play Install Referrer, then open Registration directly
           const initialUrl = await Linking.getInitialURL().catch(() => null);
           const deepLinkCode = extractReferralCode(initialUrl);
           if (deepLinkCode) {
             await getAndCacheInstallReferrer().catch(() => null);
-            setActiveScreenRef.current('C08_CreateAccount');
-          } else if (isOnboardingDone) {
-            setActiveScreenRef.current('Blinkit_Home');
           } else {
-            // Retry up to 3 times on fresh install in case Play Install Referrer service binds slightly late
-            let refCode: string | null = null;
             for (let attempt = 0; attempt < 3; attempt++) {
-              refCode = await getAndCacheInstallReferrer(attempt > 0).catch(() => null);
+              const refCode = await getAndCacheInstallReferrer(attempt > 0).catch(() => null);
               if (refCode) break;
               if (attempt < 2) {
                 await new Promise((r) => setTimeout(r, 900));
               }
             }
-            if (refCode) {
-              setActiveScreenRef.current('C08_CreateAccount');
-            } else {
-              setActiveScreenRef.current('C02_Onboarding1');
-            }
           }
+          setActiveScreenRef.current('C08_CreateAccount');
         }
       } catch (e) {
         setActiveScreenRef.current('C02_Onboarding1');

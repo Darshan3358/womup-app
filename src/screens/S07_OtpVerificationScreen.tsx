@@ -71,17 +71,15 @@ export const S07_OtpVerificationScreen: React.FC = () => {
     }
   };
 
-  const isEmailAuth = Boolean(user.email && !user.phoneNumber && !user.phone);
-  const displayTarget = isEmailAuth
-    ? user.email
-    : user.phoneNumber || (user.phone ? `+91 ${user.phone}` : '+91 Mobile Number');
+  const displayTarget =
+    user.phoneNumber || (user.phone ? `+91 ${user.phone}` : '+91 Mobile Number');
 
   const handleResend = async () => {
     if (resending || loading || timer > 0) return;
     setResending(true);
     setError('');
     setResendSuccess(false);
-    const target = isEmailAuth ? user.email : (user.phoneNumber || user.phone || '');
+    const target = user.phoneNumber || user.phone || '';
     try {
       if (target || authVerificationId) {
         const res = await AuthService.resendOtp(authVerificationId || undefined, target);
@@ -109,7 +107,7 @@ export const S07_OtpVerificationScreen: React.FC = () => {
         return;
       }
 
-      const target = isEmailAuth ? user.email : (user.phoneNumber || user.phone);
+      const target = user.phoneNumber || user.phone;
       const res = await AuthService.verifyOtp(authVerificationId, code, target);
       setLoading(false);
       if (res.success) {
@@ -140,7 +138,6 @@ export const S07_OtpVerificationScreen: React.FC = () => {
             phoneNumber: res.phoneNumber || user.phoneNumber || '',
             phone: res.phone || user.phone || '',
             isOtpVerified: true,
-            justVerifiedOtp: true,
           } as any;
           setUser(nextUser);
           setActiveScreen('C08_CreateAccount');
@@ -165,48 +162,33 @@ export const S07_OtpVerificationScreen: React.FC = () => {
 
       {/* Main Form Info */}
       <View style={styles.content}>
-        <Text style={styles.title}>
-          {isEmailAuth ? 'Email Verification' : user.email ? 'Mobile & Email Verification' : 'Mobile Verification'}
-        </Text>
+        <Text style={styles.title}>Mobile Verification</Text>
         <Text style={styles.subtitle}>
-          {isEmailAuth
-            ? 'Enter the six-digit Verification Code sent to your registered email'
-            : user.email
-              ? 'Enter the six-digit Verification Code sent to your mobile number and email'
-              : 'Enter the six-digit Verification Code sent to your registered number'}
+          Enter the six-digit Verification Code sent to your registered mobile number
         </Text>
 
         {/* Verification Target Badge */}
         <View style={styles.sentBadge}>
-          <Ionicons name={isEmailAuth ? 'mail' : 'chatbubble-ellipses'} size={16} color="#059669" />
+          <Ionicons name="chatbubble-ellipses" size={16} color="#059669" />
           <Text style={styles.sentBadgeText}>
-            {isEmailAuth
-              ? 'Verification Code sent via Email to '
-              : user.email
-                ? 'Verification Code sent via SMS & Email to '
-                : 'Verification Code sent via SMS to '}
+            Verification Code sent via SMS to{' '}
             <Text style={styles.phoneBold}>{displayTarget}</Text>
-            {!isEmailAuth && user.email ? ` & ${user.email}` : ''}
           </Text>
         </View>
 
         {/* Change Target Link */}
         <TouchableOpacity onPress={goBack} style={styles.changePhoneBtn} activeOpacity={0.7}>
           <Ionicons name="pencil-outline" size={14} color={COLORS.hotPink} />
-          <Text style={styles.changePhoneText}>
-            {isEmailAuth ? 'Wrong email? Change email address' : 'Wrong number? Change mobile number'}
-          </Text>
+          <Text style={styles.changePhoneText}>Wrong number? Change mobile number</Text>
         </TouchableOpacity>
 
         {/* Default Mobile OTP Hint */}
-        {!isEmailAuth && (
-          <View style={styles.defaultOtpBanner}>
-            <Ionicons name="key-outline" size={15} color={COLORS.hotPink} />
-            <Text style={styles.defaultOtpText}>
-              OTP is <Text style={styles.defaultOtpCode}>123456</Text>
-            </Text>
-          </View>
-        )}
+        <View style={styles.defaultOtpBanner}>
+          <Ionicons name="key-outline" size={15} color={COLORS.hotPink} />
+          <Text style={styles.defaultOtpText}>
+            OTP is <Text style={styles.defaultOtpCode}>123456</Text>
+          </Text>
+        </View>
 
         {/* 6 OTP Digit Boxes */}
         <View style={styles.otpBoxesRow}>
