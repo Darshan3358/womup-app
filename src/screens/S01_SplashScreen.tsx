@@ -157,28 +157,4 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-    backgroundColor: '#FED2EB',
-  },
-  centerLogoContainer: {
-    flex: 1,
-    width: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginTop: 20,
-  },
-  logoImage: {
-    alignSelf: 'center',
-  },
-  bottomIllustrationContainer: {
-    width: '100%',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-  },
-  illustrationImage: {
-    width: '100%',
-    height: '100%',
-    maxWidth: 440,
-  },
 });
