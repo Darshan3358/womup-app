@@ -423,13 +423,18 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
                     value={
                       customer?.registeredPincode ||
                       customer?.deliveryPincode ||
+                      customer?.servicePincode ||
+                      customer?.areaPincode ||
+                      customer?.selectedPincode ||
                       customer?.customer_pincode ||
                       customer?.pincode ||
                       customer?.pinCode ||
                       customer?.postalCode ||
                       customer?.address?.pincode ||
+                      customer?.addresses?.[0]?.pincode ||
                       customer?.savedAddresses?.[0]?.pincode ||
                       customer?.kyc?.pincode ||
+                      (typeof customer?.address === 'string' && customer.address.match(/\b\d{6}\b/)?.[0]) ||
                       'N/A'
                     }
                   />
