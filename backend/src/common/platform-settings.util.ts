@@ -1,18 +1,4 @@
-export interface RegistrationLevelsConfig {
-  level1: number;
-  level2: number;
-  level3: number;
-  level4: number;
-  level5: number;
-  level6: number;
-  level7: number;
-}
-
-export interface InrLevelIncomeConfig {
-  level1: number;
-  level2: number;
-  level3: number;
-}
+export type DynamicLevelsConfig = Record<string, number>;
 
 export interface PlatformSettingsConfig {
   _id: string;
@@ -21,9 +7,9 @@ export interface PlatformSettingsConfig {
   monthlyCustomerPoints: number;
   pointsToInrRate: number;
   registrationCoinsEnabled: boolean;
-  registrationLevels: RegistrationLevelsConfig;
+  registrationLevels: DynamicLevelsConfig;
   inrLevelIncomeEnabled: boolean;
-  inrLevelIncome: InrLevelIncomeConfig;
+  inrLevelIncome: DynamicLevelsConfig;
   updatedAt?: Date;
 }
 
@@ -68,10 +54,66 @@ function toBoolean(val: any, fallback: boolean): boolean {
   return fallback;
 }
 
+function parseLevelNumber(key: string): number {
+  const match = /^level(\d+)$/i.exec(String(key || '').trim());
+  return match ? parseInt(match[1], 10) : Number.MAX_SAFE_INTEGER;
+}
+
+function sanitizeLevelsMap(rawMap: any, fallbackMap: DynamicLevelsConfig): DynamicLevelsConfig {
+  if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) {
+    return { ...fallbackMap };
+  }
+  const entries = Object.entries(rawMap)
+    .filter(([k]) => /^level\d+$/i.test(k.trim()))
+    .sort(([a], [b]) => parseLevelNumber(a) - parseLevelNumber(b));
+
+  if (entries.length === 0) {
+    return { ...fallbackMap };
+  }
+
+  const out: DynamicLevelsConfig = {};
+  for (const [k, v] of entries) {
+    const normalizedKey = `level${parseLevelNumber(k)}`;
+    out[normalizedKey] = toNonNegativeNumber(v, fallbackMap[normalizedKey] ?? 0);
+  }
+  return out;
+}
+
+export function extractSortedLevels(
+  levelsMap: DynamicLevelsConfig | undefined,
+): Array<{ level: number; key: string; value: number }> {
+  if (!levelsMap || typeof levelsMap !== 'object') return [];
+  return Object.entries(levelsMap)
+    .filter(([k]) => /^level\d+$/i.test(k.trim()))
+    .map(([k, v]) => ({
+      level: parseLevelNumber(k),
+      key: `level${parseLevelNumber(k)}`,
+      value: toNonNegativeNumber(v, 0),
+    }))
+    .sort((a, b) => a.level - b.level);
+}
+
 export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
   const d = DEFAULT_PLATFORM_SETTINGS;
-  const lv = raw?.registrationLevels || {};
-  const inrLv = raw?.inrLevelIncome || {};
+
+  // Support legacy top-level level1..level7 or inrLevel1..inrLevel3 if nested object absent
+  let rawReg = raw?.registrationLevels;
+  if (!rawReg && raw && Object.keys(raw).some((k) => /^level\d+$/i.test(k))) {
+    rawReg = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (/^level\d+$/i.test(k)) rawReg[k] = v;
+    }
+  }
+
+  let rawInr = raw?.inrLevelIncome;
+  if (!rawInr && raw && Object.keys(raw).some((k) => /^inrLevel\d+$/i.test(k))) {
+    rawInr = {};
+    for (const [k, v] of Object.entries(raw)) {
+      const m = /^inrLevel(\d+)$/i.exec(k);
+      if (m) rawInr[`level${m[1]}`] = v;
+    }
+  }
+
   return {
     _id: 'global',
     blueTickEligiblePoints: toNonNegativeNumber(raw?.blueTickEligiblePoints, d.blueTickEligiblePoints),
@@ -82,21 +124,9 @@ export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
     monthlyCustomerPoints: toNonNegativeNumber(raw?.monthlyCustomerPoints, d.monthlyCustomerPoints),
     pointsToInrRate: Math.max(0.01, toNonNegativeNumber(raw?.pointsToInrRate, d.pointsToInrRate)),
     registrationCoinsEnabled: toBoolean(raw?.registrationCoinsEnabled, d.registrationCoinsEnabled),
-    registrationLevels: {
-      level1: toNonNegativeNumber(lv.level1 ?? raw?.level1, d.registrationLevels.level1),
-      level2: toNonNegativeNumber(lv.level2 ?? raw?.level2, d.registrationLevels.level2),
-      level3: toNonNegativeNumber(lv.level3 ?? raw?.level3, d.registrationLevels.level3),
-      level4: toNonNegativeNumber(lv.level4 ?? raw?.level4, d.registrationLevels.level4),
-      level5: toNonNegativeNumber(lv.level5 ?? raw?.level5, d.registrationLevels.level5),
-      level6: toNonNegativeNumber(lv.level6 ?? raw?.level6, d.registrationLevels.level6),
-      level7: toNonNegativeNumber(lv.level7 ?? raw?.level7, d.registrationLevels.level7),
-    },
+    registrationLevels: sanitizeLevelsMap(rawReg, d.registrationLevels),
     inrLevelIncomeEnabled: toBoolean(raw?.inrLevelIncomeEnabled, d.inrLevelIncomeEnabled),
-    inrLevelIncome: {
-      level1: toNonNegativeNumber(inrLv.level1 ?? raw?.inrLevel1, d.inrLevelIncome.level1),
-      level2: toNonNegativeNumber(inrLv.level2 ?? raw?.inrLevel2, d.inrLevelIncome.level2),
-      level3: toNonNegativeNumber(inrLv.level3 ?? raw?.inrLevel3, d.inrLevelIncome.level3),
-    },
+    inrLevelIncome: sanitizeLevelsMap(rawInr, d.inrLevelIncome),
     updatedAt: raw?.updatedAt ? new Date(raw.updatedAt) : undefined,
   };
 }

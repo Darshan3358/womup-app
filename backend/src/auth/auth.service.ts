@@ -13,7 +13,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
-import { getPlatformSettings } from '../common/platform-settings.util';
+import { extractSortedLevels, getPlatformSettings } from '../common/platform-settings.util';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { OtpVerification, OtpVerificationDocument } from './schemas/otp.schema';
 import { RefreshToken, RefreshTokenDocument } from './schemas/refresh-token.schema';
@@ -1233,16 +1233,10 @@ export class AuthService {
       this.logger.log(`[Instant Referral Coins] Disabled by Admin Platform Settings; skipping for ${user.name}`);
       return;
     }
-    const lv = settings.registrationLevels;
-    const TIERS = [
-      { level: 1, coinIncome: lv.level1 },
-      { level: 2, coinIncome: lv.level2 },
-      { level: 3, coinIncome: lv.level3 },
-      { level: 4, coinIncome: lv.level4 },
-      { level: 5, coinIncome: lv.level5 },
-      { level: 6, coinIncome: lv.level6 },
-      { level: 7, coinIncome: lv.level7 },
-    ];
+    const TIERS = extractSortedLevels(settings.registrationLevels).map((t) => ({
+      level: t.level,
+      coinIncome: t.value,
+    }));
 
     let currentSponsorId: Types.ObjectId | undefined = user.referredBy || (user.isCompanySponsored ? undefined : user.sponsorId);
 

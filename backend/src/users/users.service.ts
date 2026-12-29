@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, Optional, Logger } 
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import * as crypto from 'crypto';
-import { getPlatformSettings } from '../common/platform-settings.util';
+import { extractSortedLevels, getPlatformSettings } from '../common/platform-settings.util';
 import { User, UserDocument } from './schemas/user.schema';
 import { Product, ProductDocument } from '../products/schemas/product.schema';
 import { IncomeTransaction, IncomeTransactionDocument } from './schemas/income-transaction.schema';
@@ -1617,13 +1617,17 @@ export class UsersService {
 
   async distributeKycRewards(user: any) {
     const platformSettings = await getPlatformSettings(this.userModel.db);
-    const inrLv = platformSettings.inrLevelIncome;
-    const regLv = platformSettings.registrationLevels;
-    const TIERS = [
-      { level: 1, appIncome: inrLv.level1, coinIncome: regLv.level1 },
-      { level: 2, appIncome: inrLv.level2, coinIncome: regLv.level2 },
-      { level: 3, appIncome: inrLv.level3, coinIncome: regLv.level3 },
-    ];
+    const inrMap = new Map(extractSortedLevels(platformSettings.inrLevelIncome).map((t) => [t.level, t.value]));
+    const regMap = new Map(extractSortedLevels(platformSettings.registrationLevels).map((t) => [t.level, t.value]));
+    const maxLevel = Math.max(0, ...inrMap.keys(), ...regMap.keys());
+    const TIERS = Array.from({ length: maxLevel }, (_, idx) => {
+      const level = idx + 1;
+      return {
+        level,
+        appIncome: inrMap.get(level) ?? 0,
+        coinIncome: regMap.get(level) ?? 0,
+      };
+    });
 
     let currentSponsorId: Types.ObjectId | undefined = user.referredBy || (user.isCompanySponsored ? undefined : user.sponsorId);
 

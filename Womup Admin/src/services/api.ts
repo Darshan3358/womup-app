@@ -2818,21 +2818,9 @@ export const ApiService = {
     monthlyCustomerPoints: number;
     pointsToInrRate: number;
     registrationCoinsEnabled?: boolean;
-    registrationLevels: {
-      level1: number;
-      level2: number;
-      level3: number;
-      level4: number;
-      level5: number;
-      level6: number;
-      level7: number;
-    };
+    registrationLevels: Record<string, number>;
     inrLevelIncomeEnabled?: boolean;
-    inrLevelIncome?: {
-      level1: number;
-      level2: number;
-      level3: number;
-    };
+    inrLevelIncome?: Record<string, number>;
   }): Promise<any> {
     try {
       const res = await fetch(`${NEST_API_BASE_URL}/admin/settings`, {

@@ -6684,8 +6684,9 @@ export class AdminRealtimeController {
   @ApiOperation({ summary: 'Update global platform settings and broadcast change' })
   async updatePlatformSettings(@Body() body: any) {
     const current = await loadPlatformSettings(this.db, true);
-    const lv = body?.registrationLevels || {};
-    const inrLv = body?.inrLevelIncome || {};
+    const hasRegObj = body?.registrationLevels && typeof body.registrationLevels === 'object';
+    const hasInrObj = body?.inrLevelIncome && typeof body.inrLevelIncome === 'object';
+
     const doc = mergePlatformSettings({
       blueTickEligiblePoints: body?.blueTickEligiblePoints ?? current.blueTickEligiblePoints,
       blueTickEligibleCustomerCount:
@@ -6694,22 +6695,10 @@ export class AdminRealtimeController {
       pointsToInrRate: body?.pointsToInrRate ?? current.pointsToInrRate,
       registrationCoinsEnabled:
         body?.registrationCoinsEnabled ?? current.registrationCoinsEnabled,
-      registrationLevels: {
-        level1: lv.level1 ?? body?.level1 ?? current.registrationLevels.level1,
-        level2: lv.level2 ?? body?.level2 ?? current.registrationLevels.level2,
-        level3: lv.level3 ?? body?.level3 ?? current.registrationLevels.level3,
-        level4: lv.level4 ?? body?.level4 ?? current.registrationLevels.level4,
-        level5: lv.level5 ?? body?.level5 ?? current.registrationLevels.level5,
-        level6: lv.level6 ?? body?.level6 ?? current.registrationLevels.level6,
-        level7: lv.level7 ?? body?.level7 ?? current.registrationLevels.level7,
-      },
+      registrationLevels: hasRegObj ? body.registrationLevels : current.registrationLevels,
       inrLevelIncomeEnabled:
         body?.inrLevelIncomeEnabled ?? current.inrLevelIncomeEnabled,
-      inrLevelIncome: {
-        level1: inrLv.level1 ?? body?.inrLevel1 ?? current.inrLevelIncome.level1,
-        level2: inrLv.level2 ?? body?.inrLevel2 ?? current.inrLevelIncome.level2,
-        level3: inrLv.level3 ?? body?.inrLevel3 ?? current.inrLevelIncome.level3,
-      },
+      inrLevelIncome: hasInrObj ? body.inrLevelIncome : current.inrLevelIncome,
       updatedAt: new Date(),
     });
 
