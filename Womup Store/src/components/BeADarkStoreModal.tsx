@@ -120,20 +120,38 @@ export const BeADarkStoreModal: React.FC<BeADarkStoreModalProps> = ({ visible, o
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/be-a-dark-store`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: name.trim(),
-          mobile: cleanMobile,
-          city: city.trim(),
-          pincode: pincode.replace(/\D/g, '').slice(0, 6),
-          categoryId,
-          categoryName: categoryName.trim(),
-          email: email.trim().toLowerCase(),
-        }),
-      });
-      const data = await res.json();
+      const PROD_STORE_BASE = 'https://womup-app-uquz.onrender.com/api/v1/store';
+      const urls = [
+        `${API_BASE_URL}/be-a-dark-store`,
+        ...(API_BASE_URL !== PROD_STORE_BASE ? [`${PROD_STORE_BASE}/be-a-dark-store`] : []),
+      ];
+      let data: any = null;
+      let lastErr: any = null;
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: name.trim(),
+              mobile: cleanMobile,
+              city: city.trim(),
+              pincode: pincode.replace(/\D/g, '').slice(0, 6),
+              categoryId,
+              categoryName: categoryName.trim(),
+              email: email.trim().toLowerCase(),
+            }),
+          });
+          data = await res.json();
+          break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (!data) {
+        setErrorMsg(lastErr?.message || 'Network error. Please try again.');
+        return;
+      }
       if (!data?.success) {
         setErrorMsg(data?.message || 'Unable to submit request.');
         return;
@@ -152,9 +170,26 @@ export const BeADarkStoreModal: React.FC<BeADarkStoreModalProps> = ({ visible, o
     setErrorMsg(null);
     setStatusResult(null);
     try {
-      const res = await fetch(`${API_BASE_URL}/be-a-dark-store/status?query=${encodeURIComponent(statusQuery.trim())}`);
-      const data = await res.json();
-      if (!data?.success) {
+      const PROD_STORE_BASE = 'https://womup-app-uquz.onrender.com/api/v1/store';
+      const q = encodeURIComponent(statusQuery.trim());
+      const urls = [
+        `${API_BASE_URL}/be-a-dark-store/status?query=${q}`,
+        ...(API_BASE_URL !== PROD_STORE_BASE ? [`${PROD_STORE_BASE}/be-a-dark-store/status?query=${q}`] : []),
+      ];
+      let data: any = null;
+      let lastErr: any = null;
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          data = await res.json();
+          break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      if (!data) {
+        setErrorMsg(lastErr?.message || 'Failed checking status.');
+      } else if (!data?.success) {
         setErrorMsg(data?.message || 'No request found.');
       } else {
         setStatusResult(data.request);
