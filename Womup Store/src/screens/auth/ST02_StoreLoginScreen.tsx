@@ -25,20 +25,31 @@ export const ST02_StoreLoginScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [registrationEnabled, setRegistrationEnabled] = useState(true);
+  const [registrationEnabled, setRegistrationEnabled] = useState(false);
   const [beDarkStoreVisible, setBeDarkStoreVisible] = useState(false);
 
   useEffect(() => {
     let active = true;
     const apiRoot = API_BASE_URL.replace(/\/store$/, '');
-    fetch(`${apiRoot}/settings/public`)
-      .then((r) => r.json())
-      .then((res) => {
-        if (active && res?.data && typeof res.data.darkStoreRegistrationEnabled === 'boolean') {
-          setRegistrationEnabled(res.data.darkStoreRegistrationEnabled);
-        }
-      })
-      .catch(() => {});
+    const PROD_API_ROOT = 'https://womup-app-uquz.onrender.com/api/v1';
+    const urls = [
+      `${apiRoot}/settings/public`,
+      ...(apiRoot !== PROD_API_ROOT ? [`${PROD_API_ROOT}/settings/public`] : []),
+    ];
+
+    (async () => {
+      for (const url of urls) {
+        try {
+          const r = await fetch(url);
+          const res = await r.json();
+          if (active && res?.data && typeof res.data.darkStoreRegistrationEnabled === 'boolean') {
+            setRegistrationEnabled(res.data.darkStoreRegistrationEnabled);
+            return;
+          }
+        } catch {}
+      }
+    })();
+
     return () => {
       active = false;
     };
@@ -218,28 +229,27 @@ export const ST02_StoreLoginScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Footer Registration Link & Be a Dark Store Button (controlled by Admin Dark Store Registration toggle) */}
-        {registrationEnabled && (
-          <>
-            <TouchableOpacity
-              onPress={() => setBeDarkStoreVisible(true)}
-              style={styles.beDarkStoreBtn}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="storefront-outline" size={16} color="#FF3B98" />
-              <Text style={styles.beDarkStoreText}>Be a Dark Store</Text>
-            </TouchableOpacity>
+        {/* Be a Dark Store Enquiry Button (always available for new store leads) */}
+        <TouchableOpacity
+          onPress={() => setBeDarkStoreVisible(true)}
+          style={styles.beDarkStoreBtn}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="storefront-outline" size={16} color="#FF3B98" />
+          <Text style={styles.beDarkStoreText}>Be a Dark Store</Text>
+        </TouchableOpacity>
 
-            <View style={styles.footerRow}>
-              <Text style={styles.footerText}>Don't have an account? </Text>
-              <TouchableOpacity
-                onPress={() => setAuthStep('REGISTER')}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.registerLink}>Register</Text>
-              </TouchableOpacity>
-            </View>
-          </>
+        {/* Footer Registration Link (only shown when Admin Dark Store Registration toggle is ON) */}
+        {registrationEnabled && (
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>Don't have an account? </Text>
+            <TouchableOpacity
+              onPress={() => setAuthStep('REGISTER')}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.registerLink}>Register</Text>
+            </TouchableOpacity>
+          </View>
         )}
 
         <BeADarkStoreModal

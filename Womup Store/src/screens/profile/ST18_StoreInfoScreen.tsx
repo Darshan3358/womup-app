@@ -14,19 +14,30 @@ import { API_BASE_URL } from '../../services/storeApi';
 
 export const ST18_StoreInfoScreen: React.FC = () => {
   const { store, staff, setSubScreen } = useStore();
-  const [profileEditEnabled, setProfileEditEnabled] = useState(true);
+  const [profileEditEnabled, setProfileEditEnabled] = useState(false);
 
   useEffect(() => {
     let active = true;
     const apiRoot = API_BASE_URL.replace(/\/store$/, '');
-    fetch(`${apiRoot}/settings/public`)
-      .then((r) => r.json())
-      .then((res) => {
-        if (active && res?.data && typeof res.data.darkStoreProfileEditEnabled === 'boolean') {
-          setProfileEditEnabled(res.data.darkStoreProfileEditEnabled);
-        }
-      })
-      .catch(() => {});
+    const PROD_API_ROOT = 'https://womup-app-uquz.onrender.com/api/v1';
+    const urls = [
+      `${apiRoot}/settings/public`,
+      ...(apiRoot !== PROD_API_ROOT ? [`${PROD_API_ROOT}/settings/public`] : []),
+    ];
+
+    (async () => {
+      for (const url of urls) {
+        try {
+          const r = await fetch(url);
+          const res = await r.json();
+          if (active && res?.data && typeof res.data.darkStoreProfileEditEnabled === 'boolean') {
+            setProfileEditEnabled(res.data.darkStoreProfileEditEnabled);
+            return;
+          }
+        } catch {}
+      }
+    })();
+
     return () => {
       active = false;
     };
