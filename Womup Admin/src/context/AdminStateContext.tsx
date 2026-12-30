@@ -34,6 +34,7 @@ export type ActiveTab =
   | 'Staff'
   | 'Marketing'
   | 'Stores'
+  | 'DarkStoreRequests'
   | 'Vendors'
   | 'VendorRequests'
   | 'Locations'

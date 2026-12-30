@@ -7024,6 +7024,220 @@ export class AdminRealtimeController {
   }
 
   // =========================================================================
+  // BE A DARK STORE (PUBLIC ENQUIRY + ADMIN LEAD MANAGEMENT)
+  // =========================================================================
+  @Post(['api/v1/store/be-a-dark-store', 'api/store/be-a-dark-store', 'store/be-a-dark-store'])
+  async submitBeADarkStoreRequest(@Body() body: any) {
+    try {
+      const db = this.db;
+      const name = String(body?.name || '').trim();
+      const rawMobile = String(body?.mobile || '').replace(/\D/g, '').slice(-10);
+      const email = String(body?.email || '').trim().toLowerCase();
+      const city = String(body?.city || '').trim();
+      const pincode = String(body?.pincode || '').replace(/\D/g, '').slice(0, 6);
+      const categoryName = String(body?.categoryName || '').trim();
+      const categoryId = String(body?.categoryId || '').trim();
+
+      if (name.length < 2) {
+        return { success: false, message: 'Please enter your full name (min 2 characters).' };
+      }
+      if (!/^\d{10}$/.test(rawMobile)) {
+        return { success: false, message: 'Please enter a valid 10-digit mobile number.' };
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return { success: false, message: 'Please enter a valid email address.' };
+      }
+      if (!city) {
+        return { success: false, message: 'Please enter your city.' };
+      }
+      if (!/^\d{6}$/.test(pincode)) {
+        return { success: false, message: 'Please enter a valid 6-digit pincode.' };
+      }
+      if (!categoryName) {
+        return { success: false, message: 'Please select a business category.' };
+      }
+
+      const phoneRegex = new RegExp(`${rawMobile}$`);
+      const existingStore = await db.collection('stores').findOne({
+        $or: [
+          { phone: phoneRegex },
+          { managerPhone: phoneRegex },
+          { email },
+        ],
+      });
+      if (existingStore) {
+        return {
+          success: false,
+          code: 'ALREADY_STORE',
+          message: 'You are already a registered Dark Store, please login.',
+        };
+      }
+
+      const existingReq = await db.collection('store_requests').findOne({
+        status: { $in: ['PENDING', 'CONTACTED'] },
+        $or: [{ mobile: rawMobile }, { email }],
+      });
+      if (existingReq) {
+        return {
+          success: false,
+          code: 'ALREADY_PENDING',
+          message: 'Your Dark Store request is already pending. Our Admin team will contact you shortly.',
+          request: existingReq,
+        };
+      }
+
+      const requestId = `DREQ-${Math.floor(100000 + Math.random() * 900000)}`;
+      const now = new Date();
+      const doc: any = {
+        requestId,
+        name,
+        mobile: rawMobile,
+        email,
+        city,
+        pincode,
+        categoryId,
+        categoryName,
+        status: 'PENDING',
+        adminNotes: '',
+        reviewedBy: '',
+        reviewedAt: null,
+        convertedStoreId: '',
+        createdAt: now,
+        updatedAt: now,
+      };
+      const ins = await db.collection('store_requests').insertOne(doc);
+      const saved = { ...doc, _id: ins.insertedId.toString(), id: ins.insertedId.toString() };
+
+      try {
+        (this as any).trackingGateway?.server?.emit('new_dark_store_request', saved);
+      } catch {}
+
+      return {
+        success: true,
+        message: 'Thank you! Your Dark Store request has been submitted. Our Admin team will contact you shortly.',
+        request: saved,
+      };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Failed to submit Dark Store request' };
+    }
+  }
+
+  @Get(['api/v1/store/be-a-dark-store/status', 'api/store/be-a-dark-store/status', 'store/be-a-dark-store/status'])
+  async checkBeADarkStoreStatus(@Query('query') query?: string) {
+    try {
+      const db = this.db;
+      const q = String(query || '').trim();
+      if (!q) return { success: false, message: 'Enter mobile number, email, or request ID to check status.' };
+      const digits = q.replace(/\D/g, '').slice(-10);
+      const doc = await db.collection('store_requests').findOne(
+        {
+          $or: [
+            ...(digits.length === 10 ? [{ mobile: digits }] : []),
+            { email: q.toLowerCase() },
+            { requestId: q.toUpperCase() },
+          ],
+        },
+        { sort: { createdAt: -1 } },
+      );
+      if (!doc) return { success: false, message: 'No Dark Store request found for that mobile/email.' };
+      return {
+        success: true,
+        request: { ...doc, id: doc._id.toString(), _id: doc._id.toString() },
+      };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Failed checking status' };
+    }
+  }
+
+  @Get(['api/v1/admin/store-requests', 'api/admin/store-requests', 'admin/store-requests'])
+  async getAdminStoreRequests(
+    @Query('status') status?: string,
+    @Query('city') city?: string,
+    @Query('category') category?: string,
+    @Query('search') search?: string,
+  ) {
+    try {
+      const db = this.db;
+      const filter: any = {};
+      if (status && status !== 'ALL') filter.status = status.toUpperCase();
+      if (city && city !== 'ALL') filter.city = { $regex: `^${city.trim()}$`, $options: 'i' };
+      if (category && category !== 'ALL') filter.categoryName = { $regex: `^${category.trim()}$`, $options: 'i' };
+      if (search && search.trim()) {
+        const q = search.trim();
+        filter.$or = [
+          { requestId: { $regex: q, $options: 'i' } },
+          { name: { $regex: q, $options: 'i' } },
+          { mobile: { $regex: q, $options: 'i' } },
+          { email: { $regex: q, $options: 'i' } },
+          { city: { $regex: q, $options: 'i' } },
+          { pincode: { $regex: q, $options: 'i' } },
+          { categoryName: { $regex: q, $options: 'i' } },
+        ];
+      }
+
+      const [requests, allForCounts] = await Promise.all([
+        db.collection('store_requests').find(filter).sort({ createdAt: -1 }).limit(300).toArray(),
+        db.collection('store_requests').find({}, { projection: { status: 1 } }).toArray(),
+      ]);
+
+      const counts = { total: allForCounts.length, pending: 0, contacted: 0, approved: 0, rejected: 0 };
+      for (const r of allForCounts) {
+        const st = String(r.status || 'PENDING').toUpperCase();
+        if (st === 'PENDING') counts.pending++;
+        else if (st === 'CONTACTED') counts.contacted++;
+        else if (st === 'APPROVED') counts.approved++;
+        else if (st === 'REJECTED') counts.rejected++;
+      }
+
+      return {
+        success: true,
+        counts,
+        requests: requests.map((r: any) => ({ ...r, id: r._id.toString(), _id: r._id.toString() })),
+      };
+    } catch (err: any) {
+      return { success: false, requests: [], error: err.message };
+    }
+  }
+
+  @Patch(['api/v1/admin/store-requests/:id/status', 'api/admin/store-requests/:id/status', 'admin/store-requests/:id/status'])
+  async updateAdminStoreRequestStatus(
+    @Param('id') id: string,
+    @Body() body: { status?: string; adminNotes?: string; reviewedBy?: string; convertedStoreId?: string },
+  ) {
+    try {
+      const db = this.db;
+      if (!Types.ObjectId.isValid(id)) return { success: false, message: 'Invalid request ID' };
+      const update: any = { updatedAt: new Date() };
+      if (body.status) update.status = body.status.toUpperCase();
+      if (body.adminNotes !== undefined) update.adminNotes = body.adminNotes;
+      if (body.reviewedBy) update.reviewedBy = body.reviewedBy;
+      if (body.convertedStoreId) update.convertedStoreId = body.convertedStoreId;
+      update.reviewedAt = new Date();
+
+      await db.collection('store_requests').updateOne({ _id: new Types.ObjectId(id) }, { $set: update });
+      const updated = await db.collection('store_requests').findOne({ _id: new Types.ObjectId(id) });
+      return {
+        success: true,
+        request: updated ? { ...updated, id: updated._id.toString(), _id: updated._id.toString() } : null,
+      };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Failed updating request' };
+    }
+  }
+
+  @Delete(['api/v1/admin/store-requests/:id', 'api/admin/store-requests/:id', 'admin/store-requests/:id'])
+  async deleteAdminStoreRequest(@Param('id') id: string) {
+    try {
+      const db = this.db;
+      if (!Types.ObjectId.isValid(id)) return { success: false, message: 'Invalid request ID' };
+      await db.collection('store_requests').deleteOne({ _id: new Types.ObjectId(id) });
+      return { success: true, message: 'Dark Store request deleted' };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Failed deleting request' };
+    }
+  }
+
+  // =========================================================================
   // VENDOR, DARK STORE & RIDER SUPPORT TICKETS (ADMIN)
   // =========================================================================
   @Get([

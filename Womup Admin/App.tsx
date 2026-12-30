@@ -20,6 +20,7 @@ import { MarketingScreen } from './src/screens/MarketingScreen';
 import { StoresManagementScreen } from './src/screens/StoresManagementScreen';
 import { VendorsManagementScreen } from './src/screens/VendorsManagementScreen';
 import { VendorRequestsScreen } from './src/screens/VendorRequestsScreen';
+import { DarkStoreRequestsScreen } from './src/screens/DarkStoreRequestsScreen';
 import { LocationManagementScreen } from './src/screens/LocationManagementScreen';
 import { CategoryManagementScreen } from './src/screens/CategoryManagementScreen';
 import { PayoutRatesScreen } from './src/screens/PayoutRatesScreen';
@@ -145,6 +146,8 @@ const MainApp: React.FC = () => {
         return <MarketingScreen />;
       case 'Stores':
         return <StoresManagementScreen />;
+      case 'DarkStoreRequests':
+        return <DarkStoreRequestsScreen />;
       case 'Vendors':
         return <VendorsManagementScreen />;
       case 'VendorRequests':

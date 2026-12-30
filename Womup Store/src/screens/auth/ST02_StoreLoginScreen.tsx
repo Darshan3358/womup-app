@@ -17,6 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useStore } from '../../context/StoreContext';
 import { COLORS, GRADIENTS } from '../../theme/colors';
 import { API_BASE_URL } from '../../services/storeApi';
+import { BeADarkStoreModal } from '../../components/BeADarkStoreModal';
 
 export const ST02_StoreLoginScreen: React.FC = () => {
   const { loginWithStoreCredentials, isLoading, error, setAuthStep } = useStore();
@@ -25,6 +26,7 @@ export const ST02_StoreLoginScreen: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [registrationEnabled, setRegistrationEnabled] = useState(true);
+  const [beDarkStoreVisible, setBeDarkStoreVisible] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -216,18 +218,34 @@ export const ST02_StoreLoginScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Footer Registration Link (controlled by Admin Dark Store Registration toggle) */}
+        {/* Footer Registration Link & Be a Dark Store Button (controlled by Admin Dark Store Registration toggle) */}
         {registrationEnabled && (
-          <View style={styles.footerRow}>
-            <Text style={styles.footerText}>Don't have an account? </Text>
+          <>
             <TouchableOpacity
-              onPress={() => setAuthStep('REGISTER')}
-              activeOpacity={0.7}
+              onPress={() => setBeDarkStoreVisible(true)}
+              style={styles.beDarkStoreBtn}
+              activeOpacity={0.8}
             >
-              <Text style={styles.registerLink}>Register</Text>
+              <Ionicons name="storefront-outline" size={16} color="#FF3B98" />
+              <Text style={styles.beDarkStoreText}>Be a Dark Store</Text>
             </TouchableOpacity>
-          </View>
+
+            <View style={styles.footerRow}>
+              <Text style={styles.footerText}>Don't have an account? </Text>
+              <TouchableOpacity
+                onPress={() => setAuthStep('REGISTER')}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.registerLink}>Register</Text>
+              </TouchableOpacity>
+            </View>
+          </>
         )}
+
+        <BeADarkStoreModal
+          visible={beDarkStoreVisible}
+          onClose={() => setBeDarkStoreVisible(false)}
+        />
 
         {/* Subtle Decorative Wave at Bottom */}
         <View style={styles.bottomWaveContainer}>
@@ -391,11 +409,29 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.5,
   },
+  beDarkStoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 18,
+    paddingVertical: 13,
+    paddingHorizontal: 20,
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: '#FF3B98',
+    backgroundColor: '#FFF1F7',
+  },
+  beDarkStoreText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FF3B98',
+  },
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 28,
+    marginTop: 18,
     marginBottom: 16,
   },
   footerText: {

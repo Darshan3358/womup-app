@@ -18,8 +18,9 @@ import { ApiService, API_BASE_URL } from '../../services/api';
 interface CreateDarkStoreModalProps {
   visible: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (createdStore?: any) => void;
   editingStore?: any | null;
+  prefillRequest?: any | null;
 }
 
 type StoreDocKey =
@@ -30,7 +31,7 @@ type StoreDocKey =
   | 'panCardImage'
   | 'businessCardImage';
 
-const STORE_CATEGORIES = ['Grocery', 'Fresh', 'Micro-Hub', 'Supermarket', 'Express 9-Min'];
+const DEFAULT_STORE_CATEGORIES = ['Grocery', 'Fresh', 'Micro-Hub', 'Supermarket', 'Express 9-Min'];
 const WORKING_DAYS_OPTIONS = ['Mon-Sun', 'Mon-Sat', 'Mon-Fri'];
 
 export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
@@ -38,6 +39,7 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
   onClose,
   onSaved,
   editingStore,
+  prefillRequest,
 }) => {
   const isEditing = Boolean(editingStore);
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
@@ -45,6 +47,7 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [uploadingKey, setUploadingKey] = useState<StoreDocKey | null>(null);
   const [linkMode, setLinkMode] = useState<Record<string, boolean>>({});
+  const [storeCategories, setStoreCategories] = useState<string[]>(DEFAULT_STORE_CATEGORIES);
   const [areas, setAreas] = useState<{ id: string; name: string; cityName?: string; pincodes?: string[]; centerLat?: number; centerLng?: number }[]>([]);
 
   // Step 1: Basic Info
@@ -98,6 +101,14 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
     if (!visible) return;
     setStep(1);
     setErrorMsg(null);
+    fetch(`${API_BASE_URL}/api/v1/categories`)
+      .then((r) => r.json())
+      .then((res) => {
+        const raw = Array.isArray(res?.data) ? res.data : Array.isArray(res?.categories) ? res.categories : Array.isArray(res) ? res : [];
+        const names = raw.filter((c: any) => c && c.isActive !== false && c.name).map((c: any) => String(c.name));
+        if (names.length > 0) setStoreCategories(names);
+      })
+      .catch(() => {});
     fetch(`${API_BASE_URL}/api/v1/location/areas`)
       .then((r) => r.json())
       .then((res) => {
@@ -153,25 +164,25 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
         businessCardImage: s.businessCardImage || '',
       });
     } else {
-      setBusinessName('');
-      setName('');
+      setBusinessName(prefillRequest?.name ? `${prefillRequest.name} Store` : '');
+      setName(prefillRequest?.name ? `${prefillRequest.name} Hub` : '');
       setCode(`HUB-${Math.floor(100 + Math.random() * 900)}`);
-      setStoreCategory('Grocery');
+      setStoreCategory(prefillRequest?.categoryName || 'Grocery');
       setDescription('');
       setStatus('ACTIVE');
       setCountry('India');
       setStateName('Gujarat');
-      setCity('Ahmedabad');
+      setCity(prefillRequest?.city || 'Ahmedabad');
       setAreaId('');
       setOperatingArea('');
       setAddress('');
-      setPincode('');
+      setPincode(prefillRequest?.pincode || '');
       setLatitude('23.0225');
       setLongitude('72.5714');
-      setContactPersonName('');
-      setPhone('');
+      setContactPersonName(prefillRequest?.name || '');
+      setPhone((prefillRequest?.mobile || '').replace(/^\+91\s*/, ''));
       setAltPhone('');
-      setEmail('');
+      setEmail(prefillRequest?.email || '');
       setLandline('');
       setOpeningTime('07:00 AM');
       setClosingTime('11:00 PM');
@@ -358,7 +369,7 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
         setErrorMsg(res?.error || (res as any)?.message || 'Failed saving dark store');
         return;
       }
-      onSaved();
+      onSaved(res?.data || res);
       onClose();
     } catch (e: any) {
       setErrorMsg(e?.message || 'Failed saving dark store');
@@ -468,7 +479,7 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
                 <View>
                   <Text style={styles.label}>Dark Store Category</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                    {STORE_CATEGORIES.map((c) => (
+                    {storeCategories.map((c) => (
                       <TouchableOpacity key={c} onPress={() => setStoreCategory(c)} style={[styles.chip, storeCategory === c && styles.chipActive]}>
                         <Text style={[styles.chipText, storeCategory === c && styles.chipTextActive]}>{c}</Text>
                       </TouchableOpacity>
