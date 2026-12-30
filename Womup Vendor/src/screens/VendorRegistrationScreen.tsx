@@ -85,6 +85,8 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
   const [mobile, setMobile] = useState('');
   const [altMobile, setAltMobile] = useState('');
   const [email, setEmail] = useState('');
+  const [customerDiscountPercent, setCustomerDiscountPercent] = useState('10');
+  const [companyDiscountPercent, setCompanyDiscountPercent] = useState('2');
   const [sendingOtp, setSendingOtp] = useState(false);
 
   // ── Step 2: OTP Verification ──
@@ -105,6 +107,8 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
   const [pincode, setPincode] = useState('');
   const [lat, setLat] = useState('23.1288');
   const [lng, setLng] = useState('72.5507');
+  const [openingTime, setOpeningTime] = useState('8:00 AM');
+  const [closingTime, setClosingTime] = useState('9:00 PM');
 
   // ── Step 4: KYC Documents ──
   const [aadharNo, setAadharNo] = useState('');
@@ -112,6 +116,7 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
   const [aadharBack, setAadharBack] = useState('');
   const [gstNo, setGstNo] = useState('');
   const [gstCert, setGstCert] = useState('');
+  const [panNumber, setPanNumber] = useState('');
   const [panCard, setPanCard] = useState('');
   const [tradeLicense, setTradeLicense] = useState('');
   const [cancelledCheque, setCancelledCheque] = useState('');
@@ -442,6 +447,11 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
       mobile: `+91${cleanMobile}`,
       alternateMobile: altMobile.trim() ? `+91${altMobile.replace(/\D/g, '').slice(-10)}` : '',
       email: email.trim().toLowerCase(),
+      customerDiscountPercent: Number(customerDiscountPercent) || 10,
+      companyDiscountPercent: Number(companyDiscountPercent) || 2,
+      openingTime: openingTime.trim() || '8:00 AM',
+      closingTime: closingTime.trim() || '9:00 PM',
+      panNumber: panNumber.trim().toUpperCase(),
       address: address.trim(),
       landmark: landmark.trim(),
       countryId: country === 'India' ? 'IN' : country,
@@ -717,6 +727,31 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
                 />
               </View>
 
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <Text style={styles.label}>Customer Discount (%) *</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={customerDiscountPercent}
+                    onChangeText={setCustomerDiscountPercent}
+                    placeholder="10"
+                    placeholderTextColor="#64748B"
+                    keyboardType="decimal-pad"
+                  />
+                </View>
+                <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <Text style={styles.label}>Company Discount (%) *</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={companyDiscountPercent}
+                    onChangeText={setCompanyDiscountPercent}
+                    placeholder="2"
+                    placeholderTextColor="#64748B"
+                    keyboardType="decimal-pad"
+                  />
+                </View>
+              </View>
+
               <TouchableOpacity
                 style={styles.primaryBtn}
                 onPress={handleStep1SendOtp}
@@ -877,6 +912,29 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
               </View>
 
               {/* ───────────────────────────── */}
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <Text style={styles.label}>Opening Time *</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={openingTime}
+                    onChangeText={setOpeningTime}
+                    placeholder="8:00 AM"
+                    placeholderTextColor="#64748B"
+                  />
+                </View>
+                <View style={[styles.inputGroup, { flex: 1 }]}>
+                  <Text style={styles.label}>Closing Time *</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={closingTime}
+                    onChangeText={setClosingTime}
+                    placeholder="9:00 PM"
+                    placeholderTextColor="#64748B"
+                  />
+                </View>
+              </View>
+
               <View style={styles.mapDivider} />
 
               <View style={styles.sectionHeader}>
@@ -974,6 +1032,19 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
                 value={gstCert}
                 onUploadComplete={setGstCert}
               />
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>PAN Card Number *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={panNumber}
+                  onChangeText={setPanNumber}
+                  placeholder="ABCDE1234F"
+                  placeholderTextColor="#64748B"
+                  autoCapitalize="characters"
+                  maxLength={10}
+                />
+              </View>
 
               <FileUploadField
                 label="PAN Card Image"

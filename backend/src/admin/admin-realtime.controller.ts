@@ -6752,6 +6752,10 @@ export class AdminRealtimeController {
         body?.womupMoneyEarnPercent ?? current.womupMoneyEarnPercent,
       appThemeColor:
         body?.appThemeColor ?? current.appThemeColor,
+      vendorRegistrationEnabled:
+        body?.vendorRegistrationEnabled ?? current.vendorRegistrationEnabled,
+      vendorProfileEditEnabled:
+        body?.vendorProfileEditEnabled ?? current.vendorProfileEditEnabled,
       updatedAt: new Date(),
     });
 
@@ -6773,6 +6777,234 @@ export class AdminRealtimeController {
       message: 'Settings saved and broadcasted successfully',
       data: doc,
     };
+  }
+
+
+  // =========================================================================
+  // VENDOR, DARK STORE & RIDER SUPPORT TICKETS (ADMIN)
+  // =========================================================================
+  @Get([
+    'api/v1/admin/support/vendor-darkstore',
+    'api/admin/support/vendor-darkstore',
+    'admin/support/vendor-darkstore',
+  ])
+  async getVendorDarkStoreSupportTickets(
+    @Query('status') status?: string,
+    @Query('role') role?: string,
+    @Query('search') search?: string,
+  ) {
+    try {
+      const db = this.db;
+      const filter: any = {
+        $or: [
+          { role: { $in: ['VENDOR', 'DARK_STORE'] } },
+          { entityCode: { $regex: /^VND|^STR/i } },
+          { category: { $regex: /vendor|dark store|billing|qr|settlement|payout|inventory/i } },
+        ],
+      };
+      if (role && role !== 'ALL') {
+        filter.role = role.toUpperCase();
+      }
+      if (status && status !== 'ALL') {
+        filter.status = status.toUpperCase();
+      }
+      if (search && search.trim()) {
+        const q = search.trim();
+        filter.$and = [
+          {
+            $or: [
+              { ticketNumber: { $regex: q, $options: 'i' } },
+              { customerName: { $regex: q, $options: 'i' } },
+              { customerPhone: { $regex: q, $options: 'i' } },
+              { subject: { $regex: q, $options: 'i' } },
+              { entityCode: { $regex: q, $options: 'i' } },
+              { storeName: { $regex: q, $options: 'i' } },
+            ],
+          },
+        ];
+      }
+      const tickets = await db
+        .collection('customer_support_tickets')
+        .find(filter)
+        .sort({ createdAt: -1 })
+        .limit(200)
+        .toArray();
+      return {
+        success: true,
+        tickets: tickets.map((t: any) => ({ ...t, id: t._id.toString(), _id: t._id.toString() })),
+      };
+    } catch (err: any) {
+      return { success: false, tickets: [], error: err.message };
+    }
+  }
+
+  @Patch([
+    'api/v1/admin/support/vendor-darkstore/:id',
+    'api/admin/support/vendor-darkstore/:id',
+    'admin/support/vendor-darkstore/:id',
+  ])
+  async updateVendorDarkStoreTicket(
+    @Param('id') id: string,
+    @Body() body: { status?: string; adminResponse?: string; resolvedBy?: string },
+  ) {
+    try {
+      const db = this.db;
+      if (!Types.ObjectId.isValid(id)) {
+        return { success: false, message: 'Invalid ticket ID' };
+      }
+      const update: any = { updatedAt: new Date() };
+      if (body.status) update.status = body.status.toUpperCase();
+      if (body.adminResponse !== undefined) update.adminResponse = body.adminResponse;
+      if (body.resolvedBy) update.resolvedBy = body.resolvedBy;
+      if (update.status === 'RESOLVED' || update.status === 'CLOSED') {
+        update.resolvedAt = new Date();
+      }
+      await db.collection('customer_support_tickets').updateOne(
+        { _id: new Types.ObjectId(id) },
+        { $set: update },
+      );
+      const updated = await db.collection('customer_support_tickets').findOne({ _id: new Types.ObjectId(id) });
+      try {
+        (this as any).trackingGateway?.server?.emit('support:ticket_updated', updated);
+      } catch {}
+      return { success: true, ticket: updated };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  @Get([
+    'api/v1/admin/support/riders',
+    'api/admin/support/riders',
+    'admin/support/riders',
+  ])
+  async getRiderSupportTickets(
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    try {
+      const db = this.db;
+      const riderFilter: any = {};
+      if (status && status !== 'ALL') riderFilter.status = status.toUpperCase();
+
+      const rawRiderTickets = await db
+        .collection('supporttickets')
+        .find(riderFilter)
+        .sort({ createdAt: -1 })
+        .limit(150)
+        .toArray();
+
+      const riderIds = rawRiderTickets
+        .map((t: any) => t.riderId)
+        .filter((id: any) => id && Types.ObjectId.isValid(String(id)))
+        .map((id: any) => new Types.ObjectId(String(id)));
+
+      const riders = riderIds.length > 0
+        ? await db.collection('delivery_partners').find({ _id: { $in: riderIds } }).toArray()
+        : [];
+      const riderMap = new Map(riders.map((r: any) => [r._id.toString(), r]));
+
+      const mappedRiderTickets = rawRiderTickets.map((t: any) => {
+        const rider: any = t.riderId ? riderMap.get(String(t.riderId)) : null;
+        return {
+          id: t._id.toString(),
+          _id: t._id.toString(),
+          ticketNumber: `RDR-${t._id.toString().slice(-6).toUpperCase()}`,
+          role: 'RIDER',
+          riderName: rider?.name || rider?.fullName || 'Delivery Partner',
+          riderPhone: rider?.phone || rider?.mobile || '',
+          riderCode: rider?.partnerCode || rider?.code || '',
+          category: t.category || 'Rider Issue',
+          subject: t.category || 'Rider Support',
+          message: t.description || t.message || '',
+          status: (t.status || 'OPEN').toUpperCase(),
+          adminResponse: t.adminResponse || '',
+          resolvedBy: t.resolvedBy || '',
+          createdAt: t.createdAt || new Date(),
+          sourceCollection: 'supporttickets',
+        };
+      });
+
+      const custFilter: any = { role: 'RIDER' };
+      if (status && status !== 'ALL') custFilter.status = status.toUpperCase();
+      const extraRiderTickets = await db
+        .collection('customer_support_tickets')
+        .find(custFilter)
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .toArray();
+
+      const mappedExtra = extraRiderTickets.map((t: any) => ({
+        id: t._id.toString(),
+        _id: t._id.toString(),
+        ticketNumber: t.ticketNumber,
+        role: 'RIDER',
+        riderName: t.customerName || 'Delivery Partner',
+        riderPhone: t.customerPhone || '',
+        riderCode: t.entityCode || '',
+        category: t.category || 'Rider Issue',
+        subject: t.subject || t.category || 'Rider Support',
+        message: t.message || '',
+        status: (t.status || 'OPEN').toUpperCase(),
+        adminResponse: t.adminResponse || '',
+        resolvedBy: t.resolvedBy || '',
+        createdAt: t.createdAt || new Date(),
+        sourceCollection: 'customer_support_tickets',
+      }));
+
+      let merged = [...mappedRiderTickets, ...mappedExtra].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+
+      if (search && search.trim()) {
+        const q = search.trim().toLowerCase();
+        merged = merged.filter(
+          (t) =>
+            String(t.ticketNumber).toLowerCase().includes(q) ||
+            String(t.riderName).toLowerCase().includes(q) ||
+            String(t.riderPhone).toLowerCase().includes(q) ||
+            String(t.category).toLowerCase().includes(q) ||
+            String(t.message).toLowerCase().includes(q),
+        );
+      }
+
+      return { success: true, tickets: merged };
+    } catch (err: any) {
+      return { success: false, tickets: [], error: err.message };
+    }
+  }
+
+  @Patch([
+    'api/v1/admin/support/riders/:id',
+    'api/admin/support/riders/:id',
+    'admin/support/riders/:id',
+  ])
+  async updateRiderSupportTicket(
+    @Param('id') id: string,
+    @Body() body: { status?: string; adminResponse?: string; resolvedBy?: string; sourceCollection?: string },
+  ) {
+    try {
+      const db = this.db;
+      if (!Types.ObjectId.isValid(id)) {
+        return { success: false, message: 'Invalid ticket ID' };
+      }
+      const update: any = { updatedAt: new Date() };
+      if (body.status) update.status = body.status.toUpperCase();
+      if (body.adminResponse !== undefined) update.adminResponse = body.adminResponse;
+      if (body.resolvedBy) update.resolvedBy = body.resolvedBy;
+      if (update.status === 'RESOLVED' || update.status === 'CLOSED') {
+        update.resolvedAt = new Date();
+      }
+      const colName = body.sourceCollection === 'customer_support_tickets' ? 'customer_support_tickets' : 'supporttickets';
+      await db.collection(colName).updateOne({ _id: new Types.ObjectId(id) }, { $set: update });
+      const updated = await db.collection(colName).findOne({ _id: new Types.ObjectId(id) });
+      try {
+        (this as any).trackingGateway?.server?.emit('support:ticket_updated', updated);
+      } catch {}
+      return { success: true, ticket: updated };
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
   }
 
   // ── Vendor Business Categories (Separate from Dark Store Product Catalog) ──

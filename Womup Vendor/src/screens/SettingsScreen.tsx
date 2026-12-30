@@ -29,7 +29,7 @@ import {
 import { COLORS } from '../theme';
 import { useVendor } from '../context/VendorAuthContext';
 import { useOta } from '../context/OtaContext';
-import { VendorApi } from '../services/api';
+import { VendorApi, API_BASE } from '../services/api';
 import { VendorSupportScreen } from './VendorSupportScreen';
 
 interface StoreFormState {
@@ -116,6 +116,23 @@ export const SettingsScreen: React.FC = () => {
 
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [profileEditEnabled, setProfileEditEnabled] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/settings/public`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (active && res?.data && typeof res.data.vendorProfileEditEnabled === 'boolean') {
+          setProfileEditEnabled(res.data.vendorProfileEditEnabled);
+          if (!res.data.vendorProfileEditEnabled) setIsEditing(false);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [savingUpdate, setSavingUpdate] = useState(false);
   const [pendingUpdate, setPendingUpdate] = useState<any>(null);
 
@@ -394,8 +411,17 @@ export const SettingsScreen: React.FC = () => {
         </View>
         {!isEditing ? (
           <TouchableOpacity
-            style={styles.editBtn}
-            onPress={() => setIsEditing(true)}
+            style={[styles.editBtn, !profileEditEnabled && { opacity: 0.45 }]}
+            onPress={() => {
+              if (!profileEditEnabled) {
+                Alert.alert(
+                  'Profile Editing Disabled',
+                  'Admin has disabled self-editing. Please raise a ticket in Help & Support to update your store details.',
+                );
+                return;
+              }
+              setIsEditing(true);
+            }}
             activeOpacity={0.8}
           >
             <Edit3 size={14} color="#FFFFFF" />

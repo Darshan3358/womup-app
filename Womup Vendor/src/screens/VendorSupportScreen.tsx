@@ -85,6 +85,9 @@ export const VendorSupportScreen: React.FC<VendorSupportScreenProps> = ({ onClos
       message: message.trim(),
       orderNumber: orderNumber.trim() || vendor?.vendorCode || '',
       proofUrl: proofUrl || '',
+      role: 'VENDOR',
+      entityCode: vendor?.vendorCode || '',
+      storeName: vendor?.storeName || '',
     });
     setSubmitting(false);
 

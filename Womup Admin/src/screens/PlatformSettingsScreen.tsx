@@ -65,6 +65,8 @@ interface SettingsFormState {
   withdrawalFeeValue: string;
   tdsPercent: string;
   shoppingDiscountEnabled: boolean;
+  vendorRegistrationEnabled: boolean;
+  vendorProfileEditEnabled: boolean;
   shoppingCoinsMaxUsagePercent: string;
   shoppingCoinsEarnPercent: string;
   womupMoneyMaxUsagePercent: string;
@@ -105,6 +107,8 @@ const DEFAULT_FORM: SettingsFormState = {
   withdrawalFeeValue: '0',
   tdsPercent: '20',
   shoppingDiscountEnabled: true,
+  vendorRegistrationEnabled: true,
+  vendorProfileEditEnabled: true,
   shoppingCoinsMaxUsagePercent: '20',
   shoppingCoinsEarnPercent: '1',
   womupMoneyMaxUsagePercent: '100',
@@ -162,6 +166,8 @@ export const PlatformSettingsScreen: React.FC = () => {
     withdrawalFeeValue: String(d?.withdrawalFeeValue ?? 0),
     tdsPercent: String(d?.tdsPercent ?? 20),
     shoppingDiscountEnabled: d?.shoppingDiscountEnabled !== false,
+    vendorRegistrationEnabled: d?.vendorRegistrationEnabled !== false,
+    vendorProfileEditEnabled: d?.vendorProfileEditEnabled !== false,
     shoppingCoinsMaxUsagePercent: String(d?.shoppingCoinsMaxUsagePercent ?? 20),
     shoppingCoinsEarnPercent: String(d?.shoppingCoinsEarnPercent ?? 1),
     womupMoneyMaxUsagePercent: String(d?.womupMoneyMaxUsagePercent ?? 100),
@@ -254,7 +260,9 @@ export const PlatformSettingsScreen: React.FC = () => {
       | 'inrLevelIncomeEnabled'
       | 'teamLevelIncomeEnabled'
       | 'withdrawalRulesEnabled'
-      | 'shoppingDiscountEnabled',
+      | 'shoppingDiscountEnabled'
+      | 'vendorRegistrationEnabled'
+      | 'vendorProfileEditEnabled',
     val: boolean,
   ) => {
     const nextForm = { ...form, [field]: val };
@@ -289,6 +297,8 @@ export const PlatformSettingsScreen: React.FC = () => {
       withdrawalFeeValue: Number(nextForm.withdrawalFeeValue || 0),
       tdsPercent: Number(nextForm.tdsPercent || 0),
       shoppingDiscountEnabled: nextForm.shoppingDiscountEnabled,
+      vendorRegistrationEnabled: nextForm.vendorRegistrationEnabled,
+      vendorProfileEditEnabled: nextForm.vendorProfileEditEnabled,
       shoppingCoinsMaxUsagePercent: Number(nextForm.shoppingCoinsMaxUsagePercent || 0),
       shoppingCoinsEarnPercent: Number(nextForm.shoppingCoinsEarnPercent || 0),
       womupMoneyMaxUsagePercent: Number(nextForm.womupMoneyMaxUsagePercent || 0),
@@ -309,6 +319,10 @@ export const PlatformSettingsScreen: React.FC = () => {
           ? 'Withdrawal & Payout Rules'
           : field === 'shoppingDiscountEnabled'
           ? 'Shopping Discount & Wallet Limits'
+          : field === 'vendorRegistrationEnabled'
+          ? 'Vendor Self-Registration'
+          : field === 'vendorProfileEditEnabled'
+          ? 'Vendor Profile Edit'
           : 'Registration Level Coins';
       setStatusMsg({
         type: 'success',
@@ -1062,6 +1076,114 @@ export const PlatformSettingsScreen: React.FC = () => {
             </View>
           </View>
         )}
+      </View>
+
+      {/* Section 7: Vendor App Controls (Registration & Profile Edit Toggles) */}
+      <View style={styles.card}>
+        <View style={styles.cardTitleRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cardTitle}>Vendor App Controls</Text>
+            <Text style={styles.cardSub}>
+              Control vendor self-registration visibility and profile editing permissions in real time
+            </Text>
+          </View>
+        </View>
+
+        <View style={{ gap: 14 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: '#F8FAFC',
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: BRAND.navy }}>
+                Vendor Registration Enabled (ON / OFF)
+              </Text>
+              <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
+                {form.vendorRegistrationEnabled
+                  ? 'ON: New Register tab & 4-step form are visible in Vendor App.'
+                  : 'OFF: Only Login is shown in Vendor App; Admin creates new vendors.'}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View
+                style={[
+                  styles.togglePill,
+                  { backgroundColor: form.vendorRegistrationEnabled ? '#ECFDF5' : '#FEF2F2' },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.togglePillText,
+                    { color: form.vendorRegistrationEnabled ? '#059669' : '#DC2626' },
+                  ]}
+                >
+                  {form.vendorRegistrationEnabled ? 'TRUE (Active)' : 'FALSE (Off)'}
+                </Text>
+              </View>
+              <Switch
+                value={form.vendorRegistrationEnabled}
+                onValueChange={(val) => handleToggleSection('vendorRegistrationEnabled', val)}
+                trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
+                thumbColor={form.vendorRegistrationEnabled ? BRAND.pink : '#64748B'}
+              />
+            </View>
+          </View>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: '#F8FAFC',
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: BRAND.navy }}>
+                Allow Vendor Profile Edit (ON / OFF)
+              </Text>
+              <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
+                {form.vendorProfileEditEnabled
+                  ? 'ON: Edit Details button is active on Vendor App Settings.'
+                  : 'OFF: Edit Details is disabled; vendors must raise a Support ticket.'}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View
+                style={[
+                  styles.togglePill,
+                  { backgroundColor: form.vendorProfileEditEnabled ? '#ECFDF5' : '#FEF2F2' },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.togglePillText,
+                    { color: form.vendorProfileEditEnabled ? '#059669' : '#DC2626' },
+                  ]}
+                >
+                  {form.vendorProfileEditEnabled ? 'TRUE (Active)' : 'FALSE (Off)'}
+                </Text>
+              </View>
+              <Switch
+                value={form.vendorProfileEditEnabled}
+                onValueChange={(val) => handleToggleSection('vendorProfileEditEnabled', val)}
+                trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
+                thumbColor={form.vendorProfileEditEnabled ? BRAND.pink : '#64748B'}
+              />
+            </View>
+          </View>
+        </View>
       </View>
     </ScrollView>
   );

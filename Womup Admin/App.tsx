@@ -28,6 +28,7 @@ import { GpsLocationRequestsScreen } from './src/screens/GpsLocationRequestsScre
 import { BannerPromotionScreen } from './src/screens/BannerPromotionScreen';
 import { PointsPurchaseReportScreen } from './src/screens/PointsPurchaseReportScreen';
 import { SupportRequestsScreen } from './src/screens/SupportRequestsScreen';
+import { RoleSupportTicketsScreen } from './src/screens/RoleSupportTicketsScreen';
 import { ReferralTreeScreen } from './src/screens/ReferralTreeScreen';
 import { VendorCollectionsScreen } from './src/screens/VendorCollectionsScreen';
 import { OfflinePurchaseHistoryScreen } from './src/screens/OfflinePurchaseHistoryScreen';
@@ -161,6 +162,10 @@ const MainApp: React.FC = () => {
         return <PointsPurchaseReportScreen />;
       case 'Support':
         return <SupportRequestsScreen />;
+      case 'VendorSupport':
+        return <RoleSupportTicketsScreen mode="VENDOR_DARKSTORE" />;
+      case 'RiderSupport':
+        return <RoleSupportTicketsScreen mode="RIDER" />;
       case 'ReferralTree':
         return <ReferralTreeScreen />;
       case 'VendorCollections':

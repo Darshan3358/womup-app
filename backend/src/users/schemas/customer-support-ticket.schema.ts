@@ -58,6 +58,18 @@ export class CustomerSupportTicket {
 
   @Prop({ default: '' })
   resolvedBy?: string;
+
+  @Prop({ default: 'CUSTOMER', index: true })
+  role?: 'CUSTOMER' | 'VENDOR' | 'DARK_STORE' | 'RIDER' | string;
+
+  @Prop({ default: '' })
+  entityId?: string;
+
+  @Prop({ default: '' })
+  entityCode?: string;
+
+  @Prop({ default: '' })
+  storeName?: string;
 }
 
 export const CustomerSupportTicketSchema = SchemaFactory.createForClass(CustomerSupportTicket);

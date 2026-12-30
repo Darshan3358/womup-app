@@ -161,6 +161,8 @@ const MODULE_GROUPS: ModuleGroup[] = [
     iconColor: '#0284C7',
     items: [
       { key: 'Support', label: 'Customer Support Requests', tab: 'Support' },
+      { key: 'VendorSupport', label: 'Vendor & Dark Store Support', tab: 'VendorSupport' },
+      { key: 'RiderSupport', label: 'Rider Support', tab: 'RiderSupport' },
       { key: 'AuditLogs', label: 'Security & Audit Logs', subView: 'AuditLogs' },
       { key: 'Dashboard', label: 'Dashboard & Telemetry', tab: 'Dashboard' },
       { key: 'PlatformSettings', label: 'Settings', tab: 'PlatformSettingsPage' },

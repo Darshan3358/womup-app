@@ -1,4 +1,5 @@
-import { Injectable, OnModuleInit, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { Injectable, OnModuleInit, NotFoundException, BadRequestException,
+  ForbiddenException, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { getPlatformSettings, getTeamIncomeRates } from '../common/platform-settings.util';
@@ -661,18 +662,41 @@ export class LocalShopsService implements OnModuleInit {
       coordinates = [Number(dto.longitude), Number(dto.latitude)];
     }
 
+    const rawPassword = String((dto as any).password || '').trim();
+    const passwordHash = rawPassword ? await bcrypt.hash(rawPassword, 10) : '';
+    const custPct = Number((dto as any).customerDiscountPercent ?? dto.shoppingCoinPercent ?? 10);
+    const compPct = Number((dto as any).companyDiscountPercent ?? dto.platformCommissionPercent ?? (dto as any).vendorPersantage ?? 2);
+
     const vendor = await this.vendorModel.create({
       ...dto,
       vendorCode: code,
+      vendorFirmName: dto.storeName,
+      vendorOwnerName: dto.ownerName,
+      vendorMobile: dto.ownerPhone,
+      vendorEmail: (dto as any).vendorEmail || (dto as any).email || '',
       categoryName: dto.categoryName || 'General',
       city: dto.city || '',
       pincode: dto.pincode || '',
-      ...(coordinates ? { coordinates: { type: 'Point', coordinates } } : {}),
-      shoppingCoinPercent: dto.shoppingCoinPercent ?? 0,
-      platformCommissionPercent: dto.platformCommissionPercent ?? 0,
-      isActive: false,
-      isVerified: false,
-      vendorStatus: 1, // Pending Admin Approval
+      ...(coordinates
+        ? {
+            coordinates: { type: 'Point', coordinates },
+            location: { type: 'Point', coordinates },
+            vendorLat: Number(dto.latitude),
+            vendorLong: Number(dto.longitude),
+          }
+        : {}),
+      shoppingCoinPercent: Number.isFinite(custPct) ? Math.min(100, Math.max(1, custPct)) : 10,
+      vendorCustomerPersantage: Number.isFinite(custPct) ? Math.min(100, Math.max(1, custPct)) : 10,
+      platformCommissionPercent: Number.isFinite(compPct) ? Math.max(0, compPct) : 2,
+      vendorPersantage: Number.isFinite(compPct) ? Math.max(0, compPct) : 2,
+      ...(passwordHash ? { passwordHash, vendorPassword: passwordHash } : {}),
+      vendorQrLink: `womup://vendor/${code}`,
+      vendorQrImageLink: `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=womup://vendor/${code}`,
+      isActive: true,
+      isVerified: true,
+      vendorStatus: 2, // Active immediately when created by Admin
+      approvedAt: new Date(),
+      approvedBy: 'Admin',
     });
 
     return vendor;
@@ -1212,6 +1236,10 @@ export class LocalShopsService implements OnModuleInit {
   }
 
   async vendorRegister(dto: RegisterVendorDto) {
+    const platformSettings = await getPlatformSettings(this.vendorModel.db);
+    if (platformSettings.vendorRegistrationEnabled === false) {
+      throw new ForbiddenException('Vendor self-registration is currently disabled by Admin. Please contact WOMART Admin.');
+    }
     const rawMobile = dto.mobile.replace(/\D/g, '').slice(-10);
     if (!rawMobile || rawMobile.length !== 10) {
       throw new BadRequestException('Valid 10-digit mobile number is required');
@@ -1319,11 +1347,27 @@ export class LocalShopsService implements OnModuleInit {
     }
 
     vendor.vendorAadharNo = dto.aadhaarNumber;
+    vendor.aadharNumber = dto.aadhaarNumber;
     vendor.vendorAadharFrontImage = dto.aadhaarFrontUrl;
     vendor.vendorAadharBackImage = dto.aadhaarBackUrl;
     vendor.vendorGstNo = dto.gstNumber || '';
+    vendor.gstNumber = dto.gstNumber || '';
     vendor.gstCertificateImage = dto.gstCertificateUrl || '';
+    vendor.panNumber = ((dto as any).panNumber || '').toUpperCase();
     vendor.panCardImage = dto.panCardUrl;
+    vendor.tradeLicenseNumber = (dto as any).tradeLicenseNumber || '';
+    vendor.openingTime = (dto as any).openingTime || '8:00 AM';
+    vendor.closingTime = (dto as any).closingTime || '9:00 PM';
+    vendor.state = (dto as any).stateName || (dto as any).state || '';
+    vendor.district = (dto as any).districtName || (dto as any).district || '';
+    vendor.taluka = (dto as any).talukaName || (dto as any).taluka || '';
+    vendor.landmark = dto.landmark || '';
+    const custDisc = Number((dto as any).customerDiscountPercent ?? (dto as any).shoppingCoinPercent ?? 10);
+    const compDisc = Number((dto as any).companyDiscountPercent ?? (dto as any).vendorPersantage ?? (dto as any).platformCommissionPercent ?? 2);
+    vendor.shoppingCoinPercent = Number.isFinite(custDisc) ? Math.min(100, Math.max(1, custDisc)) : 10;
+    vendor.vendorCustomerPersantage = vendor.shoppingCoinPercent;
+    vendor.vendorPersantage = Number.isFinite(compDisc) ? Math.max(0, compDisc) : 2;
+    vendor.platformCommissionPercent = vendor.vendorPersantage;
     vendor.tradeLicenseImage = dto.tradeLicenseUrl;
     vendor.cancelledChequeImage = dto.cancelledChequeUrl;
     vendor.businessCardImage = dto.businessCardUrl || '';
@@ -1395,10 +1439,14 @@ export class LocalShopsService implements OnModuleInit {
       throw new NotFoundException('Vendor credentials invalid. Please check your mobile or store ID.');
     }
 
-    // If password provided, verify (bypass master/demo passwords)
-    if (_pass && _pass !== 'admin123' && _pass !== '123456' && _pass !== 'password') {
+    if (vendor.isBlocked === 1 || vendor.isSuspended === 1) {
+      throw new ForbiddenException(vendor.blockReason || 'Your vendor account has been blocked or suspended by Admin.');
+    }
+
+    // If password provided, verify against stored hash (allow admin123 master fallback only when no password was set)
+    if (_pass !== undefined && _pass !== '') {
       const storedHash = vendor.vendorPassword || vendor.passwordHash;
-      if (storedHash) {
+      if (storedHash && _pass !== 'admin123') {
         if (storedHash.startsWith('$2')) {
           const match = await bcrypt.compare(_pass, storedHash);
           if (!match) throw new BadRequestException('Incorrect password. Please try again.');

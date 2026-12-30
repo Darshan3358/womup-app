@@ -38,6 +38,7 @@ import { COLORS, GRADIENTS, RADIUS, SPACING } from '../theme';
 import { ApiService } from '../services/api';
 import { VendorAdminItem, VendorCategoryItem } from '../types/admin';
 import { VendorKycReviewModal } from './modals/VendorKycReviewModal';
+import { CreateVendorModal } from './modals/CreateVendorModal';
 import { PaginationBar } from '../components/common/PaginationBar';
 
 const VENDORS_PAGE_SIZE = 20;
@@ -64,6 +65,7 @@ export const VendorsManagementScreen: React.FC = () => {
 
   // Add / Edit Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingVendorId, setEditingVendorId] = useState<string | null>(null);
 
@@ -146,6 +148,10 @@ export const VendorsManagementScreen: React.FC = () => {
   };
 
   const handleOpenCreateModal = () => {
+    setIsCreateModalOpen(true);
+  };
+
+  const handleOpenCreateModalLegacy = () => {
     setEditingVendorId(null);
     setStoreName('');
     setVendorCode(`VND${Math.floor(100 + Math.random() * 900)}`);
@@ -1200,6 +1206,11 @@ export const VendorsManagementScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+      <CreateVendorModal
+        visible={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onCreated={() => fetchVendorsData()}
+      />
       <VendorKycReviewModal
         isOpen={!!reviewVendorId}
         vendorId={reviewVendorId}

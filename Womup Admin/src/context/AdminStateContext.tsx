@@ -43,6 +43,8 @@ export type ActiveTab =
   | 'Banners'
   | 'PointsReport'
   | 'Support'
+  | 'VendorSupport'
+  | 'RiderSupport'
   | 'ReferralTree'
   | 'VendorCollections'
   | 'OfflinePurchaseHistory'

@@ -9,7 +9,7 @@ const getApiBaseUrl = () => {
   return 'https://womup-app-uquz.onrender.com/api/v1';
 };
 
-const API_BASE = getApiBaseUrl();
+export const API_BASE = getApiBaseUrl();
 
 export interface VendorWalletData {
   availableBalance: number;
@@ -395,6 +395,9 @@ export const VendorApi = {
     message: string;
     orderNumber?: string;
     proofUrl?: string;
+    role?: string;
+    entityCode?: string;
+    storeName?: string;
   }): Promise<{ success: boolean; ticketNumber?: string; message?: string; ticket?: any }> {
     try {
       const res = await fetch(`${API_BASE}/support/ticket`, {

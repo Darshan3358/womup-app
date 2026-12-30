@@ -2741,6 +2741,10 @@ export class UsersService {
     orderNumber?: string;
     proofUrl?: string;
     priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+    role?: string;
+    entityId?: string;
+    entityCode?: string;
+    storeName?: string;
   }) {
     if (!this.supportTicketModel) {
       throw new BadRequestException('Support service unavailable');
@@ -2766,6 +2770,10 @@ export class UsersService {
       customerName: data.customerName || user?.name || 'Customer',
       customerPhone: data.customerPhone || user?.phone || '',
       customerEmail: data.customerEmail || user?.email || '',
+      role: data.role || (String(data.category || '').toLowerCase().startsWith('vendor') ? 'VENDOR' : String(data.category || '').toLowerCase().startsWith('dark store') ? 'DARK_STORE' : String(data.category || '').toLowerCase().startsWith('rider') ? 'RIDER' : 'CUSTOMER'),
+      entityId: data.entityId || '',
+      entityCode: data.entityCode || '',
+      storeName: data.storeName || '',
       category: data.category || 'General Query',
       subject: data.subject,
       message: data.message,

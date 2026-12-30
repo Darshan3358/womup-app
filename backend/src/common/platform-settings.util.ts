@@ -24,6 +24,8 @@ export interface PlatformSettingsConfig {
   womupMoneyMaxUsagePercent: number;
   womupMoneyEarnPercent: number;
   appThemeColor: 'PINK' | 'ORANGE';
+  vendorRegistrationEnabled: boolean;
+  vendorProfileEditEnabled: boolean;
   updatedAt?: Date;
 }
 
@@ -63,6 +65,8 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
   womupMoneyMaxUsagePercent: 100,
   womupMoneyEarnPercent: 0,
   appThemeColor: 'PINK',
+  vendorRegistrationEnabled: true,
+  vendorProfileEditEnabled: true,
 };
 
 const CACHE_TTL_MS = 30_000;
@@ -183,6 +187,8 @@ export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
     ),
     appThemeColor:
       String(raw?.appThemeColor || '').toUpperCase() === 'ORANGE' ? 'ORANGE' : 'PINK',
+    vendorRegistrationEnabled: toBoolean(raw?.vendorRegistrationEnabled, d.vendorRegistrationEnabled),
+    vendorProfileEditEnabled: toBoolean(raw?.vendorProfileEditEnabled, d.vendorProfileEditEnabled),
     updatedAt: raw?.updatedAt ? new Date(raw.updatedAt) : undefined,
   };
 }

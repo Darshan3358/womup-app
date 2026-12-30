@@ -29,13 +29,29 @@ import {
 } from 'lucide-react-native';
 import { COLORS, GRADIENTS } from '../theme';
 import { useVendor } from '../context/VendorAuthContext';
-import { VendorApi } from '../services/api';
+import { VendorApi, API_BASE } from '../services/api';
 
 interface LoginScreenProps {
   onRegisterPress?: () => void;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => {
+  const [registrationEnabled, setRegistrationEnabled] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE}/settings/public`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (active && res?.data && typeof res.data.vendorRegistrationEnabled === 'boolean') {
+          setRegistrationEnabled(res.data.vendorRegistrationEnabled);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const { login, loginWithOtp } = useVendor();
 
   const [authMode, setAuthMode] = useState<'PASSWORD' | 'OTP'>('PASSWORD');
@@ -445,7 +461,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => 
             )}
 
             {/* Register New Store CTA */}
-            {onRegisterPress && (
+            {registrationEnabled && onRegisterPress && (
               <View style={styles.registerContainer}>
                 <Text style={styles.registerPrompt}>New Store?</Text>
                 <TouchableOpacity
