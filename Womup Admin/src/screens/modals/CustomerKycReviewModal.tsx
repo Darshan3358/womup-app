@@ -421,6 +421,7 @@ export const CustomerKycReviewModal: React.FC<CustomerKycReviewModalProps> = ({
                   <InfoItem
                     label="Registered Pincode"
                     value={
+                      customer?.registrationPincode ||
                       customer?.registeredPincode ||
                       customer?.deliveryPincode ||
                       customer?.servicePincode ||
