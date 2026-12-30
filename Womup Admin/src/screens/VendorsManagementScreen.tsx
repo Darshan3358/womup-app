@@ -66,6 +66,7 @@ export const VendorsManagementScreen: React.FC = () => {
   // Add / Edit Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editingVendorItem, setEditingVendorItem] = useState<VendorAdminItem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingVendorId, setEditingVendorId] = useState<string | null>(null);
 
@@ -148,6 +149,7 @@ export const VendorsManagementScreen: React.FC = () => {
   };
 
   const handleOpenCreateModal = () => {
+    setEditingVendorItem(null);
     setIsCreateModalOpen(true);
   };
 
@@ -176,6 +178,11 @@ export const VendorsManagementScreen: React.FC = () => {
   };
 
   const handleOpenEditModal = (v: VendorAdminItem) => {
+    setEditingVendorItem(v);
+    setIsCreateModalOpen(true);
+  };
+
+  const handleOpenEditModalLegacy = (v: VendorAdminItem) => {
     setEditingVendorId(v.id || v._id || null);
     setStoreName(v.storeName);
     setVendorCode(v.vendorCode);
@@ -1208,7 +1215,11 @@ export const VendorsManagementScreen: React.FC = () => {
       </Modal>
       <CreateVendorModal
         visible={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
+        editingVendor={editingVendorItem}
+        onClose={() => {
+          setIsCreateModalOpen(false);
+          setEditingVendorItem(null);
+        }}
         onCreated={() => fetchVendorsData()}
       />
       <VendorKycReviewModal

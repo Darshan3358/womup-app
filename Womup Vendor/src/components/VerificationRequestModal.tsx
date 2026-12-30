@@ -6,6 +6,7 @@ import {
   Modal,
   TouchableOpacity,
   Alert,
+  Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -44,6 +45,15 @@ export const VerificationRequestModal: React.FC = () => {
   };
 
   const handleReject = () => {
+    if (Platform.OS === 'web') {
+      const ok = typeof window !== 'undefined'
+        ? window.confirm('Are you sure you want to decline this customer payment?')
+        : true;
+      if (ok) {
+        rejectCollectionRequest(req.id, 'Declined by merchant');
+      }
+      return;
+    }
     Alert.alert(
       'Reject Request?',
       'Are you sure you want to decline this customer payment?',

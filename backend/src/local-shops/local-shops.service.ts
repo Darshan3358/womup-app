@@ -715,9 +715,15 @@ export class LocalShopsService implements OnModuleInit {
 
     if (dto.shoppingCoinPercent !== undefined) {
       vendor.shoppingCoinPercent = dto.shoppingCoinPercent;
+      vendor.vendorCustomerPersantage = dto.shoppingCoinPercent;
     }
-
-    Object.assign(vendor, dto);
+    if ((dto as any).password && String((dto as any).password).trim().length >= 6) {
+      const hashed = await bcrypt.hash(String((dto as any).password).trim(), 10);
+      vendor.passwordHash = hashed;
+      vendor.vendorPassword = hashed;
+    }
+    const { password: _pwd, ...restDto } = dto as any;
+    Object.assign(vendor, restDto);
     await vendor.save();
     return vendor;
   }

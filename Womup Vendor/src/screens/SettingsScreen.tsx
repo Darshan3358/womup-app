@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Switch,
   Alert,
+  Image,
   Platform,
   ActivityIndicator,
   TextInput,
@@ -31,6 +32,7 @@ import { useVendor } from '../context/VendorAuthContext';
 import { useOta } from '../context/OtaContext';
 import { VendorApi, API_BASE } from '../services/api';
 import { VendorSupportScreen } from './VendorSupportScreen';
+import { FileUploadField } from '../components/FileUploadField';
 
 interface StoreFormState {
   storeName: string;
@@ -62,6 +64,8 @@ interface StoreFormState {
   upiId: string;
   openingTime: string;
   closingTime: string;
+  shopPhotoImage: string;
+  ownerPhotoImage: string;
 }
 
 const EDITABLE_FIELDS: { key: keyof StoreFormState; label: string; section: 'store' | 'location' | 'kyc' | 'bank'; keyboard?: any }[] = [
@@ -166,6 +170,8 @@ export const SettingsScreen: React.FC = () => {
     upiId: vendor?.upiId || '',
     openingTime: vendor?.openingTime || '08:00 AM',
     closingTime: vendor?.closingTime || '09:00 PM',
+    shopPhotoImage: '',
+    ownerPhotoImage: '',
   });
 
   const loadFullProfile = useCallback(async () => {
@@ -220,6 +226,8 @@ export const SettingsScreen: React.FC = () => {
         upiId: d.upiId || vendor?.upiId || '',
         openingTime: d.openingTime || vendor?.openingTime || '08:00 AM',
         closingTime: d.closingTime || vendor?.closingTime || '09:00 PM',
+        shopPhotoImage: d.shopPhotoImage || d.imageUrl || '',
+        ownerPhotoImage: d.ownerPhotoImage || '',
       });
     }
   }, [vendor]);
@@ -410,23 +418,16 @@ export const SettingsScreen: React.FC = () => {
           <Text style={styles.editBarSub}>Vendor Code: {vendor?.vendorCode || '—'}</Text>
         </View>
         {!isEditing ? (
-          <TouchableOpacity
-            style={[styles.editBtn, !profileEditEnabled && { opacity: 0.45 }]}
-            onPress={() => {
-              if (!profileEditEnabled) {
-                Alert.alert(
-                  'Profile Editing Disabled',
-                  'Admin has disabled self-editing. Please raise a ticket in Help & Support to update your store details.',
-                );
-                return;
-              }
-              setIsEditing(true);
-            }}
-            activeOpacity={0.8}
-          >
-            <Edit3 size={14} color="#FFFFFF" />
-            <Text style={styles.editBtnText}>Edit Details</Text>
-          </TouchableOpacity>
+          profileEditEnabled ? (
+            <TouchableOpacity
+              style={styles.editBtn}
+              onPress={() => setIsEditing(true)}
+              activeOpacity={0.8}
+            >
+              <Edit3 size={14} color="#FFFFFF" />
+              <Text style={styles.editBtnText}>Edit Details</Text>
+            </TouchableOpacity>
+          ) : null
         ) : (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TouchableOpacity
@@ -493,6 +494,58 @@ export const SettingsScreen: React.FC = () => {
             trackColor={{ true: '#FECDD3', false: '#E2E8F0' }}
           />
         </View>
+      </View>
+
+      {/* Store & Owner Photos (Cloudinary) */}
+      <View style={styles.card}>
+        <Text style={styles.cardHeader}>STORE & OWNER PHOTOS</Text>
+        {isEditing ? (
+          <View style={{ gap: 12 }}>
+            <FileUploadField
+              label="Shop Front Photo"
+              value={form.shopPhotoImage}
+              onUploadComplete={(url) => setForm((prev) => ({ ...prev, shopPhotoImage: url }))}
+              folder="wormup/vendors"
+            />
+            <FileUploadField
+              label="Owner Photo"
+              value={form.ownerPhotoImage}
+              onUploadComplete={(url) => setForm((prev) => ({ ...prev, ownerPhotoImage: url }))}
+              folder="wormup/vendors"
+            />
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
+            <View style={{ flex: 1, minWidth: 140 }}>
+              <Text style={[styles.itemLabel, { marginBottom: 6 }]}>Shop Front Photo</Text>
+              {form.shopPhotoImage ? (
+                <Image
+                  source={{ uri: form.shopPhotoImage }}
+                  style={{ width: '100%', height: 120, borderRadius: 12, backgroundColor: '#F1F5F9' }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={{ height: 120, borderRadius: 12, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}>
+                  <Text style={{ fontSize: 12, color: '#94A3B8', fontWeight: '600' }}>No Shop Photo</Text>
+                </View>
+              )}
+            </View>
+            <View style={{ flex: 1, minWidth: 140 }}>
+              <Text style={[styles.itemLabel, { marginBottom: 6 }]}>Owner Photo</Text>
+              {form.ownerPhotoImage ? (
+                <Image
+                  source={{ uri: form.ownerPhotoImage }}
+                  style={{ width: '100%', height: 120, borderRadius: 12, backgroundColor: '#F1F5F9' }}
+                  resizeMode="cover"
+                />
+              ) : (
+                <View style={{ height: 120, borderRadius: 12, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}>
+                  <Text style={{ fontSize: 12, color: '#94A3B8', fontWeight: '600' }}>No Owner Photo</Text>
+                </View>
+              )}
+            </View>
+          </View>
+        )}
       </View>
 
       {/* App Updates (OTA) */}

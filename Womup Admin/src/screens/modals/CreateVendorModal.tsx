@@ -14,11 +14,13 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { X, Check, Upload, Link2, ArrowLeft, ArrowRight } from 'lucide-react-native';
 import { ApiService, API_BASE_URL } from '../../services/api';
+import { VendorAdminItem } from '../../types/admin';
 
 interface CreateVendorModalProps {
   visible: boolean;
   onClose: () => void;
   onCreated: () => void;
+  editingVendor?: VendorAdminItem | null;
 }
 
 type DocFieldKey =
@@ -48,7 +50,9 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
   visible,
   onClose,
   onCreated,
+  editingVendor,
 }) => {
+  const isEditing = Boolean(editingVendor);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -112,7 +116,96 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
     if (!visible) return;
     setStep(1);
     setErrorMsg(null);
-    setVendorCode(`VND${Math.floor(100 + Math.random() * 900)}`);
+    if (editingVendor) {
+      const v: any = editingVendor;
+      setVendorCode(v.vendorCode || '');
+      setStoreName(v.storeName || v.vendorFirmName || '');
+      setOwnerName(v.ownerName || v.vendorOwnerName || '');
+      setBusinessType(v.businessType || '');
+      setBusinessCategoryId(v.businessCategoryId || v.categoryId || '');
+      setCategoryName(v.categoryName || '');
+      setOwnerPhone((v.ownerPhone || v.vendorMobile || '').replace(/^\+91\s*/, ''));
+      setAlternateMobile((v.vendorAlternateMobile || v.vendorAltMobile || '').replace(/^\+91\s*/, ''));
+      setVendorEmail(v.vendorEmail || v.email || '');
+      setCustomerDiscountPercent(String(v.shoppingCoinPercent ?? v.vendorCustomerPersantage ?? 10));
+      setCompanyDiscountPercent(String(v.platformCommissionPercent ?? v.vendorPersantage ?? 2));
+      setAddress(v.address || v.businessAddress || '');
+      setLandmark(v.landmark || v.businessLandmark || '');
+      setCountry(v.countryId || 'India');
+      setStateName(v.state || v.stateId || 'Gujarat');
+      setCity(v.city || 'Ahmedabad');
+      setArea(v.taluka || v.talukaId || '');
+      setPincode(v.pincode || v.businessPincode || '');
+      setLatitude(String(v.latitude ?? v.vendorLat ?? v.coordinates?.coordinates?.[1] ?? '23.0225'));
+      setLongitude(String(v.longitude ?? v.vendorLong ?? v.coordinates?.coordinates?.[0] ?? '72.5714'));
+      setOpeningTime(v.openingTime || '8:00 AM');
+      setClosingTime(v.closingTime || '9:00 PM');
+      setAadharNumber(v.aadharNumber || v.vendorAadharNo || '');
+      setGstNumber(v.gstNumber || v.vendorGstNo || '');
+      setPanNumber(v.panNumber || '');
+      setTradeLicenseNumber(v.tradeLicenseNumber || '');
+      setDocs({
+        vendorAadharFrontImage: v.vendorAadharFrontImage || '',
+        vendorAadharBackImage: v.vendorAadharBackImage || '',
+        gstCertificateImage: v.gstCertificateImage || '',
+        panCardImage: v.panCardImage || '',
+        tradeLicenseImage: v.tradeLicenseImage || '',
+        cancelledChequeImage: v.cancelledChequeImage || '',
+        businessCardImage: v.businessCardImage || '',
+        shopPhotoImage: v.shopPhotoImage || v.imageUrl || '',
+        ownerPhotoImage: v.ownerPhotoImage || '',
+      });
+      setBankName(v.bankName || v.bankAccount?.bankName || '');
+      setBankBranch(v.bankBranch || '');
+      setAccountHolderName(v.accountHolderName || v.ownerName || '');
+      setAccountNumber(v.accountNumber || v.bankAccount?.accountNumber || '');
+      setIfscCode(v.ifscCode || v.bankAccount?.ifscCode || '');
+      setUpiId(v.upiId || '');
+      setPassword('');
+    } else {
+      setVendorCode(`VND${Math.floor(100 + Math.random() * 900)}`);
+      setStoreName('');
+      setOwnerName('');
+      setBusinessType('');
+      setOwnerPhone('');
+      setAlternateMobile('');
+      setVendorEmail('');
+      setCustomerDiscountPercent('10');
+      setCompanyDiscountPercent('2');
+      setAddress('');
+      setLandmark('');
+      setCountry('India');
+      setStateName('Gujarat');
+      setCity('Ahmedabad');
+      setArea('');
+      setPincode('');
+      setLatitude('23.0225');
+      setLongitude('72.5714');
+      setOpeningTime('8:00 AM');
+      setClosingTime('9:00 PM');
+      setAadharNumber('');
+      setGstNumber('');
+      setPanNumber('');
+      setTradeLicenseNumber('');
+      setDocs({
+        vendorAadharFrontImage: '',
+        vendorAadharBackImage: '',
+        gstCertificateImage: '',
+        panCardImage: '',
+        tradeLicenseImage: '',
+        cancelledChequeImage: '',
+        businessCardImage: '',
+        shopPhotoImage: '',
+        ownerPhotoImage: '',
+      });
+      setBankName('');
+      setBankBranch('');
+      setAccountHolderName('');
+      setAccountNumber('');
+      setIfscCode('');
+      setUpiId('');
+      setPassword('');
+    }
     ApiService.getBusinessCategories()
       .then((res: any) => {
         const list = Array.isArray(res?.data) ? res.data : Array.isArray(res?.categories) ? res.categories : [];
@@ -126,7 +219,7 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
         }
       })
       .catch(() => {});
-  }, [visible]);
+  }, [visible, editingVendor]);
 
   const uploadImageForKey = async (key: DocFieldKey) => {
     try {
@@ -225,7 +318,7 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
       if (!openingTime.trim()) return 'Opening Time is required.';
       if (!closingTime.trim()) return 'Closing Time is required.';
     }
-    if (s === 3) {
+    if (s === 3 && !isEditing) {
       if (!/^\d{12}$/.test(aadharNumber.replace(/\D/g, ''))) return 'Valid 12-digit Aadhaar Card Number is required.';
       if (!docs.vendorAadharFrontImage.trim()) return 'Aadhaar Card Front Image is required.';
       if (!docs.vendorAadharBackImage.trim()) return 'Aadhaar Card Back Image is required.';
@@ -263,7 +356,7 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
     setSubmitting(true);
     try {
       const cleanPhone = ownerPhone.replace(/\D/g, '').slice(-10);
-      const res = await ApiService.createVendor({
+      const payload: any = {
         vendorCode: vendorCode.trim().toUpperCase(),
         storeName: storeName.trim(),
         ownerName: ownerName.trim(),
@@ -305,8 +398,12 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
         accountNumber: accountNumber.trim(),
         ifscCode: ifscCode.trim().toUpperCase(),
         upiId: upiId.trim(),
-        password: password.trim() || '123456',
-      } as any);
+        ...(password.trim() ? { password: password.trim() } : isEditing ? {} : { password: '123456' }),
+      };
+      const editId = (editingVendor as any)?.id || (editingVendor as any)?._id;
+      const res = isEditing && editId
+        ? await ApiService.updateVendor(editId, payload)
+        : await ApiService.createVendor(payload);
 
       if (!res?.success) {
         setErrorMsg(res?.error || res?.message || 'Failed to create vendor');
@@ -377,7 +474,7 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
         <View style={styles.card}>
           <View style={styles.header}>
             <View>
-              <Text style={styles.title}>Create New Vendor</Text>
+              <Text style={styles.title}>{isEditing ? "Edit Vendor Details" : "Create New Vendor"}</Text>
               <Text style={styles.subtitle}>Step {step} of 4 — Complete all mandatory (*) fields</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -431,17 +528,13 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
                   </View>
                   <View style={styles.half}>
                     <Text style={styles.label}>Business Type (Optional)</Text>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                      {BUSINESS_TYPES.map((bt) => (
-                        <TouchableOpacity
-                          key={bt}
-                          onPress={() => setBusinessType(bt)}
-                          style={[styles.chip, businessType === bt && styles.chipActive]}
-                        >
-                          <Text style={[styles.chipText, businessType === bt && styles.chipTextActive]}>{bt}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
+                    <TextInput
+                      style={styles.input}
+                      value={businessType}
+                      onChangeText={setBusinessType}
+                      placeholder="e.g. Kirana / Grocery"
+                      placeholderTextColor="#94A3B8"
+                    />
                   </View>
                 </View>
 
@@ -653,7 +746,7 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
             ) : (
               <TouchableOpacity onPress={handleCreate} disabled={submitting} style={styles.primaryBtn}>
                 {submitting ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Check size={16} color="#FFFFFF" />}
-                <Text style={styles.primaryBtnText}>{submitting ? 'Creating...' : 'Create Vendor'}</Text>
+                <Text style={styles.primaryBtnText}>{submitting ? (isEditing ? 'Saving...' : 'Creating...') : (isEditing ? 'Save Changes' : 'Create Vendor')}</Text>
               </TouchableOpacity>
             )}
           </View>

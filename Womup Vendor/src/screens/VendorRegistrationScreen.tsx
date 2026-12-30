@@ -80,7 +80,7 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
   // ── Step 1: Basic Information ──
   const [firmName, setFirmName] = useState('');
   const [ownerName, setOwnerName] = useState('');
-  const [businessType, setBusinessType] = useState('Vegetables & Fruits');
+  const [businessType, setBusinessType] = useState('');
   const [businessCategory, setBusinessCategory] = useState('Vegetables');
   const [mobile, setMobile] = useState('');
   const [altMobile, setAltMobile] = useState('');
@@ -194,10 +194,6 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
     }
     if (!ownerName.trim()) {
       showToast('Owner Name Missing', 'Please enter Owner Full Name.', 'error');
-      return;
-    }
-    if (!businessType) {
-      showToast('Business Type Missing', 'Please select a Business Type.', 'error');
       return;
     }
     const cleanMobile = mobile.replace(/\D/g, '').slice(-10);
@@ -639,25 +635,14 @@ export const VendorRegistrationScreen: React.FC<VendorRegistrationScreenProps> =
               </View>
 
               <View style={styles.inputGroup}>
-                <Text style={styles.label}>Business Type *</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  style={styles.chipsScroll}
-                >
-                  {BUSINESS_TYPES.map((bt) => (
-                    <TouchableOpacity
-                      key={bt}
-                      style={[styles.chip, businessType === bt && styles.chipActive]}
-                      onPress={() => setBusinessType(bt)}
-                    >
-                      <Text style={[styles.chipText, businessType === bt && styles.chipTextActive]}>
-                        {bt}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
+                <Text style={styles.label}>Business Type (Optional)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={businessType}
+                  onChangeText={setBusinessType}
+                  placeholder="e.g. Retail, Wholesale, Kirana"
+                  placeholderTextColor="#64748B"
+                />
               </View>
 
               <View style={styles.inputGroup}>
