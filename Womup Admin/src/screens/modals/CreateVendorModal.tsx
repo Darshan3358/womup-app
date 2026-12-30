@@ -19,8 +19,18 @@ import { VendorAdminItem } from '../../types/admin';
 interface CreateVendorModalProps {
   visible: boolean;
   onClose: () => void;
-  onCreated: () => void;
+  onCreated: (createdVendor?: any) => void;
   editingVendor?: VendorAdminItem | null;
+  prefillRequest?: {
+    id?: string;
+    name?: string;
+    mobile?: string;
+    email?: string;
+    city?: string;
+    pincode?: string;
+    categoryId?: string;
+    categoryName?: string;
+  } | null;
 }
 
 type DocFieldKey =
@@ -51,6 +61,7 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
   onClose,
   onCreated,
   editingVendor,
+  prefillRequest,
 }) => {
   const isEditing = Boolean(editingVendor);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -165,20 +176,20 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
     } else {
       setVendorCode(`VND${Math.floor(100 + Math.random() * 900)}`);
       setStoreName('');
-      setOwnerName('');
+      setOwnerName(prefillRequest?.name || '');
       setBusinessType('');
-      setOwnerPhone('');
+      setOwnerPhone(prefillRequest?.mobile || '');
       setAlternateMobile('');
-      setVendorEmail('');
+      setVendorEmail(prefillRequest?.email || '');
       setCustomerDiscountPercent('10');
       setCompanyDiscountPercent('2');
       setAddress('');
       setLandmark('');
       setCountry('India');
       setStateName('Gujarat');
-      setCity('Ahmedabad');
+      setCity(prefillRequest?.city || 'Ahmedabad');
       setArea('');
-      setPincode('');
+      setPincode(prefillRequest?.pincode || '');
       setLatitude('23.0225');
       setLongitude('72.5714');
       setOpeningTime('8:00 AM');
@@ -219,7 +230,11 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
         }
       })
       .catch(() => {});
-  }, [visible, editingVendor]);
+    if (prefillRequest?.categoryName) {
+      setCategoryName(prefillRequest.categoryName);
+      if (prefillRequest.categoryId) setBusinessCategoryId(prefillRequest.categoryId);
+    }
+  }, [visible, editingVendor, prefillRequest]);
 
   const uploadImageForKey = async (key: DocFieldKey) => {
     try {
@@ -409,7 +424,7 @@ export const CreateVendorModal: React.FC<CreateVendorModalProps> = ({
         setErrorMsg(res?.error || res?.message || 'Failed to create vendor');
         return;
       }
-      onCreated();
+      onCreated(res?.data);
       onClose();
     } catch (e: any) {
       setErrorMsg(e?.message || 'Failed to create vendor');

@@ -1,6 +1,8 @@
+import { getPlatformSettings } from '../../common/platform-settings.util';
 import {
   Injectable,
   BadRequestException,
+  ForbiddenException,
   UnauthorizedException,
   ConflictException,
   Logger,
@@ -70,6 +72,10 @@ export class StoreAuthService {
   ) {}
 
   async registerStore(dto: RegisterStoreDto) {
+    const platformSettings = await getPlatformSettings(this.storeModel.db);
+    if (platformSettings.darkStoreRegistrationEnabled === false) {
+      throw new ForbiddenException('Dark Store self-registration is currently disabled by Admin.');
+    }
     if (!dto.storeName?.trim() || !dto.ownerName?.trim() || !dto.phone?.trim() || !dto.email?.trim()) {
       throw new BadRequestException('Store name, owner name, phone, and email are required');
     }
@@ -189,6 +195,25 @@ export class StoreAuthService {
       status: 'ACTIVE',
       openingTime: dto.openingTime || '07:00',
       closingTime: dto.closingTime || '23:00',
+      businessName: (dto as any).businessName || '',
+      storeCategory: (dto as any).storeCategory || 'Grocery',
+      description: (dto as any).description || '',
+      country: (dto as any).country || 'India',
+      state: (dto as any).state || 'Gujarat',
+      operatingArea: (dto as any).operatingArea || area.name,
+      contactPersonName: (dto as any).contactPersonName || dto.ownerName?.trim(),
+      altPhone: (dto as any).altPhone || '',
+      landline: (dto as any).landline || '',
+      workingDays: (dto as any).workingDays || 'Mon-Sun',
+      aadhaarNumber: (dto as any).aadhaarNumber || '',
+      panNumber: ((dto as any).panNumber || '').toUpperCase(),
+      panCardImage: (dto as any).panCardImage || '',
+      gstNumber: ((dto as any).gstNumber || '').toUpperCase(),
+      gstCertificateImage: (dto as any).gstCertificateImage || '',
+      businessCardImage: (dto as any).businessCardImage || '',
+      ownerAadhaarFrontUrl: dto.ownerAadharFront || (dto as any).ownerAadhaarFrontUrl || '',
+      ownerAadhaarBackUrl: dto.ownerAadharBack || (dto as any).ownerAadhaarBackUrl || '',
+      imageUrl: dto.shopPhoto || (dto as any).imageUrl || '',
       storeLicense: dto.storeLicense,
       ownerAadharFront: dto.ownerAadharFront,
       ownerAadharBack: dto.ownerAadharBack,
@@ -273,6 +298,8 @@ export class StoreAuthService {
     if (phonePattern) {
       queryConditions.push({ phoneNumber: { $regex: new RegExp(phonePattern, 'i') } });
       queryConditions.push({ managerPhone: { $regex: new RegExp(phonePattern, 'i') } });
+      queryConditions.push({ phone: { $regex: new RegExp(phonePattern, 'i') } });
+      queryConditions.push({ altPhone: { $regex: new RegExp(phonePattern, 'i') } });
     }
 
     // Find store by loginId, store code, name, or phone number (case-insensitive & hyphen/underscore tolerant)

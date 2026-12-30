@@ -35,6 +35,7 @@ export type ActiveTab =
   | 'Marketing'
   | 'Stores'
   | 'Vendors'
+  | 'VendorRequests'
   | 'Locations'
   | 'Categories'
   | 'PayoutRates'

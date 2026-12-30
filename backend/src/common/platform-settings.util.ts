@@ -26,6 +26,8 @@ export interface PlatformSettingsConfig {
   appThemeColor: 'PINK' | 'ORANGE';
   vendorRegistrationEnabled: boolean;
   vendorProfileEditEnabled: boolean;
+  darkStoreRegistrationEnabled: boolean;
+  darkStoreProfileEditEnabled: boolean;
   updatedAt?: Date;
 }
 
@@ -67,6 +69,8 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettingsConfig = {
   appThemeColor: 'PINK',
   vendorRegistrationEnabled: true,
   vendorProfileEditEnabled: true,
+  darkStoreRegistrationEnabled: true,
+  darkStoreProfileEditEnabled: true,
 };
 
 const CACHE_TTL_MS = 30_000;
@@ -189,6 +193,8 @@ export function mergePlatformSettings(raw: any): PlatformSettingsConfig {
       String(raw?.appThemeColor || '').toUpperCase() === 'ORANGE' ? 'ORANGE' : 'PINK',
     vendorRegistrationEnabled: toBoolean(raw?.vendorRegistrationEnabled, d.vendorRegistrationEnabled),
     vendorProfileEditEnabled: toBoolean(raw?.vendorProfileEditEnabled, d.vendorProfileEditEnabled),
+    darkStoreRegistrationEnabled: toBoolean(raw?.darkStoreRegistrationEnabled, d.darkStoreRegistrationEnabled),
+    darkStoreProfileEditEnabled: toBoolean(raw?.darkStoreProfileEditEnabled, d.darkStoreProfileEditEnabled),
     updatedAt: raw?.updatedAt ? new Date(raw.updatedAt) : undefined,
   };
 }

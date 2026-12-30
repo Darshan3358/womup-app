@@ -132,6 +132,67 @@ export class Store {
 
   @Prop({ trim: true })
   imageUrl?: string;
+
+  // Extended 5-Step Dark Store Fields
+  @Prop({ trim: true })
+  businessName?: string;
+
+  @Prop({ trim: true })
+  storeCategory?: string;
+
+  @Prop({ trim: true })
+  description?: string;
+
+  @Prop({ trim: true, default: 'India' })
+  country?: string;
+
+  @Prop({ trim: true, default: 'Gujarat' })
+  state?: string;
+
+  @Prop({ trim: true })
+  operatingArea?: string;
+
+  @Prop({ trim: true })
+  contactPersonName?: string;
+
+  @Prop({ trim: true })
+  altPhone?: string;
+
+  @Prop({ trim: true })
+  landline?: string;
+
+  @Prop({ trim: true, default: 'Mon-Sun' })
+  workingDays?: string;
+
+  @Prop({ trim: true, sparse: true, index: true })
+  aadhaarNumber?: string;
+
+  @Prop({ trim: true, uppercase: true })
+  panNumber?: string;
+
+  @Prop({ trim: true })
+  panCardImage?: string;
+
+  @Prop({ trim: true, uppercase: true })
+  gstNumber?: string;
+
+  @Prop({ trim: true })
+  gstCertificateImage?: string;
+
+  @Prop({ trim: true })
+  businessCardImage?: string;
+
+  @Prop({ type: Object, default: null })
+  pendingProfileUpdate?: Record<string, any> | null;
+
+  @Prop({ default: 0 })
+  isBlocked?: number;
+
+  @Prop({ default: 0 })
+  isSuspended?: number;
+
+  @Prop({ trim: true })
+  blockReason?: string;
 }
 
 

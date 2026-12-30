@@ -30,6 +30,7 @@ import {
 import { COLORS, GRADIENTS } from '../theme';
 import { useVendor } from '../context/VendorAuthContext';
 import { VendorApi, API_BASE } from '../services/api';
+import { BeAVendorModal } from '../components/BeAVendorModal';
 
 interface LoginScreenProps {
   onRegisterPress?: () => void;
@@ -37,6 +38,7 @@ interface LoginScreenProps {
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => {
   const [registrationEnabled, setRegistrationEnabled] = useState(true);
+  const [showBeAVendor, setShowBeAVendor] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -473,6 +475,36 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onRegisterPress }) => 
                 </TouchableOpacity>
               </View>
             )}
+
+            {/* Be a Vendor Enquiry CTA (always visible for lead enquiries) */}
+            <TouchableOpacity
+              style={{
+                width: '100%',
+                marginTop: 14,
+                borderWidth: 1.5,
+                borderColor: '#E11D48',
+                backgroundColor: '#FFF1F2',
+                borderRadius: 12,
+                paddingVertical: 13,
+                paddingHorizontal: 20,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+              onPress={() => setShowBeAVendor(true)}
+              activeOpacity={0.85}
+            >
+              <Store size={16} color="#E11D48" />
+              <Text style={{ fontSize: 14, fontWeight: '700', color: '#E11D48' }}>
+                Be a Vendor
+              </Text>
+            </TouchableOpacity>
+
+            <BeAVendorModal
+              visible={showBeAVendor}
+              onClose={() => setShowBeAVendor(false)}
+            />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

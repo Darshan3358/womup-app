@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   StyleSheet,
   View,
@@ -10,9 +10,27 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '../../context/StoreContext';
 import { COLORS } from '../../theme/colors';
+import { API_BASE_URL } from '../../services/storeApi';
 
 export const ST18_StoreInfoScreen: React.FC = () => {
   const { store, staff, setSubScreen } = useStore();
+  const [profileEditEnabled, setProfileEditEnabled] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const apiRoot = API_BASE_URL.replace(/\/store$/, '');
+    fetch(`${apiRoot}/settings/public`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (active && res?.data && typeof res.data.darkStoreProfileEditEnabled === 'boolean') {
+          setProfileEditEnabled(res.data.darkStoreProfileEditEnabled);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleCopy = (label: string, text: string) => {
     Alert.alert('Copied', `${label} (${text}) copied.`);
@@ -145,7 +163,7 @@ export const ST18_StoreInfoScreen: React.FC = () => {
               <Ionicons name="time-outline" size={18} color="#10B981" />
               <Text style={styles.infoLabel}>Operating Hours</Text>
             </View>
-            <Text style={styles.infoVal}>7:00 AM – 11:00 PM</Text>
+            <Text style={styles.infoVal}>{(store as any)?.openingTime || "07:00 AM"} – {(store as any)?.closingTime || "11:00 PM"}</Text>
           </View>
 
           <View style={styles.divider} />
@@ -155,7 +173,7 @@ export const ST18_StoreInfoScreen: React.FC = () => {
               <Ionicons name="flash-outline" size={18} color="#10B981" />
               <Text style={styles.infoLabel}>Target Delivery ETA</Text>
             </View>
-            <Text style={[styles.infoVal, { color: '#10B981', fontWeight: '700' }]}>Standard Delivery</Text>
+            <Text style={[styles.infoVal, { color: "#10B981", fontWeight: "700" }]}>{(store as any)?.estimatedDeliveryMinutes || 9} Mins</Text>
           </View>
 
           <View style={styles.divider} />
@@ -165,9 +183,30 @@ export const ST18_StoreInfoScreen: React.FC = () => {
               <Ionicons name="radio-outline" size={18} color="#10B981" />
               <Text style={styles.infoLabel}>Hyperlocal Coverage</Text>
             </View>
-            <Text style={styles.infoVal}>6.0 KM Radius</Text>
+            <Text style={styles.infoVal}>{(store as any)?.serviceRadiusKm || 5} KM Radius</Text>
           </View>
         </View>
+
+        {/* Edit Details / Help & Support Action (Admin Controlled) */}
+        {profileEditEnabled ? (
+          <TouchableOpacity
+            style={[styles.doneBtn, { backgroundColor: '#FF3B98', marginBottom: 10 }]}
+            onPress={() => setSubScreen('HelpSupport')}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.doneBtnText}>Request / Edit Store Details</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            style={[styles.doneBtn, { backgroundColor: '#F1F5F9', marginBottom: 10 }]}
+            onPress={() => setSubScreen('HelpSupport')}
+            activeOpacity={0.85}
+          >
+            <Text style={[styles.doneBtnText, { color: '#475569' }]}>
+              To update details, contact WOMART Admin via Help & Support
+            </Text>
+          </TouchableOpacity>
+        )}
 
         {/* Back Button */}
         <TouchableOpacity

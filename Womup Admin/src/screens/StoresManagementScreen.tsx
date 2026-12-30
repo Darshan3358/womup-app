@@ -45,6 +45,7 @@ import {
 } from 'lucide-react-native';
 import { COLORS, GRADIENTS, RADIUS, SPACING } from '../theme';
 import { ApiService } from '../services/api';
+import { CreateDarkStoreModal } from './modals/CreateDarkStoreModal';
 import { DarkStoreItem, CityItem, Zone } from '../types/admin';
 import { useAdminState } from '../context/AdminStateContext';
 
@@ -73,6 +74,8 @@ export const StoresManagementScreen: React.FC = () => {
 
   // Create Modal State
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showFiveStepModal, setShowFiveStepModal] = useState(false);
+  const [fiveStepEditingStore, setFiveStepEditingStore] = useState<any | null>(null);
   const [createSubmitting, setCreateSubmitting] = useState(false);
   const [newStoreName, setNewStoreName] = useState('');
   const [newStoreCode, setNewStoreCode] = useState('');
@@ -638,9 +641,12 @@ export const StoresManagementScreen: React.FC = () => {
               />
             </TouchableOpacity>
 
-            {/* <TouchableOpacity
+            <TouchableOpacity
               style={styles.createStoreBtn}
-              onPress={openCreateModal}
+              onPress={() => {
+                setFiveStepEditingStore(null);
+                setShowFiveStepModal(true);
+              }}
               activeOpacity={0.85}
               accessibilityLabel="New Dark Store"
             >
@@ -651,9 +657,9 @@ export const StoresManagementScreen: React.FC = () => {
                 style={styles.createBtnGradient}
               >
                 <Plus size={14} color={COLORS.white} />
-                <Text style={styles.createBtnText}>NEW STORE</Text>
+                <Text style={styles.createBtnText}>+ ADD DARK STORE</Text>
               </LinearGradient>
-            </TouchableOpacity> */}
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -2491,6 +2497,18 @@ export const StoresManagementScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+
+      <CreateDarkStoreModal
+        visible={showFiveStepModal}
+        editingStore={fiveStepEditingStore}
+        onClose={() => {
+          setShowFiveStepModal(false);
+          setFiveStepEditingStore(null);
+        }}
+        onSaved={() => {
+          loadStores();
+        }}
+      />
     </View>
   );
 };

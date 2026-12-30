@@ -2854,6 +2854,8 @@ export const ApiService = {
     appThemeColor?: 'PINK' | 'ORANGE';
     vendorRegistrationEnabled?: boolean;
     vendorProfileEditEnabled?: boolean;
+    darkStoreRegistrationEnabled?: boolean;
+    darkStoreProfileEditEnabled?: boolean;
   }): Promise<any> {
     try {
       const res = await fetch(`${NEST_API_BASE_URL}/admin/settings`, {

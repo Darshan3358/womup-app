@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   StyleSheet,
   View,
@@ -7,13 +7,59 @@ import {
   TouchableOpacity,
   Linking,
   Alert,
+  TextInput,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '../../context/StoreContext';
 import { COLORS } from '../../theme/colors';
+import { API_BASE_URL } from '../../services/storeApi';
 
 export const ST20_HelpSupportScreen: React.FC = () => {
   const { setSubScreen, store } = useStore();
+  const [ticketCategory, setTicketCategory] = useState('Dark Store Operations');
+  const [ticketSubject, setTicketSubject] = useState('');
+  const [ticketMessage, setTicketMessage] = useState('');
+  const [submittingTicket, setSubmittingTicket] = useState(false);
+
+  const handleSubmitTicket = async () => {
+    if (!ticketSubject.trim() || !ticketMessage.trim()) {
+      Alert.alert('Required', 'Please enter both subject and description.');
+      return;
+    }
+    setSubmittingTicket(true);
+    try {
+      const apiRoot = API_BASE_URL.replace(/\/store$/, '');
+      const res = await fetch(`${apiRoot}/support/ticket`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: `[DARK STORE] ${store?.name || 'Dark Store'} (${store?.code || ''})`,
+          customerPhone: (store as any)?.phone || (store as any)?.managerPhone || store?.code || '0000000000',
+          customerEmail: (store as any)?.email || '',
+          category: ticketCategory,
+          subject: ticketSubject.trim(),
+          message: ticketMessage.trim(),
+          orderNumber: store?.code || '',
+          role: 'DARK_STORE',
+          entityCode: store?.code || '',
+          storeName: store?.name || '',
+        }),
+      });
+      const data = await res.json();
+      if (data?.ticketNumber || data?.success !== false) {
+        Alert.alert('Ticket Submitted ✓', `Ticket ${data?.ticketNumber || ''} sent to WOMART Admin.`);
+        setTicketSubject('');
+        setTicketMessage('');
+      } else {
+        Alert.alert('Error', data?.message || 'Failed to submit ticket');
+      }
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Network error submitting ticket');
+    } finally {
+      setSubmittingTicket(false);
+    }
+  };
 
   const handleCallSupport = () => {
     Linking.openURL('tel:18008899668').catch(() => {
@@ -66,6 +112,38 @@ export const ST20_HelpSupportScreen: React.FC = () => {
               Instant assistance for dispatch delays, inventory audits, rider handovers, or technical terminal issues.
             </Text>
           </View>
+        </View>
+
+        {/* Raise Dark Store Support Ticket */}
+        <Text style={styles.sectionTitle}>Raise Support Ticket</Text>
+        <View style={[styles.actionCard, { flexDirection: 'column', alignItems: 'stretch', gap: 10 }]}>
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13, color: '#0F172A' }}
+            value={ticketSubject}
+            onChangeText={setTicketSubject}
+            placeholder="Subject (e.g. Profile edit, Inventory sync, Payout)"
+            placeholderTextColor="#94A3B8"
+          />
+          <TextInput
+            style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 13, color: '#0F172A', minHeight: 80, textAlignVertical: 'top' }}
+            value={ticketMessage}
+            onChangeText={setTicketMessage}
+            multiline
+            numberOfLines={3}
+            placeholder="Describe your issue..."
+            placeholderTextColor="#94A3B8"
+          />
+          <TouchableOpacity
+            onPress={handleSubmitTicket}
+            disabled={submittingTicket}
+            style={{ backgroundColor: '#FF3B98', borderRadius: 10, paddingVertical: 11, alignItems: 'center', justifyContent: 'center' }}
+          >
+            {submittingTicket ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>Submit Ticket to Admin</Text>
+            )}
+          </TouchableOpacity>
         </View>
 
         {/* Quick Action Cards */}

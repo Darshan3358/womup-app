@@ -67,6 +67,8 @@ interface SettingsFormState {
   shoppingDiscountEnabled: boolean;
   vendorRegistrationEnabled: boolean;
   vendorProfileEditEnabled: boolean;
+  darkStoreRegistrationEnabled: boolean;
+  darkStoreProfileEditEnabled: boolean;
   shoppingCoinsMaxUsagePercent: string;
   shoppingCoinsEarnPercent: string;
   womupMoneyMaxUsagePercent: string;
@@ -109,6 +111,8 @@ const DEFAULT_FORM: SettingsFormState = {
   shoppingDiscountEnabled: true,
   vendorRegistrationEnabled: true,
   vendorProfileEditEnabled: true,
+  darkStoreRegistrationEnabled: true,
+  darkStoreProfileEditEnabled: true,
   shoppingCoinsMaxUsagePercent: '20',
   shoppingCoinsEarnPercent: '1',
   womupMoneyMaxUsagePercent: '100',
@@ -168,6 +172,8 @@ export const PlatformSettingsScreen: React.FC = () => {
     shoppingDiscountEnabled: d?.shoppingDiscountEnabled !== false,
     vendorRegistrationEnabled: d?.vendorRegistrationEnabled !== false,
     vendorProfileEditEnabled: d?.vendorProfileEditEnabled !== false,
+    darkStoreRegistrationEnabled: d?.darkStoreRegistrationEnabled !== false,
+    darkStoreProfileEditEnabled: d?.darkStoreProfileEditEnabled !== false,
     shoppingCoinsMaxUsagePercent: String(d?.shoppingCoinsMaxUsagePercent ?? 20),
     shoppingCoinsEarnPercent: String(d?.shoppingCoinsEarnPercent ?? 1),
     womupMoneyMaxUsagePercent: String(d?.womupMoneyMaxUsagePercent ?? 100),
@@ -262,7 +268,9 @@ export const PlatformSettingsScreen: React.FC = () => {
       | 'withdrawalRulesEnabled'
       | 'shoppingDiscountEnabled'
       | 'vendorRegistrationEnabled'
-      | 'vendorProfileEditEnabled',
+      | 'vendorProfileEditEnabled'
+      | 'darkStoreRegistrationEnabled'
+      | 'darkStoreProfileEditEnabled',
     val: boolean,
   ) => {
     const nextForm = { ...form, [field]: val };
@@ -299,6 +307,8 @@ export const PlatformSettingsScreen: React.FC = () => {
       shoppingDiscountEnabled: nextForm.shoppingDiscountEnabled,
       vendorRegistrationEnabled: nextForm.vendorRegistrationEnabled,
       vendorProfileEditEnabled: nextForm.vendorProfileEditEnabled,
+      darkStoreRegistrationEnabled: nextForm.darkStoreRegistrationEnabled,
+      darkStoreProfileEditEnabled: nextForm.darkStoreProfileEditEnabled,
       shoppingCoinsMaxUsagePercent: Number(nextForm.shoppingCoinsMaxUsagePercent || 0),
       shoppingCoinsEarnPercent: Number(nextForm.shoppingCoinsEarnPercent || 0),
       womupMoneyMaxUsagePercent: Number(nextForm.womupMoneyMaxUsagePercent || 0),
@@ -323,6 +333,10 @@ export const PlatformSettingsScreen: React.FC = () => {
           ? 'Vendor Self-Registration'
           : field === 'vendorProfileEditEnabled'
           ? 'Vendor Profile Edit'
+          : field === 'darkStoreRegistrationEnabled'
+          ? 'Dark Store Self-Registration'
+          : field === 'darkStoreProfileEditEnabled'
+          ? 'Dark Store Profile Edit'
           : 'Registration Level Coins';
       setStatusMsg({
         type: 'success',
@@ -1180,6 +1194,99 @@ export const PlatformSettingsScreen: React.FC = () => {
                 onValueChange={(val) => handleToggleSection('vendorProfileEditEnabled', val)}
                 trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
                 thumbColor={form.vendorProfileEditEnabled ? BRAND.pink : '#64748B'}
+              />
+            </View>
+          </View>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: '#F8FAFC',
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: BRAND.navy }}>
+                Dark Store Registration Enabled (ON / OFF)
+              </Text>
+              <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
+                {form.darkStoreRegistrationEnabled
+                  ? 'ON: New Store Registration is visible in Dark Store App.'
+                  : 'OFF: Only Login is shown in Dark Store App; Admin creates new stores.'}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View
+                style={[
+                  styles.togglePill,
+                  { backgroundColor: form.darkStoreRegistrationEnabled ? '#ECFDF5' : '#FEF2F2' },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.togglePillText,
+                    { color: form.darkStoreRegistrationEnabled ? '#059669' : '#DC2626' },
+                  ]}
+                >
+                  {form.darkStoreRegistrationEnabled ? 'TRUE (Active)' : 'FALSE (Off)'}
+                </Text>
+              </View>
+              <Switch
+                value={form.darkStoreRegistrationEnabled}
+                onValueChange={(val) => handleToggleSection('darkStoreRegistrationEnabled', val)}
+                trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
+                thumbColor={form.darkStoreRegistrationEnabled ? BRAND.pink : '#64748B'}
+              />
+            </View>
+          </View>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: '#F8FAFC',
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+            }}
+          >
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: BRAND.navy }}>
+                Allow Dark Store Profile Edit (ON / OFF)
+              </Text>
+              <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
+                {form.darkStoreProfileEditEnabled
+                  ? 'ON: Edit Details button is active on Dark Store App Settings.'
+                  : 'OFF: Edit Details is hidden; stores must raise a Support ticket.'}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View
+                style={[
+                  styles.togglePill,
+                  { backgroundColor: form.darkStoreProfileEditEnabled ? '#ECFDF5' : '#FEF2F2' },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.togglePillText,
+                    { color: form.darkStoreProfileEditEnabled ? '#059669' : '#DC2626' },
+                  ]}
+                >
+                  {form.darkStoreProfileEditEnabled ? 'TRUE (Active)' : 'FALSE (Off)'}
+                </Text>
+              </View>
+              <Switch
+                value={form.darkStoreProfileEditEnabled}
+                onValueChange={(val) => handleToggleSection('darkStoreProfileEditEnabled', val)}
+                trackColor={{ false: '#CBD5E1', true: '#FBCFE8' }}
+                thumbColor={form.darkStoreProfileEditEnabled ? BRAND.pink : '#64748B'}
               />
             </View>
           </View>

@@ -93,6 +93,7 @@ const MODULE_GROUPS: ModuleGroup[] = [
     items: [
       { key: 'Stores', label: 'Dark Stores & Hubs', tab: 'Stores' },
       { key: 'Vendors', label: 'Local Store Vendors', tab: 'Vendors' },
+      { key: 'VendorRequests', label: 'Vendor Requests', tab: 'VendorRequests' },
       { key: 'VendorCollections', label: 'Vendor Collections & Payouts', tab: 'VendorCollections' },
       { key: 'OfflinePurchaseHistory', label: 'Offline Purchase History', tab: 'OfflinePurchaseHistory' },
       { key: 'Inventory', label: 'Dark Store Inventory', tab: 'Inventory' },

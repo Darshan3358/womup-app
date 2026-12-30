@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useStore } from '../../context/StoreContext';
 import { COLORS, GRADIENTS } from '../../theme/colors';
+import { API_BASE_URL } from '../../services/storeApi';
 
 export const ST02_StoreLoginScreen: React.FC = () => {
   const { loginWithStoreCredentials, isLoading, error, setAuthStep } = useStore();
@@ -23,6 +24,23 @@ export const ST02_StoreLoginScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [registrationEnabled, setRegistrationEnabled] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const apiRoot = API_BASE_URL.replace(/\/store$/, '');
+    fetch(`${apiRoot}/settings/public`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (active && res?.data && typeof res.data.darkStoreRegistrationEnabled === 'boolean') {
+          setRegistrationEnabled(res.data.darkStoreRegistrationEnabled);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const passwordInputRef = useRef<TextInput>(null);
 
   const handleLogin = async () => {
@@ -198,16 +216,18 @@ export const ST02_StoreLoginScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Footer Registration Link */}
-        <View style={styles.footerRow}>
-          <Text style={styles.footerText}>Don't have an account? </Text>
-          <TouchableOpacity
-            onPress={() => setAuthStep('REGISTER')}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.registerLink}>Register</Text>
-          </TouchableOpacity>
-        </View>
+        {/* Footer Registration Link (controlled by Admin Dark Store Registration toggle) */}
+        {registrationEnabled && (
+          <View style={styles.footerRow}>
+            <Text style={styles.footerText}>Don't have an account? </Text>
+            <TouchableOpacity
+              onPress={() => setAuthStep('REGISTER')}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.registerLink}>Register</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Subtle Decorative Wave at Bottom */}
         <View style={styles.bottomWaveContainer}>
