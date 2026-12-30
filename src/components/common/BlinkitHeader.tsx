@@ -420,7 +420,8 @@ const BlinkitHeaderComponent: React.FC<BlinkitHeaderProps> = ({
       style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 8) }]}
     >
       <Image
-        source={require('../../../assets/top_header_pink.png')}
+        source={{ uri: 'https://res.cloudinary.com/dp6ukil0g/image/upload/v1798633143/wormup/theme/n2nqdyafrecye1b1mzo2.jpg' }}
+        defaultSource={require('../../../assets/top_header_pink.png')}
         style={{
           position: 'absolute',
           top: 0,
