@@ -24,7 +24,6 @@ import { WomupPopularBrands } from '../../components/common/WomupPopularBrands';
 import { FloatingCartPill } from '../../components/common/FloatingCartPill';
 import { ValuePropositionBar } from '../../components/common/ValuePropositionBar';
 import { KYCBanner } from '../../components/KYCBanner';
-
 import { useApp, mapProductToBlinkit } from '../../context/AppContext';
 import { ProductService } from '../../services/productService';
 import {
@@ -670,15 +669,15 @@ export const BlinkitHomeScreen: React.FC = () => {
         if (active && (cached === 'ORANGE' || cached === 'PINK')) {
           setThemeColor(cached);
         }
-      } catch {}
+      } catch { }
       try {
         const res = await api.get<any>('/settings/public');
         const serverTheme = String(res?.data?.appThemeColor || '').toUpperCase();
         if (active && (serverTheme === 'ORANGE' || serverTheme === 'PINK')) {
           setThemeColor(serverTheme);
-          AsyncStorage.setItem('@womup_app_theme_color', serverTheme).catch(() => {});
+          AsyncStorage.setItem('@womup_app_theme_color', serverTheme).catch(() => { });
         }
-      } catch {}
+      } catch { }
     })();
     return () => {
       active = false;
@@ -706,8 +705,8 @@ export const BlinkitHomeScreen: React.FC = () => {
           isServiceable
             ? `${deliveryEtaMinutes || 9} minutes`
             : !currentStoreName
-            ? 'Set Location'
-            : 'Outside Zone'
+              ? 'Set Location'
+              : 'Outside Zone'
         }
         searchPlaceholder='Search "milk, chips, maggi"'
         activeCategoryTab={activeTab}

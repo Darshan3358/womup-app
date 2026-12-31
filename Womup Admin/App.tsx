@@ -21,6 +21,7 @@ import { StoresManagementScreen } from './src/screens/StoresManagementScreen';
 import { VendorsManagementScreen } from './src/screens/VendorsManagementScreen';
 import { VendorRequestsScreen } from './src/screens/VendorRequestsScreen';
 import { DarkStoreRequestsScreen } from './src/screens/DarkStoreRequestsScreen';
+import { LocalStoreTransactionsScreen } from './src/screens/LocalStoreTransactionsScreen';
 import { LocationManagementScreen } from './src/screens/LocationManagementScreen';
 import { CategoryManagementScreen } from './src/screens/CategoryManagementScreen';
 import { PayoutRatesScreen } from './src/screens/PayoutRatesScreen';
@@ -176,6 +177,8 @@ const MainApp: React.FC = () => {
         return <ReferralTreeScreen />;
       case 'VendorCollections':
         return <VendorCollectionsScreen />;
+      case 'LocalStoreTransactions':
+        return <LocalStoreTransactionsScreen />;
       case 'OfflinePurchaseHistory':
         return <OfflinePurchaseHistoryScreen />;
       case 'BlueTick':

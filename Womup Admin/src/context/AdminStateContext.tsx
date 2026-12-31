@@ -49,6 +49,7 @@ export type ActiveTab =
   | 'RiderSupport'
   | 'ReferralTree'
   | 'VendorCollections'
+  | 'LocalStoreTransactions'
   | 'OfflinePurchaseHistory'
   | 'BlueTick'
   | 'TransactionReport'

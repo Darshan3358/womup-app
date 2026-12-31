@@ -7238,6 +7238,249 @@ export class AdminRealtimeController {
   }
 
   // =========================================================================
+  // LOCAL STORE TRANSACTIONS & OFFLINE PURCHASE HISTORY (ADMIN)
+  // =========================================================================
+  @Get([
+    'api/v1/admin/local-store-transactions',
+    'api/admin/local-store-transactions',
+    'admin/local-store-transactions',
+    'api/v1/admin/offline-purchases',
+    'api/admin/offline-purchases',
+    'admin/offline-purchases',
+  ])
+  async getAdminLocalStoreTransactions(
+    @Query('status') status?: string,
+    @Query('paymentMethod') paymentMethod?: string,
+    @Query('search') search?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+    @Query('referrer') referrer?: string,
+    @Query('vendor') vendor?: string,
+    @Query('category') category?: string,
+  ) {
+    try {
+      const db = this.db;
+      const filter: any = {};
+      if (status && status !== 'ALL') {
+        filter.status = status.toUpperCase();
+      }
+      if (paymentMethod && paymentMethod !== 'ALL') {
+        filter.paymentMethod = paymentMethod.toUpperCase();
+      }
+      if (startDate || endDate) {
+        filter.createdAt = {};
+        if (startDate) {
+          const sd = new Date(startDate);
+          if (!isNaN(sd.getTime())) filter.createdAt.$gte = sd;
+        }
+        if (endDate) {
+          const ed = new Date(endDate);
+          if (!isNaN(ed.getTime())) {
+            ed.setHours(23, 59, 59, 999);
+            filter.createdAt.$lte = ed;
+          }
+        }
+        if (Object.keys(filter.createdAt).length === 0) delete filter.createdAt;
+      }
+
+      const [rawTxs, vendors, users] = await Promise.all([
+        db.collection('vendor_transactions').find(filter).sort({ createdAt: -1 }).limit(500).toArray(),
+        db
+          .collection('vendors')
+          .find(
+            {},
+            {
+              projection: {
+                storeName: 1,
+                vendorCode: 1,
+                ownerName: 1,
+                ownerPhone: 1,
+                vendorMobile: 1,
+                city: 1,
+                categoryName: 1,
+                businessCategory: 1,
+                shoppingCoinPercent: 1,
+                vendorPersantage: 1,
+              },
+            },
+          )
+          .toArray()
+          .catch(() => []),
+        db
+          .collection('users')
+          .find(
+            {},
+            {
+              projection: {
+                fullName: 1,
+                name: 1,
+                customerCode: 1,
+                referralCode: 1,
+                phoneNumber: 1,
+                email: 1,
+                sponsorCode: 1,
+              },
+            },
+          )
+          .toArray()
+          .catch(() => []),
+      ]);
+
+      const vendorMap = new Map<string, any>();
+      for (const v of vendors as any[]) {
+        vendorMap.set(String(v._id), v);
+      }
+      const userMap = new Map<string, any>();
+      for (const u of users as any[]) {
+        userMap.set(String(u._id), u);
+      }
+
+      let enriched = (rawTxs as any[]).map((tx) => {
+        const v = tx.vendorId ? vendorMap.get(String(tx.vendorId)) : null;
+        const u = tx.customerId ? userMap.get(String(tx.customerId)) : null;
+        const billAmount = Number(tx.billAmount || tx.totalAmount || 0);
+        const coinsUsed = Number(tx.coinsUsed || 0);
+        const walletUsed = Number(tx.walletUsed || tx.incomeWalletUsed || 0);
+        const cashPaid = Number(tx.cashPaid ?? Math.max(0, billAmount - coinsUsed - walletUsed));
+        const coinsEarned = Number(tx.coinsEarned || 0);
+        const platformCommission = Number(tx.platformCommission || 0);
+        const vendorPayout = Number(tx.vendorPayout ?? Math.max(0, billAmount - platformCommission));
+        const customerDiscountAmt = Number(tx.customerDiscountAmt ?? coinsUsed);
+        const customerDiscountPct =
+          billAmount > 0
+            ? Number(((customerDiscountAmt / billAmount) * 100).toFixed(2))
+            : Number(v?.shoppingCoinPercent ?? 0);
+        const vendorPct = Number(
+          v?.vendorPersantage ??
+            (billAmount > 0 ? Number(((platformCommission / billAmount) * 100).toFixed(2)) : 0),
+        );
+
+        return {
+          id: String(tx._id),
+          orderNumber: tx.orderNumber || '-',
+          status: String(tx.status || 'SUCCESS').toUpperCase(),
+          paymentMethod: String(tx.paymentMethod || 'CASH').toUpperCase(),
+          paymentGateway: String(tx.paymentGateway || 'INTERNAL').toUpperCase(),
+          gatewayStatus: String(tx.gatewayStatus || 'CREATED').toUpperCase(),
+          qrScanned: tx.qrScanned !== false,
+          verifiedBy: tx.verifiedBy || '',
+          verifiedAt: tx.verifiedAt || null,
+          createdAt: tx.createdAt || null,
+          updatedAt: tx.updatedAt || null,
+
+          billAmount,
+          coinsUsed,
+          walletUsed,
+          cashPaid,
+          customerPaid: cashPaid,
+          customerDiscountAmt,
+          customerDiscountPct,
+          vendorPayable: platformCommission,
+          vendorPct,
+          vendorAmount: vendorPayout,
+          adminAmount: platformCommission,
+          coinsEarned,
+          platformCommission,
+          vendorPayout,
+
+          vendorId: tx.vendorId ? String(tx.vendorId) : '',
+          vendorName: tx.vendorName || v?.storeName || 'Unknown Store',
+          vendorCode: v?.vendorCode || tx.vendorCode || '-',
+          vendorOwnerName: v?.ownerName || '-',
+          vendorPhone: v?.ownerPhone || v?.vendorMobile || '-',
+          vendorCity: v?.city || '-',
+          vendorCategory: v?.categoryName || v?.businessCategory || '-',
+          vendorCoinPct: Number(v?.shoppingCoinPercent ?? 0),
+          vendorCommissionPct: Number(v?.vendorPersantage ?? 0),
+
+          customerId: tx.customerId ? String(tx.customerId) : '',
+          customerName: tx.customerName || u?.fullName || u?.name || 'Walk-in Customer',
+          customerCode: u?.customerCode || u?.referralCode || '-',
+          customerPhone: tx.customerPhone || u?.phoneNumber || '-',
+          customerEmail: u?.email || '-',
+          customerSponsorCode: u?.sponsorCode || '-',
+
+          razorpayOrderId: tx.razorpayOrderId || '',
+          razorpayPaymentId: tx.razorpayPaymentId || '',
+          razorpaySignature: tx.razorpaySignature || '',
+        };
+      });
+
+      if (referrer && referrer.trim()) {
+        const rq = referrer.trim().toLowerCase();
+        enriched = enriched.filter((t) =>
+          [t.customerName, t.customerCode, t.customerPhone, t.customerSponsorCode].some((val) =>
+            String(val || '').toLowerCase().includes(rq),
+          ),
+        );
+      }
+
+      if (vendor && vendor.trim()) {
+        const vq = vendor.trim().toLowerCase();
+        enriched = enriched.filter((t) =>
+          [t.vendorName, t.vendorCode, t.vendorPhone].some((val) =>
+            String(val || '').toLowerCase().includes(vq),
+          ),
+        );
+      }
+
+      if (category && category !== 'ALL' && category !== 'All Categories') {
+        const cq = category.trim().toLowerCase();
+        enriched = enriched.filter((t) => String(t.vendorCategory || '').toLowerCase() === cq);
+      }
+
+      if (search && search.trim()) {
+        const q = search.trim().toLowerCase();
+        enriched = enriched.filter((t) =>
+          [
+            t.orderNumber,
+            t.vendorName,
+            t.vendorCode,
+            t.vendorPhone,
+            t.vendorCity,
+            t.vendorCategory,
+            t.customerName,
+            t.customerCode,
+            t.customerPhone,
+            t.razorpayOrderId,
+            t.razorpayPaymentId,
+          ].some((val) => String(val || '').toLowerCase().includes(q)),
+        );
+      }
+
+      const summary = {
+        totalTransactions: enriched.length,
+        totalBillAmount: 0,
+        totalCoinsUsed: 0,
+        totalWalletUsed: 0,
+        totalCashPaid: 0,
+        totalCoinsEarned: 0,
+        totalPlatformCommission: 0,
+        totalVendorPayout: 0,
+        statusCounts: { success: 0, verified: 0, pending: 0, rejected: 0 },
+      };
+
+      for (const t of enriched) {
+        summary.totalBillAmount += t.billAmount;
+        summary.totalCoinsUsed += t.coinsUsed;
+        summary.totalWalletUsed += t.walletUsed;
+        summary.totalCashPaid += t.cashPaid;
+        summary.totalCoinsEarned += t.coinsEarned;
+        summary.totalPlatformCommission += t.platformCommission;
+        summary.totalVendorPayout += t.vendorPayout;
+        if (t.status === 'SUCCESS') summary.statusCounts.success++;
+        else if (t.status === 'VERIFIED') summary.statusCounts.verified++;
+        else if (t.status === 'PENDING') summary.statusCounts.pending++;
+        else if (t.status === 'REJECTED') summary.statusCounts.rejected++;
+      }
+
+      return { success: true, summary, transactions: enriched };
+    } catch (err: any) {
+      return { success: false, transactions: [], error: err?.message || 'Failed loading local store transactions' };
+    }
+  }
+
+  // =========================================================================
   // VENDOR, DARK STORE & RIDER SUPPORT TICKETS (ADMIN)
   // =========================================================================
   @Get([

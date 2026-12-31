@@ -7,287 +7,492 @@ import {
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
-  RefreshControl,
+  Modal,
+  Platform,
 } from 'react-native';
-import { Search, RefreshCw, Store, Calendar } from 'lucide-react-native';
-import { COLORS } from '../theme/colors';
-import { ApiService } from '../services/api';
+import { Search, RefreshCw, RotateCcw, Download, Printer, Copy, X } from 'lucide-react-native';
+import { NEST_API_BASE_URL } from '../services/api';
 
-interface OfflinePurchaseItem {
-  id: string;
-  vendorName: string;
-  vendorCode: string;
-  vendorPhone: string;
-  category: string;
-  amount: number;
-  customerDiscountAmt: number;
-  customerDiscountPct: number;
-  customerPaid: number;
-  vendorPayable: number;
-  vendorPct: number;
-  vendorAmount: number;
-  adminAmount: number;
-  customerName?: string;
-  customerPhone?: string;
-  paymentMethod?: string;
-  createdAt?: string;
-}
+const PAGE_SIZES = [10, 25, 50, 100, 9999] as const;
 
 export const OfflinePurchaseHistoryScreen: React.FC = () => {
-  const [items, setItems] = useState<OfflinePurchaseItem[]>([]);
+  const [items, setItems] = useState<any[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchHistory = useCallback(async () => {
+  // Top filter bar (matching screenshot)
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [referrerFilter, setReferrerFilter] = useState('');
+  const [vendorFilter, setVendorFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('All Categories');
+  const [catDropdownOpen, setCatDropdownOpen] = useState(false);
+
+  // Table controls
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pageSize, setPageSize] = useState<number>(25);
+  const [page, setPage] = useState(1);
+  const [selectedTx, setSelectedTx] = useState<any | null>(null);
+
+  useEffect(() => {
+    fetch(`${NEST_API_BASE_URL}/admin/business-categories`)
+      .then((r) => r.json())
+      .then((res) => {
+        const raw = Array.isArray(res?.data) ? res.data : [];
+        const names = raw.filter((c: any) => c && c.isActive !== false && c.name).map((c: any) => String(c.name));
+        setCategories(names);
+      })
+      .catch(() => {});
+  }, []);
+
+  const fetchHistory = useCallback(async (opts?: { reset?: boolean }) => {
+    setLoading(true);
     try {
-      const res: any = await (ApiService as any).request?.('/admin/offline-purchases').catch(() => null);
-      const rawList = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
-      const mapped: OfflinePurchaseItem[] = rawList.map((r: any, idx: number) => ({
-        id: r._id || r.id || String(idx),
-        vendorName: r.vendorName || r.storeName || r.vendor?.storeName || 'Unknown Vendor',
-        vendorCode: r.vendorCode || r.vendor?.vendorCode || 'N/A',
-        vendorPhone: r.vendorPhone || r.vendor?.phone || '',
-        category: r.category || r.businessCategory || r.vendor?.category || 'General',
-        amount: Number(r.amount || r.totalAmount || 0),
-        customerDiscountAmt: Number(r.customerDiscountAmt || r.discountAmount || 0),
-        customerDiscountPct: Number(r.customerDiscountPct || r.discountPercent || 0),
-        customerPaid: Number(r.customerPaid || r.paidAmount || 0),
-        vendorPayable: Number(r.vendorPayable || 0),
-        vendorPct: Number(r.vendorPct || r.commissionPercent || 0),
-        vendorAmount: Number(r.vendorAmount || 0),
-        adminAmount: Number(r.adminAmount || r.adminCommission || 0),
-        customerName: r.customerName || r.user?.fullName || '',
-        customerPhone: r.customerPhone || r.user?.phoneNumber || '',
-        paymentMethod: r.paymentMethod || 'QR',
-        createdAt: r.createdAt || r.date || '',
-      }));
-      setItems(mapped);
+      const qs = new URLSearchParams();
+      if (!opts?.reset) {
+        if (startDate.trim()) qs.append('startDate', startDate.trim());
+        if (endDate.trim()) qs.append('endDate', endDate.trim());
+        if (referrerFilter.trim()) qs.append('referrer', referrerFilter.trim());
+        if (vendorFilter.trim()) qs.append('vendor', vendorFilter.trim());
+        if (categoryFilter && categoryFilter !== 'All Categories') qs.append('category', categoryFilter);
+      }
+      const res = await fetch(`${NEST_API_BASE_URL}/admin/offline-purchases?${qs.toString()}`);
+      const data = await res.json();
+      const list = Array.isArray(data?.transactions) ? data.transactions : Array.isArray(data?.data) ? data.data : [];
+      setItems(list);
+      setPage(1);
     } catch {
       setItems([]);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
-  }, []);
+  }, [startDate, endDate, referrerFilter, vendorFilter, categoryFilter]);
 
   useEffect(() => {
     fetchHistory();
-  }, [fetchHistory]);
+  }, []);
+
+  const handleReset = () => {
+    setStartDate('');
+    setEndDate('');
+    setReferrerFilter('');
+    setVendorFilter('');
+    setCategoryFilter('All Categories');
+    setSearchQuery('');
+    fetchHistory({ reset: true });
+  };
 
   const filtered = items.filter((item) => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
-    return (
-      item.vendorName.toLowerCase().includes(q) ||
-      item.vendorCode.toLowerCase().includes(q) ||
-      item.vendorPhone.toLowerCase().includes(q) ||
-      item.category.toLowerCase().includes(q) ||
-      (item.customerName || '').toLowerCase().includes(q)
-    );
+    return [
+      item.orderNumber,
+      item.vendorName,
+      item.vendorCode,
+      item.vendorPhone,
+      item.vendorCategory,
+      item.customerName,
+      item.customerCode,
+      item.customerPhone,
+    ].some((v) => String(v || '').toLowerCase().includes(q));
   });
 
-  const totalAmount = filtered.reduce((sum, i) => sum + i.amount, 0);
-  const totalCustomerPaid = filtered.reduce((sum, i) => sum + i.customerPaid, 0);
-  const totalVendorAmount = filtered.reduce((sum, i) => sum + i.vendorAmount, 0);
-  const totalAdminAmount = filtered.reduce((sum, i) => sum + i.adminAmount, 0);
+  const totalPages = pageSize >= 9999 ? 1 : Math.max(1, Math.ceil(filtered.length / pageSize));
+  const paged = pageSize >= 9999 ? filtered : filtered.slice((page - 1) * pageSize, page * pageSize);
+
+  const fmtDateOnly = (raw: string | null) => {
+    if (!raw) return '-';
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return '-';
+    return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+  };
+
+  const fmtTimeOnly = (raw: string | null) => {
+    if (!raw) return '-';
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return '-';
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+  };
+
+  const handleExport = (kind: 'CSV' | 'Excel' | 'Copy' | 'Print') => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    if (kind === 'Print') {
+      window.print();
+      return;
+    }
+    const headers = [
+      'ID',
+      'Date',
+      'Time',
+      'Customer',
+      'Customer Code',
+      'Customer Phone',
+      'Vendor',
+      'Vendor Code',
+      'Vendor Phone',
+      'Category',
+      'Amount',
+      'Customer Discount Amt',
+      'Customer Discount %',
+      'Customer Paid',
+      'Vendor Payable',
+      'Vendor %',
+    ];
+    const rows = filtered.map((r) => [
+      r.orderNumber || r.id,
+      fmtDateOnly(r.createdAt),
+      fmtTimeOnly(r.createdAt),
+      r.customerName,
+      r.customerCode,
+      r.customerPhone,
+      r.vendorName,
+      r.vendorCode,
+      r.vendorPhone,
+      r.vendorCategory,
+      Number(r.billAmount || 0).toFixed(2),
+      Number(r.customerDiscountAmt || 0).toFixed(2),
+      `${Number(r.customerDiscountPct || 0).toFixed(2)}%`,
+      Number(r.customerPaid || 0).toFixed(2),
+      Number(r.vendorPayable || 0).toFixed(2),
+      `${Number(r.vendorPct || 0).toFixed(2)}%`,
+    ]);
+    const sep = kind === 'Excel' ? '\t' : ',';
+    const text = [headers, ...rows]
+      .map((row) => row.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(sep))
+      .join('\n');
+    if (kind === 'Copy') {
+      navigator.clipboard?.writeText(text).catch(() => {});
+      return;
+    }
+    const blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `offline_purchase_list_${Date.now()}.${kind === 'Excel' ? 'xls' : 'csv'}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => {
-            setRefreshing(true);
-            fetchHistory();
-          }}
-        />
-      }
-    >
-      {/* Header */}
-      <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.title}>Offline Purchase History</Text>
-          <Text style={styles.subtitle}>
-            In-store QR & offline vendor transactions with discount & commission breakdown
-          </Text>
-        </View>
-        <TouchableOpacity style={styles.refreshBtn} onPress={fetchHistory}>
-          <RefreshCw size={15} color="#FFFFFF" />
-          <Text style={styles.refreshBtnText}>Refresh</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Summary KPIs */}
-      <View style={styles.kpiRow}>
-        <View style={[styles.kpiCard, { borderLeftColor: '#2563EB' }]}>
-          <Text style={styles.kpiLabel}>Total Bill Amount</Text>
-          <Text style={styles.kpiValue}>₹{totalAmount.toFixed(2)}</Text>
-        </View>
-        <View style={[styles.kpiCard, { borderLeftColor: '#16A34A' }]}>
-          <Text style={styles.kpiLabel}>Customer Paid</Text>
-          <Text style={styles.kpiValue}>₹{totalCustomerPaid.toFixed(2)}</Text>
-        </View>
-        <View style={[styles.kpiCard, { borderLeftColor: '#9333EA' }]}>
-          <Text style={styles.kpiLabel}>Vendor Amount</Text>
-          <Text style={styles.kpiValue}>₹{totalVendorAmount.toFixed(2)}</Text>
-        </View>
-        <View style={[styles.kpiCard, { borderLeftColor: '#EA580C' }]}>
-          <Text style={styles.kpiLabel}>Admin Amount</Text>
-          <Text style={styles.kpiValue}>₹{totalAdminAmount.toFixed(2)}</Text>
-        </View>
-      </View>
-
-      {/* Search */}
-      <View style={styles.searchBox}>
-        <Search size={16} color={COLORS.textMuted} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search by vendor name, code, phone, category, or customer..."
-          placeholderTextColor={COLORS.textMuted}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-      </View>
-
-      {/* Table */}
-      {loading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={COLORS.purple} />
-        </View>
-      ) : filtered.length === 0 ? (
-        <View style={styles.centerBox}>
-          <Store size={36} color={COLORS.textMuted} />
-          <Text style={styles.emptyText}>No offline purchase records found</Text>
-        </View>
-      ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator style={styles.tableScroll}>
-          <View style={styles.table}>
-            {/* Table Header */}
-            <View style={[styles.tableRow, styles.tableHeader]}>
-              <Text style={[styles.cell, styles.colVendor, styles.headerText]}>Vendor</Text>
-              <Text style={[styles.cell, styles.colCategory, styles.headerText]}>Category</Text>
-              <Text style={[styles.cell, styles.colNum, styles.headerText]}>Amount</Text>
-              <Text style={[styles.cell, styles.colNum, styles.headerText]}>Customer Discount Amt</Text>
-              <Text style={[styles.cell, styles.colNum, styles.headerText]}>Customer Discount %</Text>
-              <Text style={[styles.cell, styles.colNum, styles.headerText]}>Customer Paid</Text>
-              <Text style={[styles.cell, styles.colNum, styles.headerText]}>Vendor Payable</Text>
-              <Text style={[styles.cell, styles.colNum, styles.headerText]}>Vendor %</Text>
-              <Text style={[styles.cell, styles.colNum, styles.headerText]}>Vendor Amount</Text>
-              <Text style={[styles.cell, styles.colNum, styles.headerText]}>Admin Amount</Text>
-              <Text style={[styles.cell, styles.colExtra, styles.headerText]}>Customer / Method</Text>
-              <Text style={[styles.cell, styles.colExtra, styles.headerText]}>Date</Text>
-            </View>
-
-            {/* Table Rows */}
-            {filtered.map((item) => (
-              <View key={item.id} style={styles.tableRow}>
-                <View style={[styles.cell, styles.colVendor]}>
-                  <Text style={styles.vendorName}>{item.vendorName}</Text>
-                  <Text style={styles.vendorSub}>Code: {item.vendorCode}</Text>
-                  {item.vendorPhone ? <Text style={styles.vendorSub}>{item.vendorPhone}</Text> : null}
-                </View>
-                <Text style={[styles.cell, styles.colCategory, styles.cellText]}>{item.category}</Text>
-                <Text style={[styles.cell, styles.colNum, styles.cellText]}>{item.amount.toFixed(2)}</Text>
-                <Text style={[styles.cell, styles.colNum, styles.cellText]}>{item.customerDiscountAmt.toFixed(2)}</Text>
-                <Text style={[styles.cell, styles.colNum, styles.cellText]}>{item.customerDiscountPct.toFixed(2)}%</Text>
-                <Text style={[styles.cell, styles.colNum, styles.cellTextBold]}>{item.customerPaid.toFixed(2)}</Text>
-                <Text style={[styles.cell, styles.colNum, styles.cellText]}>{item.vendorPayable.toFixed(2)}</Text>
-                <Text style={[styles.cell, styles.colNum, styles.cellText]}>{item.vendorPct.toFixed(2)}%</Text>
-                <Text style={[styles.cell, styles.colNum, styles.cellTextBold]}>{item.vendorAmount.toFixed(2)}</Text>
-                <Text style={[styles.cell, styles.colNum, styles.cellTextBold]}>{item.adminAmount.toFixed(2)}</Text>
-                <View style={[styles.cell, styles.colExtra]}>
-                  <Text style={styles.cellText}>{item.customerName || 'Walk-in'}</Text>
-                  <Text style={styles.vendorSub}>{item.paymentMethod || 'QR'}</Text>
-                </View>
-                <Text style={[styles.cell, styles.colExtra, styles.vendorSub]}>
-                  {item.createdAt ? new Date(item.createdAt).toLocaleString('en-IN') : 'N/A'}
-                </Text>
-              </View>
-            ))}
+    <View style={styles.screen}>
+      {/* Top Filter Card (matching screenshot) */}
+      <View style={styles.filterCard}>
+        <View style={styles.filterGrid}>
+          <View style={styles.filterField}>
+            <Text style={styles.filterLabel}>Start Date</Text>
+            <TextInput
+              style={styles.filterInput}
+              value={startDate}
+              onChangeText={setStartDate}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor="#94A3B8"
+            />
           </View>
-        </ScrollView>
-      )}
-    </ScrollView>
+          <View style={styles.filterField}>
+            <Text style={styles.filterLabel}>End Date</Text>
+            <TextInput
+              style={styles.filterInput}
+              value={endDate}
+              onChangeText={setEndDate}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor="#94A3B8"
+            />
+          </View>
+          <View style={styles.filterField}>
+            <Text style={styles.filterLabel}>Referrer (Mobile / Code)</Text>
+            <TextInput
+              style={styles.filterInput}
+              value={referrerFilter}
+              onChangeText={setReferrerFilter}
+              placeholder="Enter referrer mobile or code"
+              placeholderTextColor="#94A3B8"
+            />
+          </View>
+          <View style={styles.filterField}>
+            <Text style={styles.filterLabel}>Vendor (Mobile / Code)</Text>
+            <TextInput
+              style={styles.filterInput}
+              value={vendorFilter}
+              onChangeText={setVendorFilter}
+              placeholder="Enter vendor mobile or code"
+              placeholderTextColor="#94A3B8"
+            />
+          </View>
+        </View>
+
+        <View style={styles.filterRow2}>
+          <View style={[styles.filterField, { maxWidth: 260 }]}>
+            <Text style={styles.filterLabel}>Business Category</Text>
+            <TouchableOpacity
+              onPress={() => setCatDropdownOpen((v) => !v)}
+              style={[styles.filterInput, { justifyContent: 'center' }]}
+            >
+              <Text style={{ fontSize: 13, color: '#0F172A', fontWeight: '600' }} numberOfLines={1}>
+                {categoryFilter} ▾
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <TouchableOpacity onPress={() => fetchHistory()} style={styles.searchBtn}>
+            <Search size={14} color="#FFFFFF" />
+            <Text style={styles.searchBtnText}>Search</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={handleReset} style={styles.resetBtn}>
+            <RotateCcw size={14} color="#7C3AED" />
+            <Text style={styles.resetBtnText}>Reset</Text>
+          </TouchableOpacity>
+        </View>
+
+        {catDropdownOpen && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginTop: 10 }}>
+            {['All Categories', ...categories].map((cat) => {
+              const active = categoryFilter === cat;
+              return (
+                <TouchableOpacity
+                  key={cat}
+                  onPress={() => {
+                    setCategoryFilter(cat);
+                    setCatDropdownOpen(false);
+                  }}
+                  style={[styles.catChip, active && styles.catChipActive]}
+                >
+                  <Text style={[styles.catChipText, active && { color: '#FF3B98' }]}>{cat}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        )}
+      </View>
+
+      {/* Purchase List Table Card */}
+      <View style={styles.tableCard}>
+        <View style={styles.tableTopRow}>
+          <Text style={styles.tableTitle}>Purchase List</Text>
+          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            {Platform.OS === 'web' && (
+              <>
+                <TouchableOpacity onPress={() => handleExport('CSV')} style={styles.darkBtn}>
+                  <Text style={styles.darkBtnText}>CSV</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => handleExport('Excel')} style={styles.darkBtn}>
+                  <Text style={styles.darkBtnText}>Excel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => handleExport('Copy')} style={styles.darkBtn}>
+                  <Copy size={12} color="#FFFFFF" />
+                  <Text style={styles.darkBtnText}>Copy</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => handleExport('Print')} style={styles.darkBtn}>
+                  <Printer size={12} color="#FFFFFF" />
+                  <Text style={styles.darkBtnText}>Print</Text>
+                </TouchableOpacity>
+              </>
+            )}
+            <TouchableOpacity onPress={() => fetchHistory()} style={styles.refreshBtn}>
+              <RefreshCw size={14} color="#071B52" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.toolbarRow}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontSize: 12, color: '#475569' }}>Show</Text>
+            {PAGE_SIZES.map((sz) => (
+              <TouchableOpacity
+                key={sz}
+                onPress={() => {
+                  setPageSize(sz);
+                  setPage(1);
+                }}
+                style={[styles.pageSizeBtn, pageSize === sz && styles.pageSizeBtnActive]}
+              >
+                <Text style={[styles.pageSizeText, pageSize === sz && { color: '#FFFFFF' }]}>
+                  {sz >= 9999 ? 'All' : sz}
+                </Text>
+              </TouchableOpacity>
+            ))}
+            <Text style={{ fontSize: 12, color: '#475569' }}>entries</Text>
+          </View>
+
+          <View style={styles.inlineSearch}>
+            <Search size={14} color="#64748B" />
+            <TextInput
+              style={{ flex: 1, fontSize: 12.5, color: '#0F172A' }}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search..."
+              placeholderTextColor="#94A3B8"
+            />
+          </View>
+        </View>
+
+        {loading ? (
+          <View style={styles.center}>
+            <ActivityIndicator size="large" color="#FF3B98" />
+          </View>
+        ) : paged.length === 0 ? (
+          <View style={styles.center}>
+            <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#64748B' }}>No offline purchases found.</Text>
+          </View>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator>
+            <View style={{ minWidth: 1180 }}>
+              {/* Table Header */}
+              <View style={styles.tHead}>
+                <Text style={[styles.th, { width: 115 }]}>ID</Text>
+                <Text style={[styles.th, { width: 92 }]}>Date</Text>
+                <Text style={[styles.th, { width: 76 }]}>Time</Text>
+                <Text style={[styles.th, { width: 170 }]}>Customer</Text>
+                <Text style={[styles.th, { width: 185 }]}>Vendor</Text>
+                <Text style={[styles.th, { width: 150 }]}>Category</Text>
+                <Text style={[styles.th, { width: 85, textAlign: 'right' }]}>Amount</Text>
+                <Text style={[styles.th, { width: 115, textAlign: 'right' }]}>Customer Discount Amt</Text>
+                <Text style={[styles.th, { width: 105, textAlign: 'right' }]}>Customer Discount %</Text>
+                <Text style={[styles.th, { width: 95, textAlign: 'right' }]}>Customer Paid</Text>
+                <Text style={[styles.th, { width: 95, textAlign: 'right' }]}>Vendor Payable</Text>
+                <Text style={[styles.th, { width: 75, textAlign: 'right' }]}>Vendor %</Text>
+              </View>
+
+              {/* Table Rows */}
+              <ScrollView style={{ maxHeight: 480 }}>
+                {paged.map((r, idx) => (
+                  <TouchableOpacity
+                    key={r.id || idx}
+                    onPress={() => setSelectedTx(r)}
+                    style={[styles.tRow, idx % 2 === 1 && { backgroundColor: '#FAFAFC' }]}
+                  >
+                    <Text style={[styles.td, { width: 115, fontWeight: '700', color: '#071B52' }]} numberOfLines={1}>
+                      {r.orderNumber || r.id}
+                    </Text>
+                    <Text style={[styles.td, { width: 92 }]}>{fmtDateOnly(r.createdAt)}</Text>
+                    <Text style={[styles.td, { width: 76 }]}>{fmtTimeOnly(r.createdAt)}</Text>
+                    <View style={{ width: 170, paddingRight: 8 }}>
+                      <Text style={styles.cellMain} numberOfLines={1}>{r.customerName}</Text>
+                      <Text style={styles.cellSub} numberOfLines={1}>Code: {r.customerCode}</Text>
+                      <Text style={styles.cellSub} numberOfLines={1}>{r.customerPhone}</Text>
+                    </View>
+                    <View style={{ width: 185, paddingRight: 8 }}>
+                      <Text style={styles.cellMain} numberOfLines={1}>{r.vendorName}</Text>
+                      <Text style={styles.cellSub} numberOfLines={1}>Code: {r.vendorCode}</Text>
+                      <Text style={styles.cellSub} numberOfLines={1}>{r.vendorPhone}</Text>
+                    </View>
+                    <Text style={[styles.td, { width: 150 }]} numberOfLines={2}>{r.vendorCategory}</Text>
+                    <Text style={[styles.td, { width: 85, textAlign: 'right', fontWeight: '700' }]}>
+                      {Number(r.billAmount || 0).toFixed(2)}
+                    </Text>
+                    <Text style={[styles.td, { width: 115, textAlign: 'right' }]}>
+                      {Number(r.customerDiscountAmt || 0).toFixed(2)}
+                    </Text>
+                    <Text style={[styles.td, { width: 105, textAlign: 'right' }]}>
+                      {Number(r.customerDiscountPct || 0).toFixed(2)}%
+                    </Text>
+                    <Text style={[styles.td, { width: 95, textAlign: 'right', fontWeight: '700', color: '#059669' }]}>
+                      {Number(r.customerPaid || 0).toFixed(2)}
+                    </Text>
+                    <Text style={[styles.td, { width: 95, textAlign: 'right' }]}>
+                      {Number(r.vendorPayable || 0).toFixed(2)}
+                    </Text>
+                    <Text style={[styles.td, { width: 75, textAlign: 'right' }]}>
+                      {Number(r.vendorPct || 0).toFixed(2)}%
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          </ScrollView>
+        )}
+
+        <View style={styles.paginationRow}>
+          <Text style={{ fontSize: 12, color: '#64748B' }}>
+            Showing {paged.length} of {filtered.length} entries (Page {page} / {totalPages})
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <TouchableOpacity disabled={page <= 1} onPress={() => setPage((p) => Math.max(1, p - 1))} style={styles.pgBtn}>
+              <Text style={styles.pgBtnText}>Previous</Text>
+            </TouchableOpacity>
+            <TouchableOpacity disabled={page >= totalPages} onPress={() => setPage((p) => Math.min(totalPages, p + 1))} style={styles.pgBtn}>
+              <Text style={styles.pgBtnText}>Next</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+
+      {/* Deep Detail Modal */}
+      <Modal visible={!!selectedTx} transparent animationType="fade" onRequestClose={() => setSelectedTx(null)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHead}>
+              <Text style={{ fontSize: 16, fontWeight: '800', color: '#071B52' }}>
+                Purchase {selectedTx?.orderNumber}
+              </Text>
+              <TouchableOpacity onPress={() => setSelectedTx(null)}>
+                <X size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 440 }} contentContainerStyle={{ padding: 16, gap: 6 }}>
+              <Row k="Customer" v={`${selectedTx?.customerName} (${selectedTx?.customerCode}) • ${selectedTx?.customerPhone}`} />
+              <Row k="Vendor" v={`${selectedTx?.vendorName} (${selectedTx?.vendorCode}) • ${selectedTx?.vendorPhone}`} />
+              <Row k="Category" v={selectedTx?.vendorCategory} />
+              <Row k="Gross Amount" v={`₹${Number(selectedTx?.billAmount || 0).toFixed(2)}`} />
+              <Row k="Customer Discount" v={`₹${Number(selectedTx?.customerDiscountAmt || 0).toFixed(2)} (${Number(selectedTx?.customerDiscountPct || 0).toFixed(2)}%)`} />
+              <Row k="Wallet Used" v={`₹${Number(selectedTx?.walletUsed || 0).toFixed(2)}`} />
+              <Row k="Customer Paid" v={`₹${Number(selectedTx?.customerPaid || 0).toFixed(2)}`} />
+              <Row k="Vendor Payable / Commission" v={`₹${Number(selectedTx?.vendorPayable || 0).toFixed(2)} (${Number(selectedTx?.vendorPct || 0).toFixed(2)}%)`} />
+              <Row k="Vendor Settlement Payout" v={`₹${Number(selectedTx?.vendorPayout || 0).toFixed(2)}`} />
+              <Row k="Coins Earned" v={`+${selectedTx?.coinsEarned || 0}`} />
+              <Row k="Payment Method / Status" v={`${selectedTx?.paymentMethod} • ${selectedTx?.status}`} />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 };
 
+const Row: React.FC<{ k: string; v: any }> = ({ k, v }) => (
+  <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' }}>
+    <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '600' }}>{k}</Text>
+    <Text style={{ fontSize: 12, color: '#0F172A', fontWeight: '700' }}>{String(v ?? '-')}</Text>
+  </View>
+);
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  content: { padding: 16, paddingBottom: 40 },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-    gap: 12,
-  },
-  title: { fontSize: 20, fontWeight: '800', color: '#0F172A' },
-  subtitle: { fontSize: 12, color: '#64748B', marginTop: 2 },
-  refreshBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#2563EB',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-  },
-  refreshBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  kpiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
-  kpiCard: {
-    flex: 1,
-    minWidth: 150,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 12,
-    borderLeftWidth: 4,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  kpiLabel: { fontSize: 11, color: '#64748B', fontWeight: '600' },
-  kpiValue: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginTop: 4 },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 14,
-    gap: 8,
-  },
-  searchInput: { flex: 1, fontSize: 13, color: '#0F172A' },
-  centerBox: { paddingVertical: 50, alignItems: 'center', gap: 10 },
-  emptyText: { fontSize: 14, color: '#64748B', fontWeight: '600' },
-  tableScroll: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  table: { minWidth: 1280 },
-  tableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  tableHeader: { backgroundColor: '#F8FAFC', borderBottomColor: '#E2E8F0' },
-  cell: { paddingHorizontal: 6 },
-  colVendor: { width: 190 },
-  colCategory: { width: 150 },
-  colNum: { width: 110 },
-  colExtra: { width: 130 },
-  headerText: { fontSize: 12, fontWeight: '700', color: '#334155' },
-  vendorName: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
-  vendorSub: { fontSize: 11, color: '#64748B', marginTop: 2 },
-  cellText: { fontSize: 12, color: '#334155' },
-  cellTextBold: { fontSize: 12, fontWeight: '700', color: '#0F172A' },
+  screen: { flex: 1, backgroundColor: '#F8FAFC', padding: 16, gap: 14 },
+  filterCard: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' },
+  filterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  filterField: { flex: 1, minWidth: 180 },
+  filterLabel: { fontSize: 12, fontWeight: '700', color: '#334155', marginBottom: 5 },
+  filterInput: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 12.5, color: '#0F172A', minHeight: 38 },
+  filterRow2: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, marginTop: 12, flexWrap: 'wrap' },
+  searchBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#0284C7', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
+  searchBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 12.5 },
+  resetBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#F3E8FF', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8 },
+  resetBtnText: { color: '#7C3AED', fontWeight: '700', fontSize: 12.5 },
+  catChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0' },
+  catChipActive: { backgroundColor: '#FFF1F7', borderColor: '#FF3B98' },
+  catChipText: { fontSize: 11.5, fontWeight: '700', color: '#475569' },
+  tableCard: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' },
+  tableTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 },
+  tableTitle: { fontSize: 18, fontWeight: '800', color: '#071B52' },
+  darkBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#071B52', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6 },
+  darkBtnText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '700' },
+  refreshBtn: { padding: 7, borderRadius: 6, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#F8FAFC' },
+  toolbarRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 },
+  pageSizeBtn: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
+  pageSizeBtnActive: { backgroundColor: '#FF3B98', borderColor: '#FF3B98' },
+  pageSizeText: { fontSize: 11.5, fontWeight: '700', color: '#475569' },
+  inlineSearch: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, minWidth: 200 },
+  center: { padding: 40, alignItems: 'center', justifyContent: 'center' },
+  tHead: { flexDirection: 'row', backgroundColor: '#F8FAFC', borderBottomWidth: 1.5, borderBottomColor: '#CBD5E1', paddingVertical: 10, paddingHorizontal: 8 },
+  th: { fontSize: 11.5, fontWeight: '800', color: '#071B52' },
+  tRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#E2E8F0', paddingVertical: 10, paddingHorizontal: 8 },
+  td: { fontSize: 12, color: '#334155' },
+  cellMain: { fontSize: 12, fontWeight: '700', color: '#0F172A' },
+  cellSub: { fontSize: 10.5, color: '#64748B' },
+  paginationRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
+  pgBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#FFFFFF' },
+  pgBtnText: { fontSize: 12, fontWeight: '700', color: '#071B52' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.6)', justifyContent: 'center', alignItems: 'center', padding: 16 },
+  modalCard: { backgroundColor: '#FFFFFF', borderRadius: 16, width: '100%', maxWidth: 520, overflow: 'hidden' },
+  modalHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
 });
