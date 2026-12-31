@@ -121,6 +121,7 @@ export const OfflinePurchaseHistoryScreen: React.FC = () => {
       return;
     }
     const headers = [
+      '#',
       'ID',
       'Date',
       'Time',
@@ -138,7 +139,8 @@ export const OfflinePurchaseHistoryScreen: React.FC = () => {
       'Vendor Payable',
       'Vendor %',
     ];
-    const rows = filtered.map((r) => [
+    const rows = filtered.map((r, i) => [
+      i + 1,
       r.orderNumber || r.id,
       fmtDateOnly(r.createdAt),
       fmtTimeOnly(r.createdAt),
@@ -335,64 +337,68 @@ export const OfflinePurchaseHistoryScreen: React.FC = () => {
             <Text style={{ fontSize: 13.5, fontWeight: '700', color: '#64748B' }}>No offline purchases found.</Text>
           </View>
         ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator>
-            <View style={{ minWidth: 1180 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
+            <View style={{ flex: 1, minWidth: 1240, width: '100%' }}>
               {/* Table Header */}
               <View style={styles.tHead}>
-                <Text style={[styles.th, { width: 115 }]}>ID</Text>
-                <Text style={[styles.th, { width: 92 }]}>Date</Text>
-                <Text style={[styles.th, { width: 76 }]}>Time</Text>
-                <Text style={[styles.th, { width: 170 }]}>Customer</Text>
-                <Text style={[styles.th, { width: 185 }]}>Vendor</Text>
-                <Text style={[styles.th, { width: 150 }]}>Category</Text>
-                <Text style={[styles.th, { width: 85, textAlign: 'right' }]}>Amount</Text>
-                <Text style={[styles.th, { width: 115, textAlign: 'right' }]}>Customer Discount Amt</Text>
-                <Text style={[styles.th, { width: 105, textAlign: 'right' }]}>Customer Discount %</Text>
-                <Text style={[styles.th, { width: 95, textAlign: 'right' }]}>Customer Paid</Text>
-                <Text style={[styles.th, { width: 95, textAlign: 'right' }]}>Vendor Payable</Text>
-                <Text style={[styles.th, { width: 75, textAlign: 'right' }]}>Vendor %</Text>
+                <Text style={[styles.th, { width: 46, textAlign: 'center' }]}>#</Text>
+                <Text style={[styles.th, { flex: 1.1, minWidth: 115 }]}>ID</Text>
+                <Text style={[styles.th, { flex: 0.9, minWidth: 92 }]}>Date</Text>
+                <Text style={[styles.th, { flex: 0.75, minWidth: 76 }]}>Time</Text>
+                <Text style={[styles.th, { flex: 1.6, minWidth: 165 }]}>Customer</Text>
+                <Text style={[styles.th, { flex: 1.7, minWidth: 175 }]}>Vendor</Text>
+                <Text style={[styles.th, { flex: 1.35, minWidth: 140 }]}>Category</Text>
+                <Text style={[styles.th, { flex: 0.85, minWidth: 85, textAlign: 'right' }]}>Amount</Text>
+                <Text style={[styles.th, { flex: 1.15, minWidth: 120, textAlign: 'right' }]}>Customer Discount Amt</Text>
+                <Text style={[styles.th, { flex: 1.05, minWidth: 110, textAlign: 'right' }]}>Customer Discount %</Text>
+                <Text style={[styles.th, { flex: 1.0, minWidth: 100, textAlign: 'right' }]}>Customer Paid</Text>
+                <Text style={[styles.th, { flex: 1.0, minWidth: 100, textAlign: 'right' }]}>Vendor Payable</Text>
+                <Text style={[styles.th, { flex: 0.8, minWidth: 80, textAlign: 'right' }]}>Vendor %</Text>
               </View>
 
               {/* Table Rows */}
-              <ScrollView style={{ maxHeight: 480 }}>
+              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
                 {paged.map((r, idx) => (
                   <TouchableOpacity
                     key={r.id || idx}
                     onPress={() => setSelectedTx(r)}
                     style={[styles.tRow, idx % 2 === 1 && { backgroundColor: '#FAFAFC' }]}
                   >
-                    <Text style={[styles.td, { width: 115, fontWeight: '700', color: '#071B52' }]} numberOfLines={1}>
+                    <Text style={[styles.td, { width: 46, textAlign: 'center', fontWeight: '700', color: '#64748B' }]}>
+                      {(pageSize >= 9999 ? 0 : (page - 1) * pageSize) + idx + 1}
+                    </Text>
+                    <Text style={[styles.td, { flex: 1.1, minWidth: 115, fontWeight: '700', color: '#071B52' }]} numberOfLines={1}>
                       {r.orderNumber || r.id}
                     </Text>
-                    <Text style={[styles.td, { width: 92 }]}>{fmtDateOnly(r.createdAt)}</Text>
-                    <Text style={[styles.td, { width: 76 }]}>{fmtTimeOnly(r.createdAt)}</Text>
-                    <View style={{ width: 170, paddingRight: 8 }}>
+                    <Text style={[styles.td, { flex: 0.9, minWidth: 92 }]}>{fmtDateOnly(r.createdAt)}</Text>
+                    <Text style={[styles.td, { flex: 0.75, minWidth: 76 }]}>{fmtTimeOnly(r.createdAt)}</Text>
+                    <View style={{ flex: 1.6, minWidth: 165, paddingHorizontal: 6 }}>
                       <Text style={styles.cellMain} numberOfLines={1}>{r.customerName}</Text>
                       <Text style={styles.cellSub} numberOfLines={1}>Code: {r.customerCode}</Text>
                       <Text style={styles.cellSub} numberOfLines={1}>{r.customerPhone}</Text>
                     </View>
-                    <View style={{ width: 185, paddingRight: 8 }}>
+                    <View style={{ flex: 1.7, minWidth: 175, paddingHorizontal: 6 }}>
                       <Text style={styles.cellMain} numberOfLines={1}>{r.vendorName}</Text>
                       <Text style={styles.cellSub} numberOfLines={1}>Code: {r.vendorCode}</Text>
                       <Text style={styles.cellSub} numberOfLines={1}>{r.vendorPhone}</Text>
                     </View>
-                    <Text style={[styles.td, { width: 150 }]} numberOfLines={2}>{r.vendorCategory}</Text>
-                    <Text style={[styles.td, { width: 85, textAlign: 'right', fontWeight: '700' }]}>
+                    <Text style={[styles.td, { flex: 1.35, minWidth: 140 }]} numberOfLines={2}>{r.vendorCategory}</Text>
+                    <Text style={[styles.td, { flex: 0.85, minWidth: 85, textAlign: 'right', fontWeight: '700' }]}>
                       {Number(r.billAmount || 0).toFixed(2)}
                     </Text>
-                    <Text style={[styles.td, { width: 115, textAlign: 'right' }]}>
+                    <Text style={[styles.td, { flex: 1.15, minWidth: 120, textAlign: 'right' }]}>
                       {Number(r.customerDiscountAmt || 0).toFixed(2)}
                     </Text>
-                    <Text style={[styles.td, { width: 105, textAlign: 'right' }]}>
+                    <Text style={[styles.td, { flex: 1.05, minWidth: 110, textAlign: 'right' }]}>
                       {Number(r.customerDiscountPct || 0).toFixed(2)}%
                     </Text>
-                    <Text style={[styles.td, { width: 95, textAlign: 'right', fontWeight: '700', color: '#059669' }]}>
+                    <Text style={[styles.td, { flex: 1.0, minWidth: 100, textAlign: 'right', fontWeight: '700', color: '#059669' }]}>
                       {Number(r.customerPaid || 0).toFixed(2)}
                     </Text>
-                    <Text style={[styles.td, { width: 95, textAlign: 'right' }]}>
+                    <Text style={[styles.td, { flex: 1.0, minWidth: 100, textAlign: 'right' }]}>
                       {Number(r.vendorPayable || 0).toFixed(2)}
                     </Text>
-                    <Text style={[styles.td, { width: 75, textAlign: 'right' }]}>
+                    <Text style={[styles.td, { flex: 0.8, minWidth: 80, textAlign: 'right' }]}>
                       {Number(r.vendorPct || 0).toFixed(2)}%
                     </Text>
                   </TouchableOpacity>
@@ -457,7 +463,7 @@ const Row: React.FC<{ k: string; v: any }> = ({ k, v }) => (
 );
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#F8FAFC', padding: 16, gap: 14 },
+  screen: { flex: 1, backgroundColor: '#F8FAFC', padding: 16, paddingBottom: 76, gap: 14 },
   filterCard: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16, borderWidth: 1, borderColor: '#E2E8F0' },
   filterGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   filterField: { flex: 1, minWidth: 180 },
@@ -484,9 +490,9 @@ const styles = StyleSheet.create({
   inlineSearch: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, minWidth: 200 },
   center: { padding: 40, alignItems: 'center', justifyContent: 'center' },
   tHead: { flexDirection: 'row', backgroundColor: '#F8FAFC', borderBottomWidth: 1.5, borderBottomColor: '#CBD5E1', paddingVertical: 10, paddingHorizontal: 8 },
-  th: { fontSize: 11.5, fontWeight: '800', color: '#071B52' },
+  th: { fontSize: 11.5, fontWeight: '800', color: '#071B52', paddingHorizontal: 6 },
   tRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#E2E8F0', paddingVertical: 10, paddingHorizontal: 8 },
-  td: { fontSize: 12, color: '#334155' },
+  td: { fontSize: 12, color: '#334155', paddingHorizontal: 6 },
   cellMain: { fontSize: 12, fontWeight: '700', color: '#0F172A' },
   cellSub: { fontSize: 10.5, color: '#64748B' },
   paginationRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
