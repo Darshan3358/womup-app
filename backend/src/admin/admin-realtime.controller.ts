@@ -7565,9 +7565,15 @@ export class AdminRealtimeController {
     const name = String(body?.name || '').trim();
     if (!name) return { success: false, error: 'Category name is required' };
     const col = this.db.collection('business_categories');
-    const latest: any = await col.find({}).sort({ seqId: -1 }).limit(1).toArray();
-    const nextSeqId = (latest[0]?.seqId ? Number(latest[0].seqId) : 41) + 1;
-    const now = new Date();
+    let nextSeqId: number;
+    if (body?.seqId !== undefined && Number.isFinite(Number(body.seqId)) && Number(body.seqId) > 0) {
+      nextSeqId = Number(body.seqId);
+    } else {
+      const latest: any = await col.find({}).sort({ seqId: -1 }).limit(1).toArray();
+      nextSeqId = (latest[0]?.seqId ? Number(latest[0].seqId) : 41) + 1;
+    }
+    const parsedCreatedAt = body?.createdAt ? new Date(body.createdAt) : null;
+    const now = parsedCreatedAt && !isNaN(parsedCreatedAt.getTime()) ? parsedCreatedAt : new Date();
     const fallback = this.getBusinessCategoryDefaultStyle(name);
     const doc = {
       seqId: nextSeqId,
@@ -7580,7 +7586,7 @@ export class AdminRealtimeController {
       isActive: body?.isActive !== false,
       storeScope: 'VENDOR',
       createdAt: now,
-      updatedAt: now,
+      updatedAt: new Date(),
     };
     const result = await col.insertOne(doc);
     try {
