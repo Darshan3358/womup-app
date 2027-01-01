@@ -307,7 +307,7 @@ export class AdminRealtimeController {
       ];
     }
 
-    const [matchingVendors, vendorTxs, vendorCollectionsDocs, incomeTxs, pointsPurchases] =
+    const [matchingVendors, vendorTxs, vendorCollectionsDocs, incomeTxs, coinTxs, walletTxs, pointsPurchases] =
       await Promise.all([
         db.collection('vendors').find(vendorQueryObj).toArray(),
         db
@@ -322,6 +322,16 @@ export class AdminRealtimeController {
           .collection('income_transactions')
           .find({ createdAt: { $gte: startDate, $lte: endDate } })
           .toArray(),
+        db
+          .collection('coin_transactions')
+          .find({ createdAt: { $gte: startDate, $lte: endDate } })
+          .toArray()
+          .catch(() => []),
+        db
+          .collection('wallet_transactions')
+          .find({ createdAt: { $gte: startDate, $lte: endDate } })
+          .toArray()
+          .catch(() => []),
         db
           .collection('points_purchases')
           .find({ createdAt: { $gte: startDate, $lte: endDate } })
@@ -384,16 +394,49 @@ export class AdminRealtimeController {
       }
     }
 
-    // 2. Points Allocation & Referrals
+    // 2. Points Allocation & Referrals (across income_transactions, coin_transactions, and wallet_transactions)
     let monthlyCredits = 0;
     let customerReferralPoints = 0;
     let agentReferralPoints = 0;
+    let extraPointsUsed = 0;
+
+    const classifyAndAccumulate = (tx: any, defaultAmt: number) => {
+      const amt = Number(defaultAmt || 0);
+      if (!Number.isFinite(amt) || amt === 0) return;
+      const type = String(tx.type || tx.category || tx.referenceType || '').toUpperCase();
+      const desc = String(tx.description || tx.remarks || tx.title || '').toUpperCase();
+      const dir = String(tx.direction || tx.txType || '').toUpperCase();
+      const isDebit = dir === 'DEBIT' || type === 'DEBIT' || type === 'WITHDRAWAL' || amt < 0;
+
+      if (isDebit) {
+        if (!type.includes('REVERSAL') && !desc.includes('REVERSED')) {
+          extraPointsUsed += Math.abs(amt);
+        }
+        return;
+      }
+
+      if (type.includes('AGENT') || desc.includes('AGENT')) {
+        agentReferralPoints += amt;
+      } else if (
+        type.includes('REFERRAL') ||
+        type.includes('APP_DOWNLOAD') ||
+        desc.includes('REFERRAL') ||
+        desc.includes('SPONSOR')
+      ) {
+        customerReferralPoints += amt;
+      } else {
+        monthlyCredits += amt;
+      }
+    };
+
     for (const itx of incomeTxs as any[]) {
-      const amt = Number(itx.amount || itx.coins || 0);
-      const type = String(itx.type || itx.category || '').toUpperCase();
-      if (type.includes('AGENT')) agentReferralPoints += amt;
-      else if (type.includes('REFERRAL')) customerReferralPoints += amt;
-      else monthlyCredits += amt;
+      classifyAndAccumulate(itx, Number(itx.amount || itx.coins || 0));
+    }
+    for (const ctx of coinTxs as any[]) {
+      classifyAndAccumulate(ctx, Number(ctx.coins ?? ctx.amount ?? 0));
+    }
+    for (const wtx of walletTxs as any[]) {
+      classifyAndAccumulate(wtx, Number(wtx.amount ?? wtx.coins ?? 0));
     }
     const totalAllocatedPoints = monthlyCredits + customerReferralPoints + agentReferralPoints;
 
@@ -405,15 +448,21 @@ export class AdminRealtimeController {
     let grossProfit = 0;
 
     for (const tx of scopedVendorTxs as any[]) {
+      const st = String(tx.status || 'SUCCESS').toUpperCase();
+      if (st === 'REJECTED' || st === 'FAILED' || st === 'CANCELLED') continue;
       const bill = Number(tx.billAmount || tx.totalAmount || 0);
       const coins = Number(tx.coinsUsed || tx.pointsUsed || 0);
       const commission = Number(tx.platformCommission || tx.adminCommission || 0);
-      const discount = Number(tx.companyDiscount || 0);
+      const discount = Number(tx.companyDiscount || commission || 0);
       totalShoppingAmount += bill;
       pointsUsed += coins;
       vendorOutstandingToken += coins;
       vendorOutstandingDiscount += discount;
-      grossProfit += commission > 0 ? commission : Math.max(0, bill * 0.02);
+      grossProfit += commission;
+    }
+
+    if (pointsUsed === 0 && extraPointsUsed > 0) {
+      pointsUsed = extraPointsUsed;
     }
 
     const vendorOutstanding = vendorOutstandingToken + vendorOutstandingDiscount;
