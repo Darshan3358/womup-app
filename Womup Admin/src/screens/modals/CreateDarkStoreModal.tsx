@@ -12,8 +12,8 @@ import {
   Image,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { X, Check, Upload, Link2, ArrowLeft, ArrowRight } from 'lucide-react-native';
-import { ApiService, API_BASE_URL } from '../../services/api';
+import { X, Check, Upload, Link2, ArrowLeft, ArrowRight, ChevronDown, Search } from 'lucide-react-native';
+import { ApiService, API_BASE_URL, NEST_API_BASE_URL } from '../../services/api';
 
 interface CreateDarkStoreModalProps {
   visible: boolean;
@@ -48,6 +48,9 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
   const [uploadingKey, setUploadingKey] = useState<StoreDocKey | null>(null);
   const [linkMode, setLinkMode] = useState<Record<string, boolean>>({});
   const [storeCategories, setStoreCategories] = useState<string[]>(DEFAULT_STORE_CATEGORIES);
+  const [geoTree, setGeoTree] = useState<Record<string, Record<string, string[]>>>({});
+  const [geoPicker, setGeoPicker] = useState<'country' | 'state' | 'city' | null>(null);
+  const [geoSearch, setGeoSearch] = useState('');
   const [areas, setAreas] = useState<{ id: string; name: string; cityName?: string; pincodes?: string[]; centerLat?: number; centerLng?: number }[]>([]);
 
   // Step 1: Basic Info
@@ -101,6 +104,12 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
     if (!visible) return;
     setStep(1);
     setErrorMsg(null);
+    fetch(`${NEST_API_BASE_URL}/location/master-cities?mode=tree`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.success && res?.tree) setGeoTree(res.tree);
+      })
+      .catch(() => {});
     fetch(`${API_BASE_URL}/api/v1/categories`)
       .then((r) => r.json())
       .then((res) => {
@@ -498,17 +507,50 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
                 <View style={styles.row}>
                   <View style={styles.half}>
                     <Text style={styles.label}>Country *</Text>
-                    <TextInput style={styles.input} value={country} onChangeText={setCountry} />
+                    <TouchableOpacity
+                      onPress={() => {
+                        setGeoSearch('');
+                        setGeoPicker('country');
+                      }}
+                      style={[styles.input, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
+                    >
+                      <Text style={{ fontSize: 13, color: country ? '#0F172A' : '#94A3B8' }}>
+                        {country || 'Select Country'}
+                      </Text>
+                      <ChevronDown size={15} color="#64748B" />
+                    </TouchableOpacity>
                   </View>
                   <View style={styles.half}>
                     <Text style={styles.label}>State *</Text>
-                    <TextInput style={styles.input} value={stateName} onChangeText={setStateName} />
+                    <TouchableOpacity
+                      onPress={() => {
+                        setGeoSearch('');
+                        setGeoPicker('state');
+                      }}
+                      style={[styles.input, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
+                    >
+                      <Text style={{ fontSize: 13, color: stateName ? '#0F172A' : '#94A3B8' }} numberOfLines={1}>
+                        {stateName || 'Select State'}
+                      </Text>
+                      <ChevronDown size={15} color="#64748B" />
+                    </TouchableOpacity>
                   </View>
                 </View>
                 <View style={styles.row}>
                   <View style={styles.half}>
                     <Text style={styles.label}>City *</Text>
-                    <TextInput style={styles.input} value={city} onChangeText={setCity} />
+                    <TouchableOpacity
+                      onPress={() => {
+                        setGeoSearch('');
+                        setGeoPicker('city');
+                      }}
+                      style={[styles.input, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
+                    >
+                      <Text style={{ fontSize: 13, color: city ? '#0F172A' : '#94A3B8' }} numberOfLines={1}>
+                        {city || 'Select City'}
+                      </Text>
+                      <ChevronDown size={15} color="#64748B" />
+                    </TouchableOpacity>
                   </View>
                   <View style={styles.half}>
                     <Text style={styles.label}>Pincode *</Text>
@@ -676,6 +718,97 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
           </View>
         </View>
       </View>
+
+      {/* Searchable DB-Driven Country / State / City Picker Modal */}
+      <Modal visible={!!geoPicker} transparent animationType="fade" onRequestClose={() => setGeoPicker(null)}>
+        <View style={styles.overlay}>
+          <View style={[styles.card, { maxWidth: 420, maxHeight: '75%' }]}>
+            <View style={styles.header}>
+              <Text style={styles.title}>
+                {geoPicker === 'country' ? 'Select Country' : geoPicker === 'state' ? 'Select State' : `Select City (${stateName || 'All'})`}
+              </Text>
+              <TouchableOpacity onPress={() => setGeoPicker(null)} style={{ padding: 6 }}>
+                <X size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+            <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+              <View style={[styles.input, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+                <Search size={15} color="#64748B" />
+                <TextInput
+                  style={{ flex: 1, fontSize: 13, color: '#0F172A' }}
+                  value={geoSearch}
+                  onChangeText={setGeoSearch}
+                  placeholder={`Search ${geoPicker}...`}
+                  placeholderTextColor="#94A3B8"
+                  autoFocus
+                />
+              </View>
+            </View>
+            <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ padding: 16, gap: 6 }}>
+              {(() => {
+                const tree = geoTree;
+                const countryKey = tree[country] ? country : Object.keys(tree)[0] || 'India';
+                let list: string[] = [];
+                if (geoPicker === 'country') {
+                  list = Object.keys(tree);
+                } else if (geoPicker === 'state') {
+                  list = Object.keys(tree[countryKey] || {});
+                } else if (geoPicker === 'city') {
+                  const stMap = tree[countryKey] || {};
+                  const matchedState =
+                    Object.keys(stMap).find((k) => k.toLowerCase() === (stateName || '').trim().toLowerCase()) || '';
+                  list = matchedState ? stMap[matchedState] : Object.values(stMap).flat();
+                }
+                const q = geoSearch.trim().toLowerCase();
+                const filtered = (q ? list.filter((x) => x.toLowerCase().includes(q)) : list).slice(0, 150);
+                if (filtered.length === 0) {
+                  return <Text style={{ color: '#64748B', fontSize: 13, textAlign: 'center', padding: 20 }}>No matching {geoPicker} found in database.</Text>;
+                }
+                return filtered.map((opt) => {
+                  const isSel =
+                    (geoPicker === 'country' && opt === country) ||
+                    (geoPicker === 'state' && opt.toLowerCase() === stateName.toLowerCase()) ||
+                    (geoPicker === 'city' && opt.toLowerCase() === city.toLowerCase());
+                  return (
+                    <TouchableOpacity
+                      key={opt}
+                      onPress={() => {
+                        if (geoPicker === 'country') {
+                          setCountry(opt);
+                          const nextStates = Object.keys(tree[opt] || {});
+                          if (nextStates.length > 0 && !nextStates.includes(stateName)) {
+                            setStateName(nextStates[0]);
+                            setCity((tree[opt][nextStates[0]] || [])[0] || '');
+                          }
+                        } else if (geoPicker === 'state') {
+                          setStateName(opt);
+                          const nextCities = (tree[countryKey]?.[opt] || []);
+                          setCity(nextCities[0] || '');
+                        } else {
+                          setCity(opt);
+                        }
+                        setGeoPicker(null);
+                      }}
+                      style={{
+                        paddingVertical: 10,
+                        paddingHorizontal: 12,
+                        borderRadius: 8,
+                        backgroundColor: isSel ? '#FFF1F7' : '#F8FAFC',
+                        borderWidth: 1,
+                        borderColor: isSel ? '#FF3B98' : '#E2E8F0',
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: isSel ? '800' : '600', color: isSel ? '#FF3B98' : '#0F172A' }}>
+                        {opt}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                });
+              })()}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </Modal>
   );
 };

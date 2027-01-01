@@ -38,6 +38,7 @@ export type ActiveTab =
   | 'Vendors'
   | 'VendorRequests'
   | 'Locations'
+  | 'MasterCities'
   | 'Categories'
   | 'PayoutRates'
   | 'Wallets'

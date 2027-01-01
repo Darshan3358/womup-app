@@ -118,6 +118,7 @@ const MODULE_GROUPS: ModuleGroup[] = [
     iconColor: '#10B981',
     items: [
       { key: 'Locations_Cities', label: 'Cities & Operational Areas', tab: 'Locations', locationSubTab: 'Cities' },
+      { key: 'MasterCities', label: 'Cities, States & Countries', tab: 'MasterCities' },
       { key: 'Locations_Pincodes', label: 'GeoJSON Pincodes & Serviceability', tab: 'Locations', locationSubTab: 'Pincodes' },
       { key: 'Prices', label: 'Area Dynamic Pricing', tab: 'Prices' },
       { key: 'GpsRequests', label: 'GPS & Pincode Requests', tab: 'GpsRequests' },
