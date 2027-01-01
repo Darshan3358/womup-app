@@ -7395,12 +7395,15 @@ export class AdminRealtimeController {
         const platformCommission = Number(tx.platformCommission || 0);
         const vendorPayout = Number(tx.vendorPayout ?? Math.max(0, billAmount - platformCommission));
         const customerDiscountAmt = Number(tx.customerDiscountAmt ?? coinsUsed);
-        const customerDiscountPct =
-          billAmount > 0
-            ? Number(((customerDiscountAmt / billAmount) * 100).toFixed(2))
-            : Number(v?.shoppingCoinPercent ?? 0);
+        const customerDiscountPct = Number(
+          tx.customerDiscountPct ??
+            (billAmount > 0
+              ? Number(((customerDiscountAmt / billAmount) * 100).toFixed(2))
+              : Number(v?.shoppingCoinPercent ?? 0)),
+        );
         const vendorPct = Number(
-          v?.vendorPersantage ??
+          tx.vendorPct ??
+            v?.vendorPersantage ??
             (billAmount > 0 ? Number(((platformCommission / billAmount) * 100).toFixed(2)) : 0),
         );
 
@@ -7421,30 +7424,30 @@ export class AdminRealtimeController {
           coinsUsed,
           walletUsed,
           cashPaid,
-          customerPaid: cashPaid,
+          customerPaid: Number(tx.customerPaid ?? cashPaid),
           customerDiscountAmt,
           customerDiscountPct,
-          vendorPayable: platformCommission,
+          vendorPayable: Number(tx.vendorPayable ?? platformCommission),
           vendorPct,
-          vendorAmount: vendorPayout,
-          adminAmount: platformCommission,
+          vendorAmount: Number(tx.vendorAmount ?? vendorPayout),
+          adminAmount: Number(tx.adminAmount ?? platformCommission),
           coinsEarned,
           platformCommission,
           vendorPayout,
 
           vendorId: tx.vendorId ? String(tx.vendorId) : '',
           vendorName: tx.vendorName || v?.storeName || 'Unknown Store',
-          vendorCode: v?.vendorCode || tx.vendorCode || '-',
+          vendorCode: tx.vendorCode || v?.vendorCode || '-',
           vendorOwnerName: v?.ownerName || '-',
-          vendorPhone: v?.ownerPhone || v?.vendorMobile || '-',
+          vendorPhone: tx.vendorPhone || v?.ownerPhone || v?.vendorMobile || '-',
           vendorCity: v?.city || '-',
-          vendorCategory: v?.categoryName || v?.businessCategory || '-',
+          vendorCategory: tx.vendorCategory || v?.categoryName || v?.businessCategory || '-',
           vendorCoinPct: Number(v?.shoppingCoinPercent ?? 0),
           vendorCommissionPct: Number(v?.vendorPersantage ?? 0),
 
           customerId: tx.customerId ? String(tx.customerId) : '',
           customerName: tx.customerName || u?.fullName || u?.name || 'Walk-in Customer',
-          customerCode: u?.customerCode || u?.referralCode || '-',
+          customerCode: tx.customerCode || u?.customerCode || u?.referralCode || '-',
           customerPhone: tx.customerPhone || u?.phoneNumber || '-',
           customerEmail: u?.email || '-',
           customerSponsorCode: u?.sponsorCode || '-',
@@ -7530,11 +7533,11 @@ export class AdminRealtimeController {
   }
 
   @Post([
-    'api/v1/admin/offline-purchases/import-legacy',
-    'api/admin/offline-purchases/import-legacy',
-    'admin/offline-purchases/import-legacy',
+    'api/v1/admin/offline-purchases/import-batch',
+    'api/admin/offline-purchases/import-batch',
+    'admin/offline-purchases/import-batch',
   ])
-  async importLegacyOfflinePurchases(@Body() body: { rows: any[] }) {
+  async importOfflinePurchasesBatch(@Body() body: { rows?: any[] }) {
     try {
       const db = this.db;
       const rows = Array.isArray(body?.rows) ? body.rows : [];
@@ -7545,11 +7548,11 @@ export class AdminRealtimeController {
       const [existingTxs, vendors, users] = await Promise.all([
         db
           .collection('vendor_transactions')
-          .find({}, { projection: { orderNumber: 1, legacyId: 1, billAmount: 1, customerPhone: 1, vendorName: 1, createdAt: 1 } })
+          .find({}, { projection: { orderNumber: 1, legacyId: 1, vendorCode: 1, customerPhone: 1, billAmount: 1, createdAt: 1 } })
           .toArray(),
         db
           .collection('vendors')
-          .find({}, { projection: { _id: 1, vendorCode: 1, ownerPhone: 1, storeName: 1 } })
+          .find({}, { projection: { _id: 1, vendorCode: 1, ownerPhone: 1, vendorMobile: 1, storeName: 1 } })
           .toArray(),
         db
           .collection('users')
@@ -7558,108 +7561,109 @@ export class AdminRealtimeController {
       ]);
 
       const existingOrderNums = new Set<string>();
-      const existingLegacyIds = new Set<number>();
-      const existingFingerprints = new Set<string>();
-
+      const existingLegacyIds = new Set<string>();
+      const existingComposite = new Set<string>();
       for (const t of existingTxs as any[]) {
-        if (t.orderNumber) existingOrderNums.add(String(t.orderNumber).trim().toUpperCase());
-        if (t.legacyId) existingLegacyIds.add(Number(t.legacyId));
-        if (t.createdAt) {
-          const dt = new Date(t.createdAt);
-          if (!isNaN(dt.getTime())) {
-            const minBucket = Math.floor(dt.getTime() / 60000);
-            const phone10 = String(t.customerPhone || '').replace(/\D/g, '').slice(-10);
-            const amt = Number(t.billAmount || 0).toFixed(2);
-            const vName = String(t.vendorName || '').trim().toLowerCase();
-            existingFingerprints.add(`${minBucket}|${phone10}|${amt}|${vName}`);
-          }
-        }
+        if (t.orderNumber) existingOrderNums.add(String(t.orderNumber).toUpperCase());
+        if (t.legacyId !== undefined && t.legacyId !== null) existingLegacyIds.add(String(t.legacyId));
+        const dMin = t.createdAt ? Math.floor(new Date(t.createdAt).getTime() / 60000) : 0;
+        const phone = String(t.customerPhone || '').replace(/\D/g, '').slice(-10);
+        const amt = Number(t.billAmount || 0).toFixed(2);
+        if (phone && dMin > 0) existingComposite.add(`${phone}_${amt}_${dMin}`);
       }
 
       const vendorByCode = new Map<string, any>();
       const vendorByPhone = new Map<string, any>();
       for (const v of vendors as any[]) {
-        if (v.vendorCode) vendorByCode.set(String(v.vendorCode).trim().toUpperCase(), v);
-        const p10 = String(v.ownerPhone || '').replace(/\D/g, '').slice(-10);
-        if (p10.length === 10) vendorByPhone.set(p10, v);
+        if (v.vendorCode) vendorByCode.set(String(v.vendorCode).toUpperCase(), v);
+        const p1 = String(v.ownerPhone || '').replace(/\D/g, '').slice(-10);
+        const p2 = String(v.vendorMobile || '').replace(/\D/g, '').slice(-10);
+        if (p1.length === 10) vendorByPhone.set(p1, v);
+        if (p2.length === 10) vendorByPhone.set(p2, v);
       }
 
       const userByCode = new Map<string, any>();
       const userByPhone = new Map<string, any>();
       for (const u of users as any[]) {
-        if (u.customerCode) userByCode.set(String(u.customerCode).trim().toUpperCase(), u);
-        if (u.referralCode) userByCode.set(String(u.referralCode).trim().toUpperCase(), u);
-        const p10 = String(u.phoneNumber || '').replace(/\D/g, '').slice(-10);
-        if (p10.length === 10) userByPhone.set(p10, u);
+        if (u.customerCode) userByCode.set(String(u.customerCode).toUpperCase(), u);
+        if (u.referralCode) userByCode.set(String(u.referralCode).toUpperCase(), u);
+        const p = String(u.phoneNumber || '').replace(/\D/g, '').slice(-10);
+        if (p.length === 10) userByPhone.set(p, u);
       }
 
       const toInsert: any[] = [];
       let skipped = 0;
 
       for (const r of rows) {
-        const legacyId = Number(r.legacyId || r.id || 0);
-        const orderNumber = legacyId > 0 ? `LEGACY-${legacyId}` : String(r.orderNumber || '').trim();
-        if (!orderNumber) {
-          skipped++;
-          continue;
-        }
-        if (existingOrderNums.has(orderNumber.toUpperCase()) || (legacyId > 0 && existingLegacyIds.has(legacyId))) {
-          skipped++;
-          continue;
-        }
-
-        const dt = r.createdAt ? new Date(r.createdAt) : new Date();
-        const phone10 = String(r.customerPhone || '').replace(/\D/g, '').slice(-10);
+        const legacyId = String(r.legacyId || '').trim();
+        const orderNumber = `LEGACY-${legacyId}`;
+        const custPhone = String(r.customerPhone || '').replace(/\D/g, '').slice(-10);
         const billAmount = Number(r.billAmount || 0);
-        const vName = String(r.vendorName || '').trim();
-        const fp = `${Math.floor(dt.getTime() / 60000)}|${phone10}|${billAmount.toFixed(2)}|${vName.toLowerCase()}`;
-        if (existingFingerprints.has(fp)) {
+        const createdAt = r.createdAt ? new Date(r.createdAt) : new Date();
+        const dMin = !isNaN(createdAt.getTime()) ? Math.floor(createdAt.getTime() / 60000) : 0;
+        const compKey = custPhone && dMin > 0 ? `${custPhone}_${billAmount.toFixed(2)}_${dMin}` : '';
+
+        if (
+          existingOrderNums.has(orderNumber.toUpperCase()) ||
+          (legacyId && existingLegacyIds.has(legacyId)) ||
+          (compKey && existingComposite.has(compKey))
+        ) {
           skipped++;
           continue;
         }
 
-        const vCode = String(r.vendorCode || '').trim().toUpperCase();
-        const vPhone10 = String(r.vendorPhone || '').replace(/\D/g, '').slice(-10);
-        const matchedVendor = vendorByCode.get(vCode) || vendorByPhone.get(vPhone10) || null;
+        const vCode = String(r.vendorCode || '').toUpperCase();
+        const vPhone = String(r.vendorPhone || '').replace(/\D/g, '').slice(-10);
+        const matchedVendor = vendorByCode.get(vCode) || vendorByPhone.get(vPhone) || null;
 
-        const cCode = String(r.customerCode || '').trim().toUpperCase();
-        const matchedUser = userByCode.get(cCode) || userByPhone.get(phone10) || null;
+        const cCode = String(r.customerCode || '').toUpperCase();
+        const matchedUser = userByCode.get(cCode) || userByPhone.get(custPhone) || null;
 
-        existingOrderNums.add(orderNumber.toUpperCase());
-        if (legacyId > 0) existingLegacyIds.add(legacyId);
-        existingFingerprints.add(fp);
+        const customerDiscountAmt = Number(r.customerDiscountAmt || 0);
+        const customerPaid = Number(r.customerPaid ?? Math.max(0, billAmount - customerDiscountAmt));
+        const vendorPayable = Number(r.vendorPayable || 0);
+        const vendorAmount = Number(r.vendorAmount ?? Math.max(0, billAmount - vendorPayable));
+        const adminAmount = Number(r.adminAmount ?? Math.max(0, vendorPayable - customerDiscountAmt));
 
         toInsert.push({
           orderNumber,
-          legacyId: legacyId > 0 ? legacyId : undefined,
-          vendorId: matchedVendor?._id || null,
-          vendorName: vName || matchedVendor?.storeName || 'Unknown Vendor',
-          vendorCode: vCode || matchedVendor?.vendorCode || '-',
+          legacyId: Number(legacyId) || legacyId,
+          vendorId: matchedVendor?._id || new Types.ObjectId('000000000000000000000000'),
+          vendorName: String(r.vendorName || matchedVendor?.storeName || 'Partner Store').trim(),
+          vendorCode: String(r.vendorCode || matchedVendor?.vendorCode || '-').trim(),
           vendorPhone: String(r.vendorPhone || matchedVendor?.ownerPhone || '').trim(),
-          vendorCategory: String(r.category || '').trim(),
-          customerId: matchedUser?._id || null,
-          customerName: String(r.customerName || '').trim(),
-          customerCode: cCode || '-',
-          customerPhone: String(r.customerPhone || '').trim(),
+          vendorCategory: String(r.vendorCategory || 'General').trim(),
+          customerId: matchedUser?._id || undefined,
+          customerName: String(r.customerName || 'Customer').trim(),
+          customerCode: String(r.customerCode || '-').trim(),
+          customerPhone: custPhone || String(r.customerPhone || '').trim(),
           billAmount,
-          coinsUsed: Number(r.customerDiscountAmt || 0),
-          customerDiscountAmt: Number(r.customerDiscountAmt || 0),
-          customerDiscountPct: Number(r.customerDiscountPct || 0),
-          cashPaid: Number(r.customerPaid || 0),
-          vendorPayable: Number(r.vendorPayable || 0),
-          vendorPct: Number(r.vendorPct || 0),
-          vendorPayout: Number(r.vendorAmount || 0),
-          platformCommission: Number(r.adminAmount || 0),
-          companyDiscount: Number(r.adminAmount || 0),
-          coinsEarned: 0,
           paymentMethod: 'CASH',
-          paymentGateway: 'INTERNAL',
-          gatewayStatus: 'CAPTURED',
+          coinsUsed: customerDiscountAmt,
+          walletUsed: 0,
+          cashPaid: customerPaid,
+          customerPaid,
+          customerDiscountAmt,
+          customerDiscountPct: Number(r.customerDiscountPct || 0),
+          vendorPayable,
+          vendorPct: Number(r.vendorPct || 0),
+          vendorAmount,
+          vendorPayout: vendorAmount,
+          adminAmount,
+          platformCommission: adminAmount,
+          companyDiscount: adminAmount,
+          coinsEarned: 0,
           status: 'SUCCESS',
           qrScanned: true,
-          createdAt: dt,
-          updatedAt: dt,
+          paymentGateway: 'INTERNAL',
+          gatewayStatus: 'CAPTURED',
+          createdAt,
+          updatedAt: createdAt,
         });
+
+        existingOrderNums.add(orderNumber.toUpperCase());
+        if (legacyId) existingLegacyIds.add(legacyId);
+        if (compKey) existingComposite.add(compKey);
       }
 
       if (toInsert.length > 0) {
@@ -7668,7 +7672,7 @@ export class AdminRealtimeController {
 
       return { success: true, inserted: toInsert.length, skipped };
     } catch (err: any) {
-      return { success: false, inserted: 0, skipped: 0, error: err?.message || 'Import failed' };
+      return { success: false, message: err?.message || 'Batch import failed' };
     }
   }
 
