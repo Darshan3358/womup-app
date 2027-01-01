@@ -7333,7 +7333,7 @@ export class AdminRealtimeController {
       }
 
       const [rawTxs, vendors, users] = await Promise.all([
-        db.collection('vendor_transactions').find(filter).sort({ createdAt: -1 }).limit(500).toArray(),
+        db.collection('vendor_transactions').find(filter).sort({ createdAt: -1 }).limit(15000).toArray(),
         db
           .collection('vendors')
           .find(
