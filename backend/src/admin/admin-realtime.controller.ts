@@ -7529,6 +7529,149 @@ export class AdminRealtimeController {
     }
   }
 
+  @Post([
+    'api/v1/admin/offline-purchases/import-legacy',
+    'api/admin/offline-purchases/import-legacy',
+    'admin/offline-purchases/import-legacy',
+  ])
+  async importLegacyOfflinePurchases(@Body() body: { rows: any[] }) {
+    try {
+      const db = this.db;
+      const rows = Array.isArray(body?.rows) ? body.rows : [];
+      if (rows.length === 0) {
+        return { success: true, inserted: 0, skipped: 0 };
+      }
+
+      const [existingTxs, vendors, users] = await Promise.all([
+        db
+          .collection('vendor_transactions')
+          .find({}, { projection: { orderNumber: 1, legacyId: 1, billAmount: 1, customerPhone: 1, vendorName: 1, createdAt: 1 } })
+          .toArray(),
+        db
+          .collection('vendors')
+          .find({}, { projection: { _id: 1, vendorCode: 1, ownerPhone: 1, storeName: 1 } })
+          .toArray(),
+        db
+          .collection('users')
+          .find({}, { projection: { _id: 1, customerCode: 1, referralCode: 1, phoneNumber: 1 } })
+          .toArray(),
+      ]);
+
+      const existingOrderNums = new Set<string>();
+      const existingLegacyIds = new Set<number>();
+      const existingFingerprints = new Set<string>();
+
+      for (const t of existingTxs as any[]) {
+        if (t.orderNumber) existingOrderNums.add(String(t.orderNumber).trim().toUpperCase());
+        if (t.legacyId) existingLegacyIds.add(Number(t.legacyId));
+        if (t.createdAt) {
+          const dt = new Date(t.createdAt);
+          if (!isNaN(dt.getTime())) {
+            const minBucket = Math.floor(dt.getTime() / 60000);
+            const phone10 = String(t.customerPhone || '').replace(/\D/g, '').slice(-10);
+            const amt = Number(t.billAmount || 0).toFixed(2);
+            const vName = String(t.vendorName || '').trim().toLowerCase();
+            existingFingerprints.add(`${minBucket}|${phone10}|${amt}|${vName}`);
+          }
+        }
+      }
+
+      const vendorByCode = new Map<string, any>();
+      const vendorByPhone = new Map<string, any>();
+      for (const v of vendors as any[]) {
+        if (v.vendorCode) vendorByCode.set(String(v.vendorCode).trim().toUpperCase(), v);
+        const p10 = String(v.ownerPhone || '').replace(/\D/g, '').slice(-10);
+        if (p10.length === 10) vendorByPhone.set(p10, v);
+      }
+
+      const userByCode = new Map<string, any>();
+      const userByPhone = new Map<string, any>();
+      for (const u of users as any[]) {
+        if (u.customerCode) userByCode.set(String(u.customerCode).trim().toUpperCase(), u);
+        if (u.referralCode) userByCode.set(String(u.referralCode).trim().toUpperCase(), u);
+        const p10 = String(u.phoneNumber || '').replace(/\D/g, '').slice(-10);
+        if (p10.length === 10) userByPhone.set(p10, u);
+      }
+
+      const toInsert: any[] = [];
+      let skipped = 0;
+
+      for (const r of rows) {
+        const legacyId = Number(r.legacyId || r.id || 0);
+        const orderNumber = legacyId > 0 ? `LEGACY-${legacyId}` : String(r.orderNumber || '').trim();
+        if (!orderNumber) {
+          skipped++;
+          continue;
+        }
+        if (existingOrderNums.has(orderNumber.toUpperCase()) || (legacyId > 0 && existingLegacyIds.has(legacyId))) {
+          skipped++;
+          continue;
+        }
+
+        const dt = r.createdAt ? new Date(r.createdAt) : new Date();
+        const phone10 = String(r.customerPhone || '').replace(/\D/g, '').slice(-10);
+        const billAmount = Number(r.billAmount || 0);
+        const vName = String(r.vendorName || '').trim();
+        const fp = `${Math.floor(dt.getTime() / 60000)}|${phone10}|${billAmount.toFixed(2)}|${vName.toLowerCase()}`;
+        if (existingFingerprints.has(fp)) {
+          skipped++;
+          continue;
+        }
+
+        const vCode = String(r.vendorCode || '').trim().toUpperCase();
+        const vPhone10 = String(r.vendorPhone || '').replace(/\D/g, '').slice(-10);
+        const matchedVendor = vendorByCode.get(vCode) || vendorByPhone.get(vPhone10) || null;
+
+        const cCode = String(r.customerCode || '').trim().toUpperCase();
+        const matchedUser = userByCode.get(cCode) || userByPhone.get(phone10) || null;
+
+        existingOrderNums.add(orderNumber.toUpperCase());
+        if (legacyId > 0) existingLegacyIds.add(legacyId);
+        existingFingerprints.add(fp);
+
+        toInsert.push({
+          orderNumber,
+          legacyId: legacyId > 0 ? legacyId : undefined,
+          vendorId: matchedVendor?._id || null,
+          vendorName: vName || matchedVendor?.storeName || 'Unknown Vendor',
+          vendorCode: vCode || matchedVendor?.vendorCode || '-',
+          vendorPhone: String(r.vendorPhone || matchedVendor?.ownerPhone || '').trim(),
+          vendorCategory: String(r.category || '').trim(),
+          customerId: matchedUser?._id || null,
+          customerName: String(r.customerName || '').trim(),
+          customerCode: cCode || '-',
+          customerPhone: String(r.customerPhone || '').trim(),
+          billAmount,
+          coinsUsed: Number(r.customerDiscountAmt || 0),
+          customerDiscountAmt: Number(r.customerDiscountAmt || 0),
+          customerDiscountPct: Number(r.customerDiscountPct || 0),
+          cashPaid: Number(r.customerPaid || 0),
+          vendorPayable: Number(r.vendorPayable || 0),
+          vendorPct: Number(r.vendorPct || 0),
+          vendorPayout: Number(r.vendorAmount || 0),
+          platformCommission: Number(r.adminAmount || 0),
+          companyDiscount: Number(r.adminAmount || 0),
+          coinsEarned: 0,
+          paymentMethod: 'CASH',
+          paymentGateway: 'INTERNAL',
+          gatewayStatus: 'CAPTURED',
+          status: 'SUCCESS',
+          qrScanned: true,
+          createdAt: dt,
+          updatedAt: dt,
+        });
+      }
+
+      if (toInsert.length > 0) {
+        await db.collection('vendor_transactions').insertMany(toInsert, { ordered: false });
+      }
+
+      return { success: true, inserted: toInsert.length, skipped };
+    } catch (err: any) {
+      return { success: false, inserted: 0, skipped: 0, error: err?.message || 'Import failed' };
+    }
+  }
+
   // =========================================================================
   // VENDOR, DARK STORE & RIDER SUPPORT TICKETS (ADMIN)
   // =========================================================================
