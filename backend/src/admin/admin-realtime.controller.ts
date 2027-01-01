@@ -7677,6 +7677,238 @@ export class AdminRealtimeController {
   }
 
   // =========================================================================
+  // MASTER CITIES / STATES / COUNTRIES (100% DB-DRIVEN FOR VENDOR & DARK STORE)
+  // =========================================================================
+  @Get([
+    'api/v1/location/master-cities',
+    'api/location/master-cities',
+    'location/master-cities',
+    'api/v1/admin/master-cities',
+    'api/admin/master-cities',
+    'admin/master-cities',
+  ])
+  async listMasterCities(
+    @Query('country') country?: string,
+    @Query('state') state?: string,
+    @Query('search') search?: string,
+    @Query('mode') mode?: string,
+    @Query('page') pageRaw?: string,
+    @Query('limit') limitRaw?: string,
+  ) {
+    try {
+      const db = this.db;
+      const col = db.collection('master_cities');
+
+      // mode=tree returns compact cascading tree for Vendor & Dark Store dropdowns
+      if (mode === 'tree') {
+        const docs = await col
+          .find({ isActive: { $ne: false } }, { projection: { country: 1, state: 1, cityName: 1 } })
+          .sort({ country: 1, state: 1, cityName: 1 })
+          .toArray();
+        const tree: Record<string, Record<string, string[]>> = {};
+        for (const d of docs as any[]) {
+          const c = String(d.country || 'India').trim();
+          const s = String(d.state || '').trim();
+          const city = String(d.cityName || '').trim();
+          if (!s || !city) continue;
+          if (!tree[c]) tree[c] = {};
+          if (!tree[c][s]) tree[c][s] = [];
+          tree[c][s].push(city);
+        }
+        return { success: true, tree, total: docs.length };
+      }
+
+      const filter: any = {};
+      if (country && country !== 'ALL' && country !== 'All Countries') {
+        filter.country = { $regex: `^${country.trim()}$`, $options: 'i' };
+      }
+      if (state && state !== 'ALL' && state !== 'All States') {
+        filter.state = { $regex: `^${state.trim()}$`, $options: 'i' };
+      }
+      if (search && search.trim()) {
+        const q = search.trim();
+        filter.$or = [
+          { cityName: { $regex: q, $options: 'i' } },
+          { state: { $regex: q, $options: 'i' } },
+          { country: { $regex: q, $options: 'i' } },
+        ];
+      }
+
+      const page = Math.max(1, Number(pageRaw || 1));
+      const limit = Math.min(200, Math.max(10, Number(limitRaw || 50)));
+      const [items, total, distinctCountries, distinctStates] = await Promise.all([
+        col
+          .find(filter)
+          .sort({ seqId: 1, cityName: 1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .toArray(),
+        col.countDocuments(filter),
+        col.distinct('country'),
+        col.distinct('state', country && country !== 'ALL' ? { country: { $regex: `^${country.trim()}$`, $options: 'i' } } : {}),
+      ]);
+
+      return {
+        success: true,
+        total,
+        page,
+        limit,
+        countries: (distinctCountries as string[]).filter(Boolean).sort(),
+        states: (distinctStates as string[]).filter(Boolean).sort(),
+        items: items.map((d: any) => ({
+          id: String(d._id),
+          seqId: Number(d.seqId || 0),
+          country: d.country || 'India',
+          state: d.state || '',
+          cityName: d.cityName || '',
+          isActive: d.isActive !== false,
+          createdAt: d.createdAt || null,
+        })),
+      };
+    } catch (err: any) {
+      return { success: false, items: [], error: err?.message || 'Failed loading master cities' };
+    }
+  }
+
+  @Post([
+    'api/v1/admin/master-cities',
+    'api/admin/master-cities',
+    'admin/master-cities',
+  ])
+  async createMasterCity(@Body() body: any) {
+    try {
+      const db = this.db;
+      const col = db.collection('master_cities');
+      const country = String(body?.country || 'India').trim();
+      const state = String(body?.state || '').trim();
+      const cityName = String(body?.cityName || '').trim();
+      if (!country || !state || !cityName) {
+        return { success: false, message: 'Country, State, and City Name are required.' };
+      }
+
+      const existing = await col.findOne({
+        country: { $regex: `^${country}$`, $options: 'i' },
+        state: { $regex: `^${state}$`, $options: 'i' },
+        cityName: { $regex: `^${cityName}$`, $options: 'i' },
+      });
+      if (existing) {
+        return { success: false, message: `${cityName} (${state}, ${country}) already exists.` };
+      }
+
+      const latest: any = await col.find({}).sort({ seqId: -1 }).limit(1).toArray();
+      const nextSeqId = (latest[0]?.seqId ? Number(latest[0].seqId) : 0) + 1;
+      const now = new Date();
+      const doc = {
+        seqId: nextSeqId,
+        country,
+        state,
+        cityName,
+        isActive: body?.isActive !== false,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const ins = await col.insertOne(doc);
+      return { success: true, item: { id: String(ins.insertedId), ...doc } };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Failed adding city' };
+    }
+  }
+
+  @Put([
+    'api/v1/admin/master-cities/:id',
+    'api/admin/master-cities/:id',
+    'admin/master-cities/:id',
+  ])
+  async updateMasterCity(@Param('id') id: string, @Body() body: any) {
+    try {
+      const db = this.db;
+      if (!Types.ObjectId.isValid(id)) return { success: false, message: 'Invalid ID' };
+      const update: any = { updatedAt: new Date() };
+      if (body?.country !== undefined) update.country = String(body.country).trim();
+      if (body?.state !== undefined) update.state = String(body.state).trim();
+      if (body?.cityName !== undefined) update.cityName = String(body.cityName).trim();
+      if (body?.isActive !== undefined) update.isActive = Boolean(body.isActive);
+      await db.collection('master_cities').updateOne({ _id: new Types.ObjectId(id) }, { $set: update });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Failed updating city' };
+    }
+  }
+
+  @Delete([
+    'api/v1/admin/master-cities/:id',
+    'api/admin/master-cities/:id',
+    'admin/master-cities/:id',
+  ])
+  async deleteMasterCity(@Param('id') id: string) {
+    try {
+      const db = this.db;
+      if (!Types.ObjectId.isValid(id)) return { success: false, message: 'Invalid ID' };
+      await db.collection('master_cities').deleteOne({ _id: new Types.ObjectId(id) });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Failed deleting city' };
+    }
+  }
+
+  @Post([
+    'api/v1/admin/master-cities/import-batch',
+    'api/admin/master-cities/import-batch',
+    'admin/master-cities/import-batch',
+  ])
+  async importMasterCitiesBatch(@Body() body: { rows?: any[] }) {
+    try {
+      const db = this.db;
+      const col = db.collection('master_cities');
+      const rows = Array.isArray(body?.rows) ? body.rows : [];
+      if (rows.length === 0) return { success: true, inserted: 0, skipped: 0 };
+
+      const existing = await col
+        .find({}, { projection: { country: 1, state: 1, cityName: 1 } })
+        .toArray();
+      const seen = new Set<string>();
+      for (const e of existing as any[]) {
+        seen.add(`${String(e.country || '').toUpperCase()}|${String(e.state || '').toUpperCase()}|${String(e.cityName || '').toUpperCase()}`);
+      }
+
+      const toInsert: any[] = [];
+      let skipped = 0;
+      for (const r of rows) {
+        const country = String(r.country || 'India').trim();
+        const state = String(r.state || '').trim();
+        const cityName = String(r.cityName || '').trim();
+        if (!state || !cityName) {
+          skipped++;
+          continue;
+        }
+        const key = `${country.toUpperCase()}|${state.toUpperCase()}|${cityName.toUpperCase()}`;
+        if (seen.has(key)) {
+          skipped++;
+          continue;
+        }
+        seen.add(key);
+        const createdAt = r.createdAt ? new Date(r.createdAt) : new Date();
+        toInsert.push({
+          seqId: Number(r.seqId || 0),
+          country,
+          state,
+          cityName,
+          isActive: true,
+          createdAt: !isNaN(createdAt.getTime()) ? createdAt : new Date(),
+          updatedAt: new Date(),
+        });
+      }
+
+      if (toInsert.length > 0) {
+        await col.insertMany(toInsert, { ordered: false });
+      }
+      return { success: true, inserted: toInsert.length, skipped };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Batch import failed' };
+    }
+  }
+
+  // =========================================================================
   // VENDOR, DARK STORE & RIDER SUPPORT TICKETS (ADMIN)
   // =========================================================================
   @Get([
