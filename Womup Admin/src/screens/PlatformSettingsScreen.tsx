@@ -992,7 +992,7 @@ export const PlatformSettingsScreen: React.FC = () => {
             <View style={{ flex: 1 }}>
               <Text style={styles.cardTitle}>Shopping Discount &amp; Wallet Limits</Text>
               <Text style={styles.cardSub}>
-                Configure dynamic Shopping Coins &amp; Womup Money usage / earn percentages (%)
+                Configure dynamic Shopping Coins &amp; Womup Money max usage percentages (%)
               </Text>
             </View>
           </View>
@@ -1045,21 +1045,6 @@ export const PlatformSettingsScreen: React.FC = () => {
             </View>
 
             <View style={[styles.fieldBox, { width: colWidth as any }]}>
-              <Text style={styles.fieldLabel}>Shopping Coins Earn (%)</Text>
-              <TextInput
-                style={[styles.input, focusedKey === 'shoppingCoinsEarnPercent' && styles.inputFocused]}
-                value={form.shoppingCoinsEarnPercent}
-                onChangeText={updateBaseNumeric('shoppingCoinsEarnPercent', true)}
-                onFocus={() => setFocusedKey('shoppingCoinsEarnPercent')}
-                onBlur={() => setFocusedKey(null)}
-                editable={form.shoppingDiscountEnabled}
-                keyboardType="decimal-pad"
-                placeholder="1"
-                placeholderTextColor="#94A3B8"
-              />
-            </View>
-
-            <View style={[styles.fieldBox, { width: colWidth as any }]}>
               <Text style={styles.fieldLabel}>Womup Money Max Usage (%)</Text>
               <TextInput
                 style={[styles.input, focusedKey === 'womupMoneyMaxUsagePercent' && styles.inputFocused]}
@@ -1070,21 +1055,6 @@ export const PlatformSettingsScreen: React.FC = () => {
                 editable={form.shoppingDiscountEnabled}
                 keyboardType="decimal-pad"
                 placeholder="100"
-                placeholderTextColor="#94A3B8"
-              />
-            </View>
-
-            <View style={[styles.fieldBox, { width: colWidth as any }]}>
-              <Text style={styles.fieldLabel}>Womup Money Earn (%)</Text>
-              <TextInput
-                style={[styles.input, focusedKey === 'womupMoneyEarnPercent' && styles.inputFocused]}
-                value={form.womupMoneyEarnPercent}
-                onChangeText={updateBaseNumeric('womupMoneyEarnPercent', true)}
-                onFocus={() => setFocusedKey('womupMoneyEarnPercent')}
-                onBlur={() => setFocusedKey(null)}
-                editable={form.shoppingDiscountEnabled}
-                keyboardType="decimal-pad"
-                placeholder="0"
                 placeholderTextColor="#94A3B8"
               />
             </View>
