@@ -315,16 +315,68 @@ export class AdminRealtimeController {
             { $match: { createdAt: { $gte: startDate, $lte: endDate } } },
             {
               $project: {
-                amt: { $ifNull: [`$${amountField}`, { $ifNull: ['$amount', { $ifNull: ['$coins', 0] }] }] },
+                amt: { $toDouble: { $ifNull: [`$${amountField}`, { $ifNull: ['$amount', { $ifNull: ['$coins', 0] }] }] } },
                 typeUpper: { $toUpper: { $ifNull: ['$type', { $ifNull: ['$category', { $ifNull: ['$referenceType', ''] }] }] } },
                 descUpper: { $toUpper: { $ifNull: ['$description', { $ifNull: ['$remarks', { $ifNull: ['$title', ''] }] }] } },
                 dirUpper: { $toUpper: { $ifNull: ['$direction', { $ifNull: ['$txType', ''] }] } },
               },
             },
             {
+              $project: {
+                amt: 1,
+                bucket: {
+                  $cond: [
+                    {
+                      $or: [
+                        { $eq: ['$dirUpper', 'DEBIT'] },
+                        { $eq: ['$typeUpper', 'DEBIT'] },
+                        { $eq: ['$typeUpper', 'WITHDRAWAL'] },
+                        { $lt: ['$amt', 0] },
+                      ],
+                    },
+                    {
+                      $cond: [
+                        {
+                          $or: [
+                            { $regexMatch: { input: '$typeUpper', regex: 'REVERSAL' } },
+                            { $regexMatch: { input: '$descUpper', regex: 'REVERSED' } },
+                          ],
+                        },
+                        'REVERSAL',
+                        'DEBIT',
+                      ],
+                    },
+                    {
+                      $cond: [
+                        {
+                          $or: [
+                            { $regexMatch: { input: '$typeUpper', regex: 'AGENT' } },
+                            { $regexMatch: { input: '$descUpper', regex: 'AGENT' } },
+                          ],
+                        },
+                        'AGENT',
+                        {
+                          $cond: [
+                            {
+                              $or: [
+                                { $regexMatch: { input: '$typeUpper', regex: 'REFERRAL|APP_DOWNLOAD' } },
+                                { $regexMatch: { input: '$descUpper', regex: 'REFERRAL|SPONSOR' } },
+                              ],
+                            },
+                            'REFERRAL',
+                            'MONTHLY',
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+            {
               $group: {
-                _id: { type: '$typeUpper', dir: '$dirUpper', desc: '$descUpper' },
-                total: { $sum: { $toDouble: { $ifNull: ['$amt', 0] } } },
+                _id: '$bucket',
+                total: { $sum: { $abs: '$amt' } },
               },
             },
           ])
@@ -421,30 +473,11 @@ export class AdminRealtimeController {
       for (const r of rows) {
         const amt = Number(r?.total || 0);
         if (!Number.isFinite(amt) || amt === 0) continue;
-        const type = String(r?._id?.type || '').toUpperCase();
-        const desc = String(r?._id?.desc || '').toUpperCase();
-        const dir = String(r?._id?.dir || '').toUpperCase();
-        const isDebit = dir === 'DEBIT' || type === 'DEBIT' || type === 'WITHDRAWAL' || amt < 0;
-
-        if (isDebit) {
-          if (!type.includes('REVERSAL') && !desc.includes('REVERSED')) {
-            extraPointsUsed += Math.abs(amt);
-          }
-          continue;
-        }
-
-        if (type.includes('AGENT') || desc.includes('AGENT')) {
-          agentReferralPoints += amt;
-        } else if (
-          type.includes('REFERRAL') ||
-          type.includes('APP_DOWNLOAD') ||
-          desc.includes('REFERRAL') ||
-          desc.includes('SPONSOR')
-        ) {
-          customerReferralPoints += amt;
-        } else {
-          monthlyCredits += amt;
-        }
+        const bucket = String(r?._id || '');
+        if (bucket === 'DEBIT') extraPointsUsed += amt;
+        else if (bucket === 'AGENT') agentReferralPoints += amt;
+        else if (bucket === 'REFERRAL') customerReferralPoints += amt;
+        else if (bucket === 'MONTHLY') monthlyCredits += amt;
       }
     };
 
