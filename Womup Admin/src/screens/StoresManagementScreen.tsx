@@ -738,7 +738,10 @@ export const StoresManagementScreen: React.FC = () => {
 
           <TouchableOpacity
             style={styles.createStoreBtn}
-            onPress={openCreateModal}
+            onPress={() => {
+              setFiveStepEditingStore(null);
+              setShowFiveStepModal(true);
+            }}
             activeOpacity={0.85}
             accessibilityLabel="New Dark Store"
           >

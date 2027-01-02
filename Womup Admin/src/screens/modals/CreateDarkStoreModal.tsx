@@ -49,9 +49,9 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
   const [linkMode, setLinkMode] = useState<Record<string, boolean>>({});
   const [storeCategories, setStoreCategories] = useState<string[]>(DEFAULT_STORE_CATEGORIES);
   const [geoTree, setGeoTree] = useState<Record<string, Record<string, string[]>>>({});
-  const [geoPicker, setGeoPicker] = useState<'country' | 'state' | 'city' | null>(null);
+  const [geoPicker, setGeoPicker] = useState<'country' | 'state' | 'city' | 'area' | null>(null);
   const [geoSearch, setGeoSearch] = useState('');
-  const [areas, setAreas] = useState<{ id: string; name: string; cityName?: string; pincodes?: string[]; centerLat?: number; centerLng?: number }[]>([]);
+  const [areas, setAreas] = useState<{ id: string; name: string; cityName?: string; pincodes?: string[]; centerLat?: number; centerLng?: number; maxStores?: number; currentStoreCount?: number }[]>([]);
 
   // Step 1: Basic Info
   const [businessName, setBusinessName] = useState('');
@@ -104,10 +104,42 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
     if (!visible) return;
     setStep(1);
     setErrorMsg(null);
-    fetch(`${NEST_API_BASE_URL}/location/master-cities?mode=tree`)
-      .then((r) => r.json())
-      .then((res) => {
-        if (res?.success && res?.tree) setGeoTree(res.tree);
+    Promise.all([
+      fetch(`${NEST_API_BASE_URL}/location/master-cities?mode=tree`).then((r) => r.json()).catch(() => null),
+      fetch(`${API_BASE_URL}/api/v1/location/cities`).then((r) => r.json()).catch(() => null),
+    ])
+      .then(([masterRes, citiesRes]) => {
+        const built: Record<string, Record<string, string[]>> = {};
+        const seen = new Set<string>();
+        const addEntry = (ctryRaw: any, stRaw: any, nmRaw: any) => {
+          const ctry = String(ctryRaw || 'India').trim() || 'India';
+          const st = String(stRaw || 'Gujarat').trim() || 'Gujarat';
+          const nm = String(nmRaw || '').trim();
+          if (!nm) return;
+          const k = `${ctry.toUpperCase()}|${st.toUpperCase()}|${nm.toUpperCase()}`;
+          if (seen.has(k)) return;
+          seen.add(k);
+          if (!built[ctry]) built[ctry] = {};
+          if (!built[ctry][st]) built[ctry][st] = [];
+          built[ctry][st].push(nm);
+        };
+
+        // Merge configured cities first
+        const cfgList = Array.isArray(citiesRes?.data) ? citiesRes.data : Array.isArray(citiesRes) ? citiesRes : [];
+        for (const c of cfgList) {
+          addEntry(c?.country, c?.state, c?.name || c?.cityName);
+        }
+        // Merge full MongoDB master_cities tree (11,147 cities across 36 states)
+        if (masterRes?.success && masterRes?.tree) {
+          for (const [ctry, stMap] of Object.entries(masterRes.tree as Record<string, Record<string, string[]>>)) {
+            for (const [st, cityArr] of Object.entries(stMap || {})) {
+              for (const nm of cityArr || []) {
+                addEntry(ctry, st, nm);
+              }
+            }
+          }
+        }
+        if (Object.keys(built).length > 0) setGeoTree(built);
       })
       .catch(() => {});
     fetch(`${API_BASE_URL}/api/v1/categories`)
@@ -118,18 +150,54 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
         if (names.length > 0) setStoreCategories(names);
       })
       .catch(() => {});
-    fetch(`${API_BASE_URL}/api/v1/location/areas`)
-      .then((r) => r.json())
-      .then((res) => {
-        const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
-        setAreas(list.map((a: any) => ({
-          id: a._id || a.id,
-          name: a.name,
-          cityName: a.cityName || a.city || 'Ahmedabad',
-          pincodes: a.pincodes || [],
-          centerLat: a.centerLat ?? a.latitude,
-          centerLng: a.centerLng ?? a.longitude,
-        })));
+    Promise.all([
+      fetch(`${API_BASE_URL}/api/v1/location/areas`).then((r) => r.json()).catch(() => null),
+      ApiService.getPincodes().catch(() => null),
+    ])
+      .then(([areasRes, pinsRes]) => {
+        const areaList = Array.isArray(areasRes?.data) ? areasRes.data : Array.isArray(areasRes) ? areasRes : [];
+        const pinList = Array.isArray((pinsRes as any)?.data) ? (pinsRes as any).data : Array.isArray(pinsRes) ? (pinsRes as any) : [];
+
+        const merged: any[] = [];
+        const seenArea = new Set<string>();
+
+        for (const a of areaList) {
+          const nm = String(a?.name || '').trim();
+          if (!nm) continue;
+          const cityNm = String(a?.cityName || a?.city || 'Ahmedabad').trim();
+          seenArea.add(`${cityNm.toLowerCase()}|${nm.toLowerCase()}`);
+          merged.push({
+            id: a._id || a.id,
+            name: nm,
+            cityName: cityNm,
+            pincodes: a.pincodes || [],
+            centerLat: a.centerLat ?? a.latitude,
+            centerLng: a.centerLng ?? a.longitude,
+            maxStores: Number(a.maxStores ?? 1),
+            currentStoreCount: Number(a.currentStoreCount ?? (Array.isArray(a.assignedStores) ? a.assignedStores.length : 0)),
+          });
+        }
+
+        for (const p of pinList) {
+          const nm = String(p?.areaName || p?.name || '').trim();
+          if (!nm) continue;
+          const cityNm = String(p?.cityName || p?.city || 'Ahmedabad').trim();
+          const key = `${cityNm.toLowerCase()}|${nm.toLowerCase()}`;
+          if (seenArea.has(key)) continue;
+          seenArea.add(key);
+          merged.push({
+            id: p._id || p.id || `${nm}_${p.pincode || ''}`,
+            name: nm,
+            cityName: cityNm,
+            pincodes: p.pincode ? [String(p.pincode)] : [],
+            centerLat: p.centerLat ?? p.latitude,
+            centerLng: p.centerLng ?? p.longitude,
+            maxStores: 1,
+            currentStoreCount: p.storeName || p.darkStoreName ? 1 : 0,
+          });
+        }
+
+        setAreas(merged);
       })
       .catch(() => {});
 
@@ -559,8 +627,23 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
                 </View>
                 <View>
                   <Text style={styles.label}>Operating Area *</Text>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setGeoSearch('');
+                      setGeoPicker('area');
+                    }}
+                    style={[styles.input, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }]}
+                  >
+                    <Text style={{ fontSize: 13, color: operatingArea ? '#0F172A' : '#94A3B8' }}>
+                      {operatingArea || 'Select Operating Area'}
+                    </Text>
+                    <ChevronDown size={15} color="#64748B" />
+                  </TouchableOpacity>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 6 }}>
-                    {areas.map((a) => (
+                    {(areas.filter((a) => !city || a.cityName?.toLowerCase() === city.toLowerCase()).length > 0
+                      ? areas.filter((a) => !city || a.cityName?.toLowerCase() === city.toLowerCase())
+                      : areas
+                    ).map((a) => (
                       <TouchableOpacity
                         key={a.id}
                         onPress={() => {
@@ -725,7 +808,13 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
           <View style={[styles.card, { maxWidth: 420, maxHeight: '75%' }]}>
             <View style={styles.header}>
               <Text style={styles.title}>
-                {geoPicker === 'country' ? 'Select Country' : geoPicker === 'state' ? 'Select State' : `Select City (${stateName || 'All'})`}
+                {geoPicker === 'country'
+                  ? 'Select Country'
+                  : geoPicker === 'state'
+                  ? 'Select State'
+                  : geoPicker === 'area'
+                  ? `Select Operating Area (${city || 'All'})`
+                  : `Select City (${stateName || 'All'})`}
               </Text>
               <TouchableOpacity onPress={() => setGeoPicker(null)} style={{ padding: 6 }}>
                 <X size={20} color="#64748B" />
@@ -749,7 +838,10 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
                 const tree = geoTree;
                 const countryKey = tree[country] ? country : Object.keys(tree)[0] || 'India';
                 let list: string[] = [];
-                if (geoPicker === 'country') {
+                if (geoPicker === 'area') {
+                  const cityMatched = areas.filter((a) => !city || a.cityName?.toLowerCase() === city.toLowerCase());
+                  list = (cityMatched.length > 0 ? cityMatched : areas).map((a) => a.name);
+                } else if (geoPicker === 'country') {
                   list = Object.keys(tree);
                 } else if (geoPicker === 'state') {
                   list = Object.keys(tree[countryKey] || {});
@@ -760,12 +852,17 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
                   list = matchedState ? stMap[matchedState] : Object.values(stMap).flat();
                 }
                 const q = geoSearch.trim().toLowerCase();
-                const filtered = (q ? list.filter((x) => x.toLowerCase().includes(q)) : list).slice(0, 150);
+                const filtered = (q ? list.filter((x) => x.toLowerCase().includes(q)) : list).slice(0, 600);
                 if (filtered.length === 0) {
-                  return <Text style={{ color: '#64748B', fontSize: 13, textAlign: 'center', padding: 20 }}>No matching {geoPicker} found in database.</Text>;
+                  return <Text style={{ color: '#64748B', fontSize: 13, textAlign: 'center', padding: 20 }}>No matching {geoPicker} found in Location Management.</Text>;
                 }
                 return filtered.map((opt) => {
+                  const areaObj = geoPicker === 'area' ? areas.find((a) => a.name === opt) : null;
+                  const maxS = Number(areaObj?.maxStores ?? 1);
+                  const curS = Number(areaObj?.currentStoreCount ?? 0);
+                  const isFull = geoPicker === 'area' && maxS > 0 && curS >= maxS && opt.toLowerCase() !== operatingArea.toLowerCase();
                   const isSel =
+                    (geoPicker === 'area' && opt.toLowerCase() === operatingArea.toLowerCase()) ||
                     (geoPicker === 'country' && opt === country) ||
                     (geoPicker === 'state' && opt.toLowerCase() === stateName.toLowerCase()) ||
                     (geoPicker === 'city' && opt.toLowerCase() === city.toLowerCase());
@@ -773,7 +870,16 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
                     <TouchableOpacity
                       key={opt}
                       onPress={() => {
-                        if (geoPicker === 'country') {
+                        if (geoPicker === 'area') {
+                          setOperatingArea(opt);
+                          if (areaObj) {
+                            setAreaId(areaObj.id);
+                            if (areaObj.cityName) setCity(areaObj.cityName);
+                            if (areaObj.pincodes?.[0]) setPincode(areaObj.pincodes[0]);
+                            if (areaObj.centerLat) setLatitude(String(areaObj.centerLat));
+                            if (areaObj.centerLng) setLongitude(String(areaObj.centerLng));
+                          }
+                        } else if (geoPicker === 'country') {
                           setCountry(opt);
                           const nextStates = Object.keys(tree[opt] || {});
                           if (nextStates.length > 0 && !nextStates.includes(stateName)) {
@@ -792,15 +898,29 @@ export const CreateDarkStoreModal: React.FC<CreateDarkStoreModalProps> = ({
                       style={{
                         paddingVertical: 10,
                         paddingHorizontal: 12,
-                        borderRadius: 8,
-                        backgroundColor: isSel ? '#FFF1F7' : '#F8FAFC',
+                        borderRadius: 10,
+                        backgroundColor: isSel ? '#FFF1F7' : isFull ? '#FEF2F2' : '#F8FAFC',
                         borderWidth: 1,
-                        borderColor: isSel ? '#FF3B98' : '#E2E8F0',
+                        borderColor: isSel ? '#FF3B98' : isFull ? '#FECACA' : '#E2E8F0',
                       }}
                     >
-                      <Text style={{ fontSize: 13, fontWeight: isSel ? '800' : '600', color: isSel ? '#FF3B98' : '#0F172A' }}>
-                        {opt}
-                      </Text>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 13, fontWeight: isSel ? '800' : '600', color: isSel ? '#FF3B98' : '#0F172A' }}>
+                          {opt}
+                        </Text>
+                        {geoPicker === 'area' && areaObj ? (
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: isFull ? '#DC2626' : '#059669' }}>
+                            {isFull ? 'FULL' : `${curS}/${maxS} slots`}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {geoPicker === 'area' && areaObj ? (
+                        <Text style={{ fontSize: 11, color: isFull ? '#B45309' : '#64748B', marginTop: 2 }}>
+                          {isFull
+                            ? `Capacity full: ${curS}/${maxS} stores assigned`
+                            : `${curS}/${maxS} stores assigned • Available`}
+                        </Text>
+                      ) : null}
                     </TouchableOpacity>
                   );
                 });

@@ -307,7 +307,35 @@ export class AdminRealtimeController {
       ];
     }
 
-    const [matchingVendors, vendorTxs, vendorCollectionsDocs, incomeTxs, coinTxs, walletTxs, pointsPurchases] =
+    const aggregatePointsBreakdown = async (collectionName: string, amountField: string) => {
+      try {
+        const rows = await db
+          .collection(collectionName)
+          .aggregate([
+            { $match: { createdAt: { $gte: startDate, $lte: endDate } } },
+            {
+              $project: {
+                amt: { $ifNull: [`$${amountField}`, { $ifNull: ['$amount', { $ifNull: ['$coins', 0] }] }] },
+                typeUpper: { $toUpper: { $ifNull: ['$type', { $ifNull: ['$category', { $ifNull: ['$referenceType', ''] }] }] } },
+                descUpper: { $toUpper: { $ifNull: ['$description', { $ifNull: ['$remarks', { $ifNull: ['$title', ''] }] }] } },
+                dirUpper: { $toUpper: { $ifNull: ['$direction', { $ifNull: ['$txType', ''] }] } },
+              },
+            },
+            {
+              $group: {
+                _id: { type: '$typeUpper', dir: '$dirUpper', desc: '$descUpper' },
+                total: { $sum: { $toDouble: { $ifNull: ['$amt', 0] } } },
+              },
+            },
+          ])
+          .toArray();
+        return rows;
+      } catch {
+        return [];
+      }
+    };
+
+    const [matchingVendors, vendorTxs, vendorCollectionsDocs, incomeAgg, coinAgg, walletAgg, pointsPurchases] =
       await Promise.all([
         db.collection('vendors').find(vendorQueryObj).toArray(),
         db
@@ -318,20 +346,9 @@ export class AdminRealtimeController {
           .collection('vendor_collection_requests')
           .find({ createdAt: { $gte: startDate, $lte: endDate } })
           .toArray(),
-        db
-          .collection('income_transactions')
-          .find({ createdAt: { $gte: startDate, $lte: endDate } })
-          .toArray(),
-        db
-          .collection('coin_transactions')
-          .find({ createdAt: { $gte: startDate, $lte: endDate } })
-          .toArray()
-          .catch(() => []),
-        db
-          .collection('wallet_transactions')
-          .find({ createdAt: { $gte: startDate, $lte: endDate } })
-          .toArray()
-          .catch(() => []),
+        aggregatePointsBreakdown('income_transactions', 'amount'),
+        aggregatePointsBreakdown('coin_transactions', 'coins'),
+        aggregatePointsBreakdown('wallet_transactions', 'amount'),
         db
           .collection('points_purchases')
           .find({ createdAt: { $gte: startDate, $lte: endDate } })
@@ -394,50 +411,46 @@ export class AdminRealtimeController {
       }
     }
 
-    // 2. Points Allocation & Referrals (across income_transactions, coin_transactions, and wallet_transactions)
+    // 2. Points Allocation & Referrals (fast MongoDB aggregation across income_transactions, coin_transactions, and wallet_transactions)
     let monthlyCredits = 0;
     let customerReferralPoints = 0;
     let agentReferralPoints = 0;
     let extraPointsUsed = 0;
 
-    const classifyAndAccumulate = (tx: any, defaultAmt: number) => {
-      const amt = Number(defaultAmt || 0);
-      if (!Number.isFinite(amt) || amt === 0) return;
-      const type = String(tx.type || tx.category || tx.referenceType || '').toUpperCase();
-      const desc = String(tx.description || tx.remarks || tx.title || '').toUpperCase();
-      const dir = String(tx.direction || tx.txType || '').toUpperCase();
-      const isDebit = dir === 'DEBIT' || type === 'DEBIT' || type === 'WITHDRAWAL' || amt < 0;
+    const accumulateAgg = (rows: any[]) => {
+      for (const r of rows) {
+        const amt = Number(r?.total || 0);
+        if (!Number.isFinite(amt) || amt === 0) continue;
+        const type = String(r?._id?.type || '').toUpperCase();
+        const desc = String(r?._id?.desc || '').toUpperCase();
+        const dir = String(r?._id?.dir || '').toUpperCase();
+        const isDebit = dir === 'DEBIT' || type === 'DEBIT' || type === 'WITHDRAWAL' || amt < 0;
 
-      if (isDebit) {
-        if (!type.includes('REVERSAL') && !desc.includes('REVERSED')) {
-          extraPointsUsed += Math.abs(amt);
+        if (isDebit) {
+          if (!type.includes('REVERSAL') && !desc.includes('REVERSED')) {
+            extraPointsUsed += Math.abs(amt);
+          }
+          continue;
         }
-        return;
-      }
 
-      if (type.includes('AGENT') || desc.includes('AGENT')) {
-        agentReferralPoints += amt;
-      } else if (
-        type.includes('REFERRAL') ||
-        type.includes('APP_DOWNLOAD') ||
-        desc.includes('REFERRAL') ||
-        desc.includes('SPONSOR')
-      ) {
-        customerReferralPoints += amt;
-      } else {
-        monthlyCredits += amt;
+        if (type.includes('AGENT') || desc.includes('AGENT')) {
+          agentReferralPoints += amt;
+        } else if (
+          type.includes('REFERRAL') ||
+          type.includes('APP_DOWNLOAD') ||
+          desc.includes('REFERRAL') ||
+          desc.includes('SPONSOR')
+        ) {
+          customerReferralPoints += amt;
+        } else {
+          monthlyCredits += amt;
+        }
       }
     };
 
-    for (const itx of incomeTxs as any[]) {
-      classifyAndAccumulate(itx, Number(itx.amount || itx.coins || 0));
-    }
-    for (const ctx of coinTxs as any[]) {
-      classifyAndAccumulate(ctx, Number(ctx.coins ?? ctx.amount ?? 0));
-    }
-    for (const wtx of walletTxs as any[]) {
-      classifyAndAccumulate(wtx, Number(wtx.amount ?? wtx.coins ?? 0));
-    }
+    accumulateAgg(incomeAgg);
+    accumulateAgg(coinAgg);
+    accumulateAgg(walletAgg);
     const totalAllocatedPoints = monthlyCredits + customerReferralPoints + agentReferralPoints;
 
     // 3. Vendor, Collections, Shopping & Gross Profit

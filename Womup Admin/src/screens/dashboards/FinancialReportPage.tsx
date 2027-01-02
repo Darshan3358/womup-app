@@ -99,7 +99,13 @@ const formatTodayDmy = () => {
   return `${dd}-${mm}-${d.getFullYear()}`;
 };
 
-const DEFAULT_START = `01-04-${new Date().getFullYear()}`;
+const getDefaultFyStart = () => {
+  const now = new Date();
+  const fyYear = now.getMonth() < 3 ? now.getFullYear() - 1 : now.getFullYear();
+  return `01-04-${fyYear}`;
+};
+
+const DEFAULT_START = getDefaultFyStart();
 const DEFAULT_END = formatTodayDmy();
 
 const formatInr = (val: number) =>
